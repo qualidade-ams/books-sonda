@@ -444,6 +444,30 @@ describe('Caracterização — regra de consumo nas planilhas Excel', () => {
       expect(total[15]).toBe(0);
     });
 
+    it('[bug] texto acima do limite da célula do Excel (32.767) é cortado e a planilha sai mesmo assim', async () => {
+      // Grupo Enel, 27/11/2026: uma tarefa com 37.027 caracteres fazia o xlsx lançar
+      // "Text length must not exceed 32767 characters" e o Saldo Parcial saía sem o anexo.
+      const LIMITE = 32767;
+      const longo = (letra: string) => letra.repeat(37027);
+      estado.resultados.apontamentos_aranda = [apontamento({ descricao_tarefa: longo('d') })];
+      estado.resultados.apontamentos_tickets_aranda = [
+        { nro_solicitacao: '1001', descricao: longo('s'), solucao: longo('r') },
+      ];
+
+      const arquivo = await gerarExcelConsumoHoras('emp-1', 'ACME', 1, 2026);
+      const [, linha] = linhasDaAba(await lerPlanilha(arquivo), 'Consumo de Horas');
+
+      for (const [coluna, letra] of [
+        [19, 'd'],
+        [20, 's'],
+        [21, 'r'],
+      ] as const) {
+        expect(linha[coluna]).toHaveLength(LIMITE);
+        expect(linha[coluna].startsWith(letra.repeat(100))).toBe(true);
+        expect(linha[coluna].endsWith('[...]')).toBe(true);
+      }
+    });
+
     it('planilha: abas "Requerimentos" e "Observações" só aparecem quando recebidas', async () => {
       const planilha = await lerPlanilha(
         await gerarExcelConsumoHoras(

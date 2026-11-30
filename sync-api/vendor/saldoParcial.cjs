@@ -17900,6 +17900,26 @@ module.exports = __toCommonJS(entrada_exports);
 // src/utils/gerarExcelConsumoHoras.ts
 var XLSX = __toESM(require_xlsx_min());
 init_clienteSupabaseServidor();
+
+// src/utils/textoCelulaExcel.ts
+var LIMITE_TEXTO_CELULA_EXCEL = 32767;
+var MARCA_CORTE = "[...]";
+function limitarTexto(texto) {
+  if (texto.length <= LIMITE_TEXTO_CELULA_EXCEL) return texto;
+  let corte = LIMITE_TEXTO_CELULA_EXCEL - MARCA_CORTE.length;
+  const ultimo = texto.charCodeAt(corte - 1);
+  if (ultimo >= 55296 && ultimo <= 56319) corte -= 1;
+  return texto.slice(0, corte) + MARCA_CORTE;
+}
+function limitarCelulasExcel(linhas) {
+  return linhas.map(
+    (linha) => linha.map(
+      (celula) => typeof celula === "string" ? limitarTexto(celula) : celula
+    )
+  );
+}
+
+// src/utils/gerarExcelConsumoHoras.ts
 async function buscarDescricaoSolucaoChamados(nrosChamados) {
   const mapa = /* @__PURE__ */ new Map();
   if (nrosChamados.length === 0) return mapa;
@@ -17923,7 +17943,9 @@ async function buscarDescricaoSolucaoChamados(nrosChamados) {
       });
     }
   }
-  console.log(`\u{1F4CB} Descri\xE7\xE3o/Solu\xE7\xE3o encontrada para ${mapa.size} de ${chamadosUnicos.length} chamados \xFAnicos`);
+  console.log(
+    `\u{1F4CB} Descri\xE7\xE3o/Solu\xE7\xE3o encontrada para ${mapa.size} de ${chamadosUnicos.length} chamados \xFAnicos`
+  );
   return mapa;
 }
 function formatarData(dataISO) {
@@ -18035,7 +18057,11 @@ async function buscarApontamentosDetalhados(empresaId, mes, ano, diaInicioApurac
     "Valida\xE7\xE3o de Arquivo (Banco=S |SLA=N)",
     "Valida\xE7\xE3o de Arquivo (Banco=S| SLA=N)"
   ];
-  const { data: apontamentos, error } = await supabase.from("apontamentos_aranda").select("nro_chamado, cod_resolucao, org_us_final, item_configuracao, categoria, caso_estado, nro_tarefa, tipo_chamado, data_sistema, data_atividade, data_abertura, data_fechamento, analista_tarefa, analista_caso, solicitante, tempo_gasto_horas, tempo_gasto_minutos, ativi_interna, grupo_tarefa, descricao_tarefa").eq("ativi_interna", "N\xE3o").neq("item_configuracao", "000000 - PROJETOS APL").in("tipo_chamado", ["IM", "RF", "PM"]).or("caso_grupo.ilike.%AMS APL%,caso_grupo.ilike.%AMS - APL%,caso_grupo.ilike.%AMS - ATENDIMENTO%,caso_grupo.ilike.%AMS T&M%").gte("data_atividade", dataInicio.toISOString()).lte("data_atividade", dataFim.toISOString()).ilike("org_us_final", nomeCompleto).order("data_atividade", { ascending: true }).limit(1e4);
+  const { data: apontamentos, error } = await supabase.from("apontamentos_aranda").select(
+    "nro_chamado, cod_resolucao, org_us_final, item_configuracao, categoria, caso_estado, nro_tarefa, tipo_chamado, data_sistema, data_atividade, data_abertura, data_fechamento, analista_tarefa, analista_caso, solicitante, tempo_gasto_horas, tempo_gasto_minutos, ativi_interna, grupo_tarefa, descricao_tarefa"
+  ).eq("ativi_interna", "N\xE3o").neq("item_configuracao", "000000 - PROJETOS APL").in("tipo_chamado", ["IM", "RF", "PM"]).or(
+    "caso_grupo.ilike.%AMS APL%,caso_grupo.ilike.%AMS - APL%,caso_grupo.ilike.%AMS - ATENDIMENTO%,caso_grupo.ilike.%AMS T&M%"
+  ).gte("data_atividade", dataInicio.toISOString()).lte("data_atividade", dataFim.toISOString()).ilike("org_us_final", nomeCompleto).order("data_atividade", { ascending: true }).limit(1e4);
   if (error) {
     console.error("\u274C Erro ao buscar apontamentos para Excel:", error);
     return [];
@@ -18045,7 +18071,9 @@ async function buscarApontamentosDetalhados(empresaId, mes, ano, diaInicioApurac
     return codigosResolucaoValidos.includes(apt.cod_resolucao);
   });
   const apontamentosFiltrados = apontamentosComCodigo;
-  console.log(`\u{1F4CA} Apontamentos ap\xF3s filtros: total=${(apontamentos || []).length}, com c\xF3digo v\xE1lido=${apontamentosComCodigo.length}, final=${apontamentosFiltrados.length}`);
+  console.log(
+    `\u{1F4CA} Apontamentos ap\xF3s filtros: total=${(apontamentos || []).length}, com c\xF3digo v\xE1lido=${apontamentosComCodigo.length}, final=${apontamentosFiltrados.length}`
+  );
   return apontamentosFiltrados;
 }
 function gerarWorkbook(apontamentos, empresaNome, mes, ano, requerimentos, observacoes, ticketsInfo) {
@@ -18075,7 +18103,10 @@ function gerarWorkbook(apontamentos, empresaNome, mes, ano, requerimentos, obser
     "SOLU\xC7\xC3O"
   ];
   const rows = apontamentos.map((apt) => {
-    const ticketData = ticketsInfo?.get(apt.nro_chamado || "") || { descricao: null, solucao: null };
+    const ticketData = ticketsInfo?.get(apt.nro_chamado || "") || {
+      descricao: null,
+      solucao: null
+    };
     return [
       apt.nro_chamado || "",
       apt.cod_resolucao ? apt.cod_resolucao.replace(/\s*\(Banco.*$/i, "") : "",
@@ -18119,7 +18150,7 @@ function gerarWorkbook(apontamentos, empresaNome, mes, ano, requerimentos, obser
   linhaTotal[headers.indexOf("HORAS") - 1] = "Total de Horas:";
   linhaTotal[headers.indexOf("HORAS")] = totalExcelNumerico;
   const sheetData = [headers, ...rows, [], linhaTotal];
-  const sheet = XLSX.utils.aoa_to_sheet(sheetData);
+  const sheet = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(sheetData));
   const colHoras = headers.indexOf("HORAS");
   const timeStyle = {
     numFmt: "[h]:mm:ss",
@@ -18248,7 +18279,7 @@ function gerarWorkbook(apontamentos, empresaNome, mes, ano, requerimentos, obser
       ];
     });
     const reqSheetData = [reqHeaders, ...reqRows];
-    const reqSheet = XLSX.utils.aoa_to_sheet(reqSheetData);
+    const reqSheet = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(reqSheetData));
     for (let col = 0; col < reqHeaders.length; col++) {
       const cellRef = XLSX.utils.encode_cell({ r: 0, c: col });
       if (reqSheet[cellRef]) {
@@ -18319,7 +18350,7 @@ function gerarWorkbook(apontamentos, empresaNome, mes, ano, requerimentos, obser
       obs.valor_horas || ""
     ]);
     const obsSheetData = [obsHeaders, ...obsRows];
-    const obsSheet = XLSX.utils.aoa_to_sheet(obsSheetData);
+    const obsSheet = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(obsSheetData));
     for (let col = 0; col < obsHeaders.length; col++) {
       const cellRef = XLSX.utils.encode_cell({ r: 0, c: col });
       if (obsSheet[cellRef]) {
@@ -18348,18 +18379,43 @@ function gerarWorkbook(apontamentos, empresaNome, mes, ano, requerimentos, obser
 }
 async function gerarExcelConsumoHoras(empresaId, empresaNome, mes, ano, requerimentos, observacoes, diaInicioApuracao = 1, diaFimApuracao = 0) {
   try {
-    console.log("\u{1F4CA} Gerando Excel de consumo de horas...", { empresaId, empresaNome, mes, ano, diaInicioApuracao, diaFimApuracao });
-    const apontamentos = await buscarApontamentosDetalhados(empresaId, mes, ano, diaInicioApuracao, diaFimApuracao);
+    console.log("\u{1F4CA} Gerando Excel de consumo de horas...", {
+      empresaId,
+      empresaNome,
+      mes,
+      ano,
+      diaInicioApuracao,
+      diaFimApuracao
+    });
+    const apontamentos = await buscarApontamentosDetalhados(
+      empresaId,
+      mes,
+      ano,
+      diaInicioApuracao,
+      diaFimApuracao
+    );
     if (apontamentos.length === 0) {
-      console.warn("\u26A0\uFE0F Nenhum apontamento encontrado para o per\xEDodo \u2014 gerando Excel com planilha vazia");
+      console.warn(
+        "\u26A0\uFE0F Nenhum apontamento encontrado para o per\xEDodo \u2014 gerando Excel com planilha vazia"
+      );
     } else {
       console.log(`\u2705 ${apontamentos.length} apontamentos encontrados para o Excel`);
     }
     const nrosChamados = apontamentos.map((apt) => apt.nro_chamado).filter((nro) => !!nro);
     const ticketsInfo = await buscarDescricaoSolucaoChamados(nrosChamados);
-    const workbook = gerarWorkbook(apontamentos, empresaNome, mes, ano, requerimentos, observacoes, ticketsInfo);
+    const workbook = gerarWorkbook(
+      apontamentos,
+      empresaNome,
+      mes,
+      ano,
+      requerimentos,
+      observacoes,
+      ticketsInfo
+    );
     const wbout = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
-    const blob = new Blob([wbout], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const blob = new Blob([wbout], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
     const MESES_PT2 = [
       "Janeiro",
       "Fevereiro",
@@ -22346,7 +22402,7 @@ function abaResumo(bancos, { t: t2, idioma }) {
   return aba;
 }
 function folha({ linhas, titulos, cabecalhos }) {
-  const ws = XLSX2.utils.aoa_to_sheet(linhas);
+  const ws = XLSX2.utils.aoa_to_sheet(limitarCelulasExcel(linhas));
   const colunas = Math.max(...linhas.map((l) => l.length), 1);
   for (const linha of cabecalhos) {
     for (let c = 0; c < linhas[linha].length; c++) {
