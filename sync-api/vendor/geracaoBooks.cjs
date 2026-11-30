@@ -23320,6 +23320,26 @@ var controleSaldoParcialService = new ControleSaldoParcialService();
 
 // src/services/saldoParcial/conteudoBancos.ts
 var XLSX = __toESM(require_xlsx_min());
+
+// src/utils/textoCelulaExcel.ts
+var LIMITE_TEXTO_CELULA_EXCEL = 32767;
+var MARCA_CORTE = "[...]";
+function limitarTexto(texto) {
+  if (texto.length <= LIMITE_TEXTO_CELULA_EXCEL) return texto;
+  let corte = LIMITE_TEXTO_CELULA_EXCEL - MARCA_CORTE.length;
+  const ultimo = texto.charCodeAt(corte - 1);
+  if (ultimo >= 55296 && ultimo <= 56319) corte -= 1;
+  return texto.slice(0, corte) + MARCA_CORTE;
+}
+function limitarCelulasExcel(linhas) {
+  return linhas.map(
+    (linha) => linha.map(
+      (celula) => typeof celula === "string" ? limitarTexto(celula) : celula
+    )
+  );
+}
+
+// src/services/saldoParcial/conteudoBancos.ts
 var AZUL = "#1F497D";
 var BORDA = "#D9D9D9";
 var SEM_VALOR = "\u2014";
@@ -23539,7 +23559,7 @@ function abaResumo(bancos, { t: t2, idioma }) {
   return aba;
 }
 function folha({ linhas, titulos, cabecalhos }) {
-  const ws = XLSX.utils.aoa_to_sheet(linhas);
+  const ws = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(linhas));
   const colunas = Math.max(...linhas.map((l) => l.length), 1);
   for (const linha of cabecalhos) {
     for (let c = 0; c < linhas[linha].length; c++) {
