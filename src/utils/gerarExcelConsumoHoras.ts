@@ -1,21 +1,22 @@
 /**
  * Utilitário para gerar arquivo Excel com detalhamento de consumo de horas
  * no formato padrão de acompanhamento (similar ao relatório Ternium).
- * 
+ *
  * Gera planilha com colunas:
  * chamado, Cod_Resolucao, empresa, Categoria, estado, tarefa,
  * tipo_tarefa, servicio_tarefa, Data_Sistema, dt_atividade, dt_abertura, dt_solucao,
  * Analista, Responsavel_Pelo_Chamado, solicitante, Horas, tempo_minutos, Ativi_Interna,
  * grupo_solucao, Descricao_tarefa, Descricao_da_Solicitacao, Solucao
- * 
+ *
  * As colunas "Descrição da Solicitação" e "Solução" são obtidas da tabela
  * apontamentos_tickets_aranda relacionando pelo número do chamado.
- * 
+ *
  * @module utils/gerarExcelConsumoHoras
  */
 
 import * as XLSX from 'xlsx-js-style';
 import { supabase } from '@/integrations/supabase/client';
+import { limitarCelulasExcel } from '@/utils/textoCelulaExcel';
 
 /**
  * Interface para os dados de apontamento que serão exportados
@@ -56,19 +57,21 @@ interface TicketInfo {
  * Busca descrição e solução dos chamados na tabela apontamentos_tickets_aranda.
  * Retorna um Map com nro_chamado → { descricao, solucao }
  */
-async function buscarDescricaoSolucaoChamados(nrosChamados: string[]): Promise<Map<string, TicketInfo>> {
+async function buscarDescricaoSolucaoChamados(
+  nrosChamados: string[]
+): Promise<Map<string, TicketInfo>> {
   const mapa = new Map<string, TicketInfo>();
-  
+
   if (nrosChamados.length === 0) return mapa;
 
   // Remover duplicatas para otimizar a query
   const chamadosUnicos = [...new Set(nrosChamados.filter(Boolean))];
-  
+
   // Buscar em lotes de 500 para evitar limite do Supabase
   const BATCH_SIZE = 500;
   for (let i = 0; i < chamadosUnicos.length; i += BATCH_SIZE) {
     const batch = chamadosUnicos.slice(i, i + BATCH_SIZE);
-    
+
     const { data, error } = await supabase
       .from('apontamentos_tickets_aranda' as any)
       .select('nro_solicitacao, descricao, solucao')
@@ -91,7 +94,9 @@ async function buscarDescricaoSolucaoChamados(nrosChamados: string[]): Promise<M
     }
   }
 
-  console.log(`📋 Descrição/Solução encontrada para ${mapa.size} de ${chamadosUnicos.length} chamados únicos`);
+  console.log(
+    `📋 Descrição/Solução encontrada para ${mapa.size} de ${chamadosUnicos.length} chamados únicos`
+  );
   return mapa;
 }
 
@@ -257,18 +262,22 @@ async function buscarApontamentosDetalhados(
     'Parametrização / Funcionalidade (Banco=S| SLA=N)',
     'Validação de Arquivo',
     'Validação de Arquivo (Banco=S |SLA=N)',
-    'Validação de Arquivo (Banco=S| SLA=N)'
+    'Validação de Arquivo (Banco=S| SLA=N)',
   ];
 
   // Buscar apontamentos com todos os campos necessários
   // Nota: filtramos cod_resolucao em JS após a query para evitar limite do .in() com muitos itens
   const { data: apontamentos, error } = await supabase
     .from('apontamentos_aranda' as any)
-    .select('nro_chamado, cod_resolucao, org_us_final, item_configuracao, categoria, caso_estado, nro_tarefa, tipo_chamado, data_sistema, data_atividade, data_abertura, data_fechamento, analista_tarefa, analista_caso, solicitante, tempo_gasto_horas, tempo_gasto_minutos, ativi_interna, grupo_tarefa, descricao_tarefa')
+    .select(
+      'nro_chamado, cod_resolucao, org_us_final, item_configuracao, categoria, caso_estado, nro_tarefa, tipo_chamado, data_sistema, data_atividade, data_abertura, data_fechamento, analista_tarefa, analista_caso, solicitante, tempo_gasto_horas, tempo_gasto_minutos, ativi_interna, grupo_tarefa, descricao_tarefa'
+    )
     .eq('ativi_interna', 'Não')
     .neq('item_configuracao', '000000 - PROJETOS APL')
     .in('tipo_chamado', ['IM', 'RF', 'PM'])
-    .or('caso_grupo.ilike.%AMS APL%,caso_grupo.ilike.%AMS - APL%,caso_grupo.ilike.%AMS - ATENDIMENTO%,caso_grupo.ilike.%AMS T&M%') // Filtrar por grupo do caso
+    .or(
+      'caso_grupo.ilike.%AMS APL%,caso_grupo.ilike.%AMS - APL%,caso_grupo.ilike.%AMS - ATENDIMENTO%,caso_grupo.ilike.%AMS T&M%'
+    ) // Filtrar por grupo do caso
     .gte('data_atividade', dataInicio.toISOString())
     .lte('data_atividade', dataFim.toISOString())
     .ilike('org_us_final', nomeCompleto) // match exato case-insensitive (sem %) para evitar capturar organizações com nome similar
@@ -291,7 +300,9 @@ async function buscarApontamentosDetalhados(
   // pelo bancoHorasQuarentenaService ao comparar synced_at > fechado_em.
   const apontamentosFiltrados = apontamentosComCodigo;
 
-  console.log(`📊 Apontamentos após filtros: total=${(apontamentos||[]).length}, com código válido=${apontamentosComCodigo.length}, final=${apontamentosFiltrados.length}`);
+  console.log(
+    `📊 Apontamentos após filtros: total=${(apontamentos || []).length}, com código válido=${apontamentosComCodigo.length}, final=${apontamentosFiltrados.length}`
+  );
 
   return apontamentosFiltrados as unknown as ApontamentoExcel[];
 }
@@ -336,8 +347,11 @@ function gerarWorkbook(
     'SOLUÇÃO',
   ];
 
-  const rows = apontamentos.map(apt => {
-    const ticketData = ticketsInfo?.get(apt.nro_chamado || '') || { descricao: null, solucao: null };
+  const rows = apontamentos.map((apt) => {
+    const ticketData = ticketsInfo?.get(apt.nro_chamado || '') || {
+      descricao: null,
+      solucao: null,
+    };
     return [
       apt.nro_chamado || '',
       apt.cod_resolucao ? apt.cod_resolucao.replace(/\s*\(Banco.*$/i, '') : '',
@@ -367,7 +381,7 @@ function gerarWorkbook(
   // Calcular total de horas como valor numérico nativo do Excel (soma dos valores das linhas).
   // IMPORTANTE: Priorizar tempo_gasto_horas sobre tempo_gasto_minutos (mesma lógica do backend).
   let totalMinutos = 0;
-  apontamentos.forEach(apt => {
+  apontamentos.forEach((apt) => {
     if (apt.tempo_gasto_horas) {
       // Prioridade 1: usar tempo_gasto_horas (formato HH:MM ou HH:MM:SS)
       const partes = apt.tempo_gasto_horas.split(':');
@@ -388,7 +402,7 @@ function gerarWorkbook(
   linhaTotal[headers.indexOf('HORAS')] = totalExcelNumerico;
 
   const sheetData = [headers, ...rows, [], linhaTotal];
-  const sheet = XLSX.utils.aoa_to_sheet(sheetData);
+  const sheet = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(sheetData));
 
   // Aplicar formato de tempo nativo do Excel na coluna HORAS.
   // Formato [h]:mm:ss permite exibir totais >= 24h corretamente (ex: 46:00:00).
@@ -433,7 +447,7 @@ function gerarWorkbook(
     fill: { fgColor: { rgb: '2563EB' } },
     alignment: { horizontal: 'center', vertical: 'center' },
   };
-  
+
   for (let col = 0; col < headers.length; col++) {
     const cellRef = XLSX.utils.encode_cell({ r: 0, c: col });
     if (sheet[cellRef]) {
@@ -443,28 +457,28 @@ function gerarWorkbook(
 
   // Definir larguras das colunas
   sheet['!cols'] = [
-    { width: 12 },  // CHAMADO
-    { width: 35 },  // CÓDIGO RESOLUÇÃO
-    { width: 30 },  // EMPRESA
-    { width: 30 },  // CATEGORIA
-    { width: 10 },  // ESTADO
-    { width: 14 },  // TAREFA
-    { width: 12 },  // TIPO TAREFA
-    { width: 35 },  // SERVIÇO TAREFA
-    { width: 14 },  // DATA SISTEMA
-    { width: 14 },  // DATA ATIVIDADE
-    { width: 14 },  // DATA ABERTURA
-    { width: 14 },  // DATA SOLUÇÃO
-    { width: 30 },  // ANALISTA
-    { width: 30 },  // RESPONSÁVEL PELO CHAMADO
-    { width: 30 },  // SOLICITANTE
-    { width: 10 },  // HORAS
-    { width: 16 },  // TEMPO (MINUTOS)
-    { width: 16 },  // ATIVIDADE INTERNA
-    { width: 30 },  // GRUPO SOLUÇÃO
-    { width: 60 },  // DESCRIÇÃO TAREFA
-    { width: 60 },  // DESCRIÇÃO DA SOLICITAÇÃO
-    { width: 60 },  // SOLUÇÃO
+    { width: 12 }, // CHAMADO
+    { width: 35 }, // CÓDIGO RESOLUÇÃO
+    { width: 30 }, // EMPRESA
+    { width: 30 }, // CATEGORIA
+    { width: 10 }, // ESTADO
+    { width: 14 }, // TAREFA
+    { width: 12 }, // TIPO TAREFA
+    { width: 35 }, // SERVIÇO TAREFA
+    { width: 14 }, // DATA SISTEMA
+    { width: 14 }, // DATA ATIVIDADE
+    { width: 14 }, // DATA ABERTURA
+    { width: 14 }, // DATA SOLUÇÃO
+    { width: 30 }, // ANALISTA
+    { width: 30 }, // RESPONSÁVEL PELO CHAMADO
+    { width: 30 }, // SOLICITANTE
+    { width: 10 }, // HORAS
+    { width: 16 }, // TEMPO (MINUTOS)
+    { width: 16 }, // ATIVIDADE INTERNA
+    { width: 30 }, // GRUPO SOLUÇÃO
+    { width: 60 }, // DESCRIÇÃO TAREFA
+    { width: 60 }, // DESCRIÇÃO DA SOLICITAÇÃO
+    { width: 60 }, // SOLUÇÃO
   ];
 
   XLSX.utils.book_append_sheet(workbook, sheet, 'Consumo de Horas');
@@ -487,7 +501,7 @@ function gerarWorkbook(
       'OBSERVAÇÃO',
     ];
 
-    const reqRows = requerimentos.map(req => {
+    const reqRows = requerimentos.map((req) => {
       // Converter horas numéricas para formato H:MM
       const formatarHoraReq = (valor: any): string => {
         if (!valor && valor !== 0) return '';
@@ -511,8 +525,12 @@ function gerarWorkbook(
         hTec,
         hTotal,
         req.tipo_cobranca || '',
-        req.data_envio ? new Date(req.data_envio).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '',
-        req.data_aprovacao ? new Date(req.data_aprovacao).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '',
+        req.data_envio
+          ? new Date(req.data_envio).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+          : '',
+        req.data_aprovacao
+          ? new Date(req.data_aprovacao).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+          : '',
         req.mes_cobranca || '',
         req.valor_total_geral || '',
         req.observacao || '',
@@ -520,7 +538,7 @@ function gerarWorkbook(
     });
 
     const reqSheetData = [reqHeaders, ...reqRows];
-    const reqSheet = XLSX.utils.aoa_to_sheet(reqSheetData);
+    const reqSheet = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(reqSheetData));
 
     // Aplicar estilos nos headers
     for (let col = 0; col < reqHeaders.length; col++) {
@@ -531,19 +549,19 @@ function gerarWorkbook(
     }
 
     reqSheet['!cols'] = [
-      { width: 14 },  // CHAMADO
-      { width: 25 },  // CLIENTE
-      { width: 15 },  // MÓDULO
-      { width: 50 },  // DESCRIÇÃO
-      { width: 14 },  // H. FUNCIONAL
-      { width: 14 },  // H. TÉCNICO
-      { width: 12 },  // H. TOTAL
-      { width: 18 },  // TIPO COBRANÇA
-      { width: 14 },  // DATA ENVIO
-      { width: 16 },  // DATA APROVAÇÃO
-      { width: 14 },  // MÊS COBRANÇA
-      { width: 14 },  // VALOR TOTAL
-      { width: 40 },  // OBSERVAÇÃO
+      { width: 14 }, // CHAMADO
+      { width: 25 }, // CLIENTE
+      { width: 15 }, // MÓDULO
+      { width: 50 }, // DESCRIÇÃO
+      { width: 14 }, // H. FUNCIONAL
+      { width: 14 }, // H. TÉCNICO
+      { width: 12 }, // H. TOTAL
+      { width: 18 }, // TIPO COBRANÇA
+      { width: 14 }, // DATA ENVIO
+      { width: 16 }, // DATA APROVAÇÃO
+      { width: 14 }, // MÊS COBRANÇA
+      { width: 14 }, // VALOR TOTAL
+      { width: 40 }, // OBSERVAÇÃO
     ];
 
     XLSX.utils.book_append_sheet(workbook, reqSheet, 'Requerimentos');
@@ -562,11 +580,21 @@ function gerarWorkbook(
     ];
 
     const MESES_PT = [
-      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+      'Janeiro',
+      'Fevereiro',
+      'Março',
+      'Abril',
+      'Maio',
+      'Junho',
+      'Julho',
+      'Agosto',
+      'Setembro',
+      'Outubro',
+      'Novembro',
+      'Dezembro',
     ];
 
-    const obsRows = observacoes.map(obs => [
+    const obsRows = observacoes.map((obs) => [
       obs.tipo === 'manual' ? 'Manual' : 'Ajuste',
       obs.mes && obs.ano ? `${MESES_PT[(obs.mes || 1) - 1]}/${obs.ano}` : '',
       obs.texto || '',
@@ -577,7 +605,7 @@ function gerarWorkbook(
     ]);
 
     const obsSheetData = [obsHeaders, ...obsRows];
-    const obsSheet = XLSX.utils.aoa_to_sheet(obsSheetData);
+    const obsSheet = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(obsSheetData));
 
     // Aplicar estilos nos headers
     for (let col = 0; col < obsHeaders.length; col++) {
@@ -588,13 +616,13 @@ function gerarWorkbook(
     }
 
     obsSheet['!cols'] = [
-      { width: 12 },  // TIPO
-      { width: 18 },  // PERÍODO
-      { width: 60 },  // OBSERVAÇÃO
-      { width: 25 },  // USUÁRIO
-      { width: 14 },  // DATA
-      { width: 14 },  // TIPO AJUSTE
-      { width: 14 },  // VALOR HORAS
+      { width: 12 }, // TIPO
+      { width: 18 }, // PERÍODO
+      { width: 60 }, // OBSERVAÇÃO
+      { width: 25 }, // USUÁRIO
+      { width: 14 }, // DATA
+      { width: 14 }, // TIPO AJUSTE
+      { width: 14 }, // VALOR HORAS
     ];
 
     XLSX.utils.book_append_sheet(workbook, obsSheet, 'Observações');
@@ -617,41 +645,76 @@ export async function gerarExcelConsumoHoras(
   diaFimApuracao: number = 0
 ): Promise<File | null> {
   try {
-    console.log('📊 Gerando Excel de consumo de horas...', { empresaId, empresaNome, mes, ano, diaInicioApuracao, diaFimApuracao });
+    console.log('📊 Gerando Excel de consumo de horas...', {
+      empresaId,
+      empresaNome,
+      mes,
+      ano,
+      diaInicioApuracao,
+      diaFimApuracao,
+    });
 
     // Buscar apontamentos detalhados
-    const apontamentos = await buscarApontamentosDetalhados(empresaId, mes, ano, diaInicioApuracao, diaFimApuracao);
+    const apontamentos = await buscarApontamentosDetalhados(
+      empresaId,
+      mes,
+      ano,
+      diaInicioApuracao,
+      diaFimApuracao
+    );
 
     if (apontamentos.length === 0) {
-      console.warn('⚠️ Nenhum apontamento encontrado para o período — gerando Excel com planilha vazia');
+      console.warn(
+        '⚠️ Nenhum apontamento encontrado para o período — gerando Excel com planilha vazia'
+      );
     } else {
       console.log(`✅ ${apontamentos.length} apontamentos encontrados para o Excel`);
     }
 
     // Buscar descrição e solução dos chamados na tabela apontamentos_tickets_aranda
     const nrosChamados = apontamentos
-      .map(apt => apt.nro_chamado)
+      .map((apt) => apt.nro_chamado)
       .filter((nro): nro is string => !!nro);
     const ticketsInfo = await buscarDescricaoSolucaoChamados(nrosChamados);
 
     // Gerar workbook
-    const workbook = gerarWorkbook(apontamentos, empresaNome, mes, ano, requerimentos, observacoes, ticketsInfo);
+    const workbook = gerarWorkbook(
+      apontamentos,
+      empresaNome,
+      mes,
+      ano,
+      requerimentos,
+      observacoes,
+      ticketsInfo
+    );
 
     // Converter para buffer
     const wbout = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const blob = new Blob([wbout], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
 
     // Criar nome do arquivo
     const MESES_PT = [
-      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+      'Janeiro',
+      'Fevereiro',
+      'Março',
+      'Abril',
+      'Maio',
+      'Junho',
+      'Julho',
+      'Agosto',
+      'Setembro',
+      'Outubro',
+      'Novembro',
+      'Dezembro',
     ];
     const mesNome = MESES_PT[mes - 1];
     const nomeArquivo = `Consumo de Horas ${empresaNome} - ${mesNome} ${ano}.xlsx`;
 
     // Criar File a partir do Blob
     const file = new File([blob], nomeArquivo, {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
 
     console.log(`✅ Excel gerado: ${nomeArquivo} (${(file.size / 1024).toFixed(1)} KB)`);

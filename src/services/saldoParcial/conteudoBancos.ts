@@ -8,6 +8,7 @@
 
 import * as XLSX from 'xlsx-js-style';
 import { formatarHoras } from '@/components/ds/horas';
+import { limitarCelulasExcel } from '@/utils/textoCelulaExcel';
 import {
   indiceReferencia,
   rotuloMesLocal,
@@ -444,7 +445,7 @@ function abaResumo(bancos: SaldoParcialBanco[], { t, idioma }: OpcoesConteudo): 
 }
 
 function folha({ linhas, titulos, cabecalhos }: Aba): XLSX.WorkSheet {
-  const ws = XLSX.utils.aoa_to_sheet(linhas);
+  const ws = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(linhas));
   const colunas = Math.max(...linhas.map((l) => l.length), 1);
   for (const linha of cabecalhos) {
     for (let c = 0; c < linhas[linha].length; c++) {

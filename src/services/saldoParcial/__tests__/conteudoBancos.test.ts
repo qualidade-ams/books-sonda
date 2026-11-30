@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx-js-style';
-import { gerarHtmlTabelasBancos, montarWorkbookBancos } from '../conteudoBancos';
+import { gerarExcelBancos, gerarHtmlTabelasBancos, montarWorkbookBancos } from '../conteudoBancos';
 import type { SaldoParcialBanco, ChamadoDoBanco } from '@/services/controleSaldoParcialService';
 import type { ResultadoUnidade } from '@/services/bancosHoras/motorBancosHoras';
 import type { MesAno } from '@/services/bancosHoras/calculo';
@@ -201,5 +201,30 @@ describe('montarWorkbookBancos', () => {
     ).SheetNames.slice(1);
     expect(nomes.every((n) => n.length <= 31 && !/[:\\/?*[\]]/.test(n))).toBe(true);
     expect(new Set(nomes).size).toBe(2);
+  });
+
+  it('[bug] texto acima do limite da célula do Excel (32.767) é cortado e o arquivo é gerado', () => {
+    // Uma descrição de tarefa com 37.027 caracteres fazia o xlsx lançar
+    // "Text length must not exceed 32767 characters" e o Saldo Parcial não saía.
+    const longo = 'd'.repeat(37027);
+    const chamado = { ...CHAMADOS.b1[0], descricaoTarefa: longo, solucaoChamado: longo };
+    const gerar = () =>
+      gerarExcelBancos(
+        BANCOS,
+        { b1: [chamado], b2: [] },
+        { ...opcoes, empresa: 'ACME', data: '01.12' }
+      );
+
+    expect(gerar).not.toThrow();
+    const wbLongo = montarWorkbookBancos(BANCOS, { b1: [chamado], b2: [] }, opcoes);
+    const celulas = XLSX.utils
+      .sheet_to_json<string[]>(wbLongo.Sheets['BANCO COMEX'], { header: 1, raw: false, defval: '' })
+      .flat()
+      .filter((c) => String(c).startsWith('ddd'));
+    expect(celulas).toHaveLength(2);
+    for (const c of celulas) {
+      expect(c).toHaveLength(32767);
+      expect(c.endsWith('[...]')).toBe(true);
+    }
   });
 });
