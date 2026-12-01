@@ -80,14 +80,22 @@ describe('MENU_PADRAO', () => {
     expect(books[indice - 1].chave).toBe('/admin/bancos-horas');
   });
 
-  it('Fluxos de Processos solto no primeiro nível, logo antes de Clientes', () => {
-    const indice = MENU_PADRAO.findIndex((n) => n.chave === '/admin/fluxos-processos');
+  it('menu Processos, logo antes de Clientes, com a tela Fluxos de Processos', () => {
+    const indice = MENU_PADRAO.findIndex((n) => n.chave === 'processos');
     expect(MENU_PADRAO[indice]).toMatchObject({
-      tipo: 'tela',
-      screenKey: 'fluxos_processos',
-      rotuloI18n: 'nav.processFlows',
+      tipo: 'menu',
+      rotuloI18n: 'nav.processes',
       icone: 'Workflow',
     });
+    expect(MENU_PADRAO[indice].filhos).toEqual([
+      expect.objectContaining({
+        chave: '/admin/fluxos-processos',
+        tipo: 'tela',
+        screenKey: 'fluxos_processos',
+        rotuloI18n: 'nav.processFlows',
+        icone: 'Workflow',
+      }),
+    ]);
     expect(MENU_PADRAO[indice + 1].chave).toBe('clientes');
   });
 
@@ -98,6 +106,7 @@ describe('MENU_PADRAO', () => {
       'elogios',
       'comunicacao',
       'auditoria',
+      'processos',
       'clientes',
       'configuracoes',
       'administracao',
