@@ -665,6 +665,7 @@ const en = {
     groupMapping: 'Group Mapping',
     businessSectors: 'Business Sectors',
     countingRules: 'Counting rules',
+    processes: 'Processes',
     processFlows: 'Process Flows',
     bankHoursNew: 'Hour Bank Control (new)',
     comparisonLegacyNew: 'Legacy x New Comparison',
