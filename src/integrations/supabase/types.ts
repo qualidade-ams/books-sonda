@@ -5270,6 +5270,196 @@ export type Database = {
           },
         ]
       }
+      processos: {
+        Row: {
+          codigo: string | null
+          created_at: string
+          created_by: string | null
+          dono_cargo_id: string | null
+          escopo: string
+          fluxo: Json
+          gatilho: string
+          grupo_id: string
+          id: string
+          indicadores: string[]
+          mapa_mental: Json | null
+          nome: string
+          objetivo: string
+          ordem: number
+          regras: string[]
+          status: string
+          updated_at: string
+          updated_by: string | null
+          versao: string
+        }
+        Insert: {
+          codigo?: string | null
+          created_at?: string
+          created_by?: string | null
+          dono_cargo_id?: string | null
+          escopo?: string
+          fluxo?: Json
+          gatilho?: string
+          grupo_id: string
+          id?: string
+          indicadores?: string[]
+          mapa_mental?: Json | null
+          nome: string
+          objetivo?: string
+          ordem?: number
+          regras?: string[]
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          versao?: string
+        }
+        Update: {
+          codigo?: string | null
+          created_at?: string
+          created_by?: string | null
+          dono_cargo_id?: string | null
+          escopo?: string
+          fluxo?: Json
+          gatilho?: string
+          grupo_id?: string
+          id?: string
+          indicadores?: string[]
+          mapa_mental?: Json | null
+          nome?: string
+          objetivo?: string
+          ordem?: number
+          regras?: string[]
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          versao?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processos_dono_cargo_id_fkey"
+            columns: ["dono_cargo_id"]
+            isOneToOne: false
+            referencedRelation: "processos_cargos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "processos_grupo_id_fkey"
+            columns: ["grupo_id"]
+            isOneToOne: false
+            referencedRelation: "processos_grupos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      processos_cargos: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          nome: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nome: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nome?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      processos_grupos: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          nome: string
+          ordem: number
+          pai_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nome: string
+          ordem?: number
+          pai_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nome?: string
+          ordem?: number
+          pai_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processos_grupos_pai_id_fkey"
+            columns: ["pai_id"]
+            isOneToOne: false
+            referencedRelation: "processos_grupos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      processos_versoes: {
+        Row: {
+          autor_id: string | null
+          conteudo: Json | null
+          data: string
+          id: string
+          observacao: string
+          processo_id: string
+          status: string
+          versao: string
+        }
+        Insert: {
+          autor_id?: string | null
+          conteudo?: Json | null
+          data?: string
+          id?: string
+          observacao?: string
+          processo_id: string
+          status: string
+          versao: string
+        }
+        Update: {
+          autor_id?: string | null
+          conteudo?: Json | null
+          data?: string
+          id?: string
+          observacao?: string
+          processo_id?: string
+          status?: string
+          versao?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processos_versoes_processo_id_fkey"
+            columns: ["processo_id"]
+            isOneToOne: false
+            referencedRelation: "processos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       produto_modulos: {
         Row: {
           ativo: boolean
@@ -7076,6 +7266,10 @@ export type Database = {
       pode_consultar_bancos_horas: { Args: never; Returns: boolean }
       pode_editar_bancos_horas: { Args: never; Returns: boolean }
       pode_ver_regras_contagem: { Args: { p_nivel: string }; Returns: boolean }
+      processo_mudar_status: {
+        Args: { p_acao: string; p_observacao?: string | null; p_processo_id: string }
+        Returns: undefined
+      }
       reajustes_para_legado: {
         Args: { p_empresa_id: string }
         Returns: {

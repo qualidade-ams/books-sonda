@@ -1,5 +1,12 @@
 // Canvas do fluxo (estilo Figma): barra inferior com elementos arrastáveis, conexões, zoom/pan, minimapa e painel de documentação.
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type MutableRefObject,
+} from 'react';
 import {
   addEdge,
   applyEdgeChanges,
@@ -32,6 +39,7 @@ import {
   AlignVerticalDistributeCenter,
   ArrowRightCircle,
   ChevronDown,
+  CircleDot,
   Diamond,
   Hand,
   Lock,
@@ -54,19 +62,18 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import {
-  conexao,
-  docVazia,
-  ESTILO_ARESTA,
-  raia,
-  type CargoProcesso,
-  type DadosNo,
-  type DocumentacaoEtapa,
-  type FluxoProcesso,
-  type NoFluxo,
-  type Processo,
-  type TipoNo,
-} from '../mocks/fluxosProcessos';
+import type {
+  AnexoEtapa,
+  CargoProcesso,
+  DadosNo,
+  DocumentacaoEtapa,
+  FluxoProcesso,
+  NoFluxo,
+  Processo,
+  TipoNo,
+} from '@/types/fluxosProcessos';
+import { conexao, docVazia, ESTILO_ARESTA, raia } from './construcao';
+import { capturarDiagrama } from './exportacao';
 import {
   alinharNos,
   caixaDoNo,
@@ -216,6 +223,7 @@ const PALETA: { tipo: TipoNo; rotulo: string; icone: typeof Square }[] = [
   { tipo: 'inicio', rotulo: 'Início', icone: PlayCircle },
   { tipo: 'fim', rotulo: 'Fim', icone: StopCircle },
   { tipo: 'link', rotulo: 'Link', icone: ArrowRightCircle },
+  { tipo: 'intermediario', rotulo: 'Evento intermediário', icone: CircleDot },
   { tipo: 'raia', rotulo: 'Raia', icone: PanelLeft },
 ];
 
@@ -226,6 +234,7 @@ const ROTULO_PADRAO: Partial<Record<TipoNo, string>> = {
   inicio: 'Início',
   fim: 'Fim',
   link: 'Processo vinculado',
+  intermediario: 'Evento',
 };
 
 const TAMANHO: Partial<Record<TipoNo, { w: number; h: number }>> = {
@@ -242,6 +251,7 @@ const COR_MINIMAPA: Record<string, string> = {
   inicio: '#10b981',
   fim: '#ef4444',
   link: '#60a5fa',
+  intermediario: '#60a5fa',
 };
 
 const VARIAVEIS_ARESTA = {
@@ -259,6 +269,10 @@ interface EditorFluxoProps {
   onFluxoChange: (atualizar: (fluxo: FluxoProcesso) => FluxoProcesso) => void;
   onAlterarProcesso: (campos: Partial<Processo>) => void;
   onAbrirProcesso: (id: string) => void;
+  onEnviarAnexo?: (arquivo: File) => Promise<AnexoEtapa>;
+  onAbrirAnexo?: (anexo: AnexoEtapa) => void;
+  /** Recebe a função que gera o PNG do diagrama inteiro enquanto o editor está na tela */
+  capturaRef?: MutableRefObject<(() => Promise<string>) | null>;
 }
 
 function Canvas({
@@ -270,9 +284,20 @@ function Canvas({
   onFluxoChange,
   onAlterarProcesso,
   onAbrirProcesso,
+  onEnviarAnexo,
+  onAbrirAnexo,
+  capturaRef,
 }: EditorFluxoProps) {
-  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { screenToFlowPosition, fitView, getNodes } = useReactFlow();
   const areaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!capturaRef) return;
+    capturaRef.current = () => capturarDiagrama(areaRef.current as HTMLElement, getNodes());
+    return () => {
+      capturaRef.current = null;
+    };
+  }, [capturaRef, getNodes]);
   const [telaCheia, setTelaCheia] = useState(false);
   const [guias, setGuias] = useState<Guia[]>([]);
   // Seta = clique/arrasto seleciona (Espaço segurado move o canvas); Mão = arrasto move o canvas.
@@ -364,7 +389,7 @@ function Canvas({
       const raias = fluxo.nodes.filter((n) => n.type === 'raia');
       const base = raias.reduce((max, r) => Math.max(max, r.position.y + (r.height ?? 200)), 0);
       const largura = raias.reduce((max, r) => Math.max(max, r.width ?? 0), 1000);
-      return raia(id, cargos[0].id, 0, raias.length ? base : centro.y, largura, 200);
+      return raia(id, cargos[0], 0, raias.length ? base : centro.y, largura, 200);
     }
     const { w, h } = TAMANHO[tipo] ?? { w: 48, h: 48 };
     return {
@@ -759,7 +784,7 @@ function Canvas({
                               nodes: [
                                 raia(
                                   `raia-${crypto.randomUUID().slice(0, 8)}`,
-                                  processo.donoCargoId,
+                                  cargos.find((c) => c.id === processo.donoCargoId) ?? cargos[0],
                                   0,
                                   0,
                                   1000,
@@ -805,6 +830,8 @@ function Canvas({
                 onExcluirSelecionado={excluirSelecionado}
                 onAlterarProcesso={onAlterarProcesso}
                 onAbrirProcesso={onAbrirProcesso}
+                onEnviarAnexo={onEnviarAnexo}
+                onAbrirAnexo={onAbrirAnexo}
               />
             </ScrollArea>
           )}

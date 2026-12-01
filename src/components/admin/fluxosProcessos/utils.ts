@@ -1,11 +1,36 @@
 import type {
   ArestaFluxo,
   CargoProcesso,
+  FluxoProcesso,
   NoFluxo,
   PapelRaci,
   StatusProcesso,
   TipoNo,
-} from '../mocks/fluxosProcessos';
+} from '@/types/fluxosProcessos';
+
+/** Fluxo sem o estado de tela do React Flow (seleção, arrasto e medidas): o que vai para o banco */
+export function fluxoParaGravar(fluxo: FluxoProcesso): FluxoProcesso {
+  return {
+    nodes: fluxo.nodes.map((n) => {
+      const { selected, dragging, resizing, measured, ...resto } = n;
+      void selected;
+      void dragging;
+      void resizing;
+      void measured;
+      return resto as NoFluxo;
+    }),
+    edges: fluxo.edges.map((e) => {
+      const { selected, ...resto } = e;
+      void selected;
+      return resto as ArestaFluxo;
+    }),
+  };
+}
+
+/** Mesmo conteúdo, ignorando seleção e medidas (não é alteração a salvar) */
+export function mesmoFluxo(a: FluxoProcesso, b: FluxoProcesso): boolean {
+  return JSON.stringify(fluxoParaGravar(a)) === JSON.stringify(fluxoParaGravar(b));
+}
 
 export const BADGE_STATUS: Record<
   StatusProcesso,
@@ -60,6 +85,7 @@ export const ROTULO_TIPO: Record<TipoNo, string> = {
   inicio: 'Evento de início',
   fim: 'Evento de fim',
   link: 'Link com outro processo',
+  intermediario: 'Evento intermediário',
   tarefa: 'Tarefa',
   decisao: 'Decisão (exclusiva)',
   paralelo: 'Paralelo',

@@ -1,5 +1,5 @@
 // Ajuste automático das raias: cada raia cresce para conter os elementos que estão nela.
-import type { NoFluxo } from '../mocks/fluxosProcessos';
+import type { NoFluxo } from '@/types/fluxosProcessos';
 import { caixaDoNo, type Caixa } from './alinhamento';
 
 export const MARGEM_RAIA = 40;

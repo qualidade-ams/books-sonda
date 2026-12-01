@@ -11,7 +11,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import type { CargoProcesso, FluxoProcesso, PapelRaci } from '../mocks/fluxosProcessos';
+import type { CargoProcesso, FluxoProcesso, PapelRaci } from '@/types/fluxosProcessos';
+import { cargosDaMatriz } from './exportacao';
 import { CLASSE_PAPEL, PAPEIS_RACI, ordenarEtapas, validarRaci } from './utils';
 
 const CICLO: (PapelRaci | undefined)[] = [undefined, 'R', 'A', 'C', 'I'];
@@ -19,12 +20,22 @@ const CICLO: (PapelRaci | undefined)[] = [undefined, 'R', 'A', 'C', 'I'];
 interface MatrizRaciProps {
   fluxo: FluxoProcesso;
   cargos: CargoProcesso[];
+  /** Dono do processo: também vira coluna */
+  donoCargoId: string;
   somenteLeitura: boolean;
   onAlterar: (noId: string, cargoId: string, papel: PapelRaci | undefined) => void;
 }
 
-export function MatrizRaci({ fluxo, cargos, somenteLeitura, onAlterar }: MatrizRaciProps) {
+export function MatrizRaci({
+  fluxo,
+  cargos: todosOsCargos,
+  donoCargoId,
+  somenteLeitura,
+  onAlterar,
+}: MatrizRaciProps) {
   const tarefas = ordenarEtapas(fluxo.nodes, fluxo.edges).filter((n) => n.type === 'tarefa');
+  // Só os cargos usados no processo; outro cargo entra pelo painel da etapa, no Fluxo
+  const cargos = cargosDaMatriz(fluxo, todosOsCargos, donoCargoId);
 
   if (tarefas.length === 0) {
     return (

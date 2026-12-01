@@ -92,6 +92,7 @@ export const MENU_PADRAO: NoMenu[] = [
       'troca_codigo_resolucao'
     ),
   ]),
+  tela('/admin/fluxos-processos', 'nav.processFlows', 'Workflow', 'fluxos_processos'),
   menu('clientes', 'nav.clients', 'Building2', [
     tela('/admin/empresas-clientes', 'nav.companies', 'Building2', 'empresas_clientes'),
     tela('/admin/empresas', 'nav.companiesNew', 'Building2', 'empresas'),

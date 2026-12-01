@@ -35,6 +35,7 @@ import {
   UserPlus,
   Users,
   UsersRound,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -74,6 +75,7 @@ export const ICONES_MENU: Record<string, LucideIcon> = {
   UserPlus,
   Users,
   UsersRound,
+  Workflow,
 };
 
 /** Ícone desconhecido (nome salvo que saiu do código): o de documento */

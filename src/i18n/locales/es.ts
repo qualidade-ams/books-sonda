@@ -664,6 +664,7 @@ const es = {
     groupMapping: 'Correspondencia de Grupos',
     businessSectors: 'Ramos de Actividad',
     countingRules: 'Reglas de conteo',
+    processFlows: 'Flujos de Procesos',
     bankHoursNew: 'Control de Bancos de Horas (nuevo)',
     comparisonLegacyNew: 'Comparación Legado x Nuevo',
     retroactiveNew: 'Registros Retroactivos (nuevo)',

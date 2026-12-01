@@ -19,14 +19,8 @@ import '@xyflow/react/dist/style.css';
 import { LayoutGrid, Plus, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import type { CargoProcesso, FluxoProcesso, Processo } from '../mocks/fluxosProcessos';
+import type { CargoProcesso, FluxoProcesso, NoMapa, Processo } from '@/types/fluxosProcessos';
 import { cargosComPapel, nomeCargo, ordenarEtapas } from './utils';
-
-export interface NoMapa {
-  id: string;
-  rotulo: string;
-  filhos: NoMapa[];
-}
 
 type Lado = 'centro' | 'direita' | 'esquerda';
 type NoMapaFlow = Node<{ rotulo: string; nivel: number; lado: Lado; cor: string }>;
@@ -60,7 +54,7 @@ export function gerarMapaMental(
 
   return {
     id: 'raiz',
-    rotulo: `${processo.codigo} ${processo.nome}`,
+    rotulo: [processo.codigo, processo.nome].filter(Boolean).join(' '),
     filhos: [
       ramo('Objetivo', processo.objetivo ? [processo.objetivo] : []),
       ramo(

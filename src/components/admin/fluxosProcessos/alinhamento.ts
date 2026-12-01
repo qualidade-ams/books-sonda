@@ -1,5 +1,5 @@
 // Alinhamento, distribuição e guias inteligentes do canvas (estilo Figma). Funções puras sobre os nós.
-import type { NoFluxo, TipoNo } from '../mocks/fluxosProcessos';
+import type { NoFluxo, TipoNo } from '@/types/fluxosProcessos';
 
 export type ModoAlinhamento = 'esquerda' | 'centroH' | 'direita' | 'topo' | 'centroV' | 'base';
 export type EixoDistribuicao = 'horizontal' | 'vertical';

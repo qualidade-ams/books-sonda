@@ -1,6 +1,6 @@
 // Histórico de desfazer/refazer do editor de fluxo (Ctrl+Z / Ctrl+Y), com agrupamento de edições contínuas.
 import { useCallback, useRef, useState } from 'react';
-import type { FluxoProcesso } from '../mocks/fluxosProcessos';
+import type { FluxoProcesso } from '@/types/fluxosProcessos';
 
 const LIMITE = 100;
 // Edições seguidas com a mesma chave (ex.: digitação num campo) dentro desta janela viram um único passo.

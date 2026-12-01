@@ -1,6 +1,6 @@
 // Painel lateral do editor: documenta o processo (nada selecionado), a etapa ou a conexão selecionada.
 import { useRef, useState, type ReactNode } from 'react';
-import { ExternalLink, FileText, Info, Paperclip, Trash2, X } from 'lucide-react';
+import { ExternalLink, FileText, Info, Loader2, Paperclip, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +15,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import type {
+  AnexoEtapa,
   ArestaFluxo,
   CargoProcesso,
   DadosNo,
@@ -23,7 +24,7 @@ import type {
   PapelRaci,
   Processo,
   TipoNo,
-} from '../mocks/fluxosProcessos';
+} from '@/types/fluxosProcessos';
 import { CLASSE_PAPEL, PAPEIS_RACI, ROTULO_TIPO, validarRaci } from './utils';
 
 const FOCO = 'focus:ring-sonda-blue focus:border-sonda-blue';
@@ -145,16 +146,40 @@ function EditorRaci({
   );
 }
 
-function Anexos({
+/**
+ * Anexos da etapa: o arquivo vai para o Storage na hora e a etapa guarda o caminho. Remover tira
+ * o anexo da etapa, mas o arquivo fica (versões publicadas apontam para ele).
+ */
+export function Anexos({
   doc,
   onChange,
   disabled,
+  onEnviarAnexo,
+  onAbrirAnexo,
 }: {
   doc: DocumentacaoEtapa;
   onChange: (anexos: DocumentacaoEtapa['anexos']) => void;
   disabled: boolean;
+  onEnviarAnexo?: (arquivo: File) => Promise<AnexoEtapa>;
+  onAbrirAnexo?: (anexo: AnexoEtapa) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const enviar = async (arquivo: File) => {
+    if (!onEnviarAnexo) return;
+    setErro(null);
+    setEnviando(true);
+    try {
+      const anexo = await onEnviarAnexo(arquivo);
+      onChange([...doc.anexos, anexo]);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível enviar o anexo.');
+    } finally {
+      setEnviando(false);
+    }
+  };
 
   return (
     <div className="space-y-2">
@@ -164,15 +189,23 @@ function Anexos({
           className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2"
         >
           <FileText className="h-4 w-4 shrink-0 text-sonda-blue" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-gray-900">{anexo.nome}</p>
+          <button
+            type="button"
+            className="min-w-0 flex-1 text-left disabled:cursor-default"
+            disabled={!anexo.caminho || !onAbrirAnexo}
+            onClick={() => onAbrirAnexo?.(anexo)}
+          >
+            <p className="truncate text-sm font-medium text-gray-900 hover:text-sonda-blue">
+              {anexo.nome}
+            </p>
             <p className="text-xs text-gray-500">{anexo.tamanho}</p>
-          </div>
+          </button>
           {!disabled && (
             <Button
               variant="ghost"
               size="sm"
               className="h-7 w-7 p-0"
+              title="Remover anexo"
               onClick={() => onChange(doc.anexos.filter((a) => a.id !== anexo.id))}
             >
               <Trash2 className="h-3.5 w-3.5 text-red-500" />
@@ -180,6 +213,7 @@ function Anexos({
           )}
         </div>
       ))}
+      {erro && <p className="text-sm text-red-500">{erro}</p>}
       {!disabled && (
         <>
           <input
@@ -188,20 +222,23 @@ function Anexos({
             className="hidden"
             onChange={(e) => {
               const arquivo = e.target.files?.[0];
-              if (!arquivo) return;
-              const tamanho = `${Math.max(1, Math.round(arquivo.size / 1024))} KB`;
-              onChange([...doc.anexos, { id: crypto.randomUUID(), nome: arquivo.name, tamanho }]);
               e.target.value = '';
+              if (arquivo) void enviar(arquivo);
             }}
           />
           <Button
             variant="outline"
             size="sm"
             className="w-full"
+            disabled={enviando || !onEnviarAnexo}
             onClick={() => inputRef.current?.click()}
           >
-            <Paperclip className="h-4 w-4 mr-2" />
-            Anexar arquivo
+            {enviando ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Paperclip className="h-4 w-4 mr-2" />
+            )}
+            {enviando ? 'Enviando…' : 'Anexar arquivo'}
           </Button>
         </>
       )}
@@ -222,6 +259,8 @@ interface PainelPropriedadesProps {
   onExcluirSelecionado: () => void;
   onAlterarProcesso: (campos: Partial<Processo>) => void;
   onAbrirProcesso: (id: string) => void;
+  onEnviarAnexo?: (arquivo: File) => Promise<AnexoEtapa>;
+  onAbrirAnexo?: (anexo: AnexoEtapa) => void;
 }
 
 export function PainelPropriedades(props: PainelPropriedadesProps) {
@@ -307,6 +346,8 @@ function PainelEtapa({
   onAlterarDoc,
   onExcluirSelecionado,
   onAbrirProcesso,
+  onEnviarAnexo,
+  onAbrirAnexo,
 }: PainelPropriedadesProps & { no: NoFluxo }) {
   const tipo = no.type as TipoNo;
   const doc = no.data.doc;
@@ -464,6 +505,8 @@ function PainelEtapa({
               doc={doc}
               disabled={somenteLeitura}
               onChange={(anexos) => onAlterarDoc(no.id, { anexos })}
+              onEnviarAnexo={onEnviarAnexo}
+              onAbrirAnexo={onAbrirAnexo}
             />
           </Secao>
         </>
