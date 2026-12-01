@@ -42673,7 +42673,7 @@ async function gerarEEnviarBook(book, mes, ano, deps) {
     throw new Error(`Falha ao gerar book: ${lote.resultados[0]?.erro || "Erro desconhecido na gera\xE7\xE3o"}`);
   }
   const bookId = gerado.book_id;
-  const nomeFormatado = nomeAbreviado.replace(/\s+/g, "_").toUpperCase();
+  const nomeFormatado = nomeAbreviado.toUpperCase();
   const mesFormatado = String(mes).padStart(2, "0");
   const mesNome = MESES_LABELS[mes];
   const assunto = `BOOK: ${nomeFormatado}_${ano}_${mesFormatado}. ${mesNome}`;
