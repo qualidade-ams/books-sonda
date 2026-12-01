@@ -46,6 +46,7 @@ const ProdutosModulos = telaSobDemanda(() => import('./pages/admin/ProdutosModul
 const DeParaGrupos = telaSobDemanda(() => import('./pages/admin/DeParaGrupos'));
 const RamosAtividade = telaSobDemanda(() => import('./pages/admin/RamosAtividade'));
 const RegrasContagem = telaSobDemanda(() => import('./pages/admin/RegrasContagem'));
+const FluxosProcessos = telaSobDemanda(() => import('./pages/admin/FluxosProcessos'));
 const Empresas = telaSobDemanda(() => import('./pages/admin/Empresas'));
 const EmpresaDetalhe = telaSobDemanda(() => import('./pages/admin/EmpresaDetalhe'));
 const ControleBancosHoras = telaSobDemanda(() => import('./pages/admin/ControleBancosHoras'));
@@ -259,6 +260,14 @@ const App = () => (
                         element={
                           <ProtectedRoute screenKey="regras_contagem">
                             <RegrasContagem />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/admin/fluxos-processos"
+                        element={
+                          <ProtectedRoute screenKey="fluxos_processos">
+                            <FluxosProcessos />
                           </ProtectedRoute>
                         }
                       />

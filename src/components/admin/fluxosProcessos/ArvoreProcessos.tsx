@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Workflow } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { GrupoArvore, Processo } from '../mocks/fluxosProcessos';
+import type { GrupoArvore, Processo } from '@/types/fluxosProcessos';
 import { BADGE_STATUS } from './utils';
 
 interface ArvoreProcessosProps {

@@ -80,6 +80,17 @@ describe('MENU_PADRAO', () => {
     expect(books[indice - 1].chave).toBe('/admin/bancos-horas');
   });
 
+  it('Fluxos de Processos solto no primeiro nível, logo antes de Clientes', () => {
+    const indice = MENU_PADRAO.findIndex((n) => n.chave === '/admin/fluxos-processos');
+    expect(MENU_PADRAO[indice]).toMatchObject({
+      tipo: 'tela',
+      screenKey: 'fluxos_processos',
+      rotuloI18n: 'nav.processFlows',
+      icone: 'Workflow',
+    });
+    expect(MENU_PADRAO[indice + 1].chave).toBe('clientes');
+  });
+
   it('os menus têm as chaves fixas do Organizar Menu', () => {
     expect(MENU_PADRAO.filter((n) => n.tipo === 'menu').map((n) => n.chave)).toEqual([
       'requerimentos',

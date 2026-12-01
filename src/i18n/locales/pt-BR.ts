@@ -664,6 +664,7 @@ const ptBR = {
     groupMapping: 'De-para de Grupos',
     businessSectors: 'Ramos de Atividade',
     countingRules: 'Regras de contagem',
+    processFlows: 'Fluxos de Processos',
     bankHoursNew: 'Controle de Bancos de Horas (novo)',
     comparisonLegacyNew: 'Comparação Legado x Novo',
     retroactiveNew: 'Apontamentos Retroativos (novo)',
