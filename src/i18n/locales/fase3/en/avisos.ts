@@ -119,6 +119,9 @@ const avisos = {
   comparacao: {
     validada: 'Company validated',
     validacaoDesfeita: 'Validation undone',
+    justificada: 'Justification saved',
+    justificativaRemovida: 'Justification removed',
+    erroJustificar: 'Could not save the justification',
     erroValidar: 'Could not validate the company',
     recalculando: 'Recalculation started',
     recalculandoDescricao: 'The result shows up here in a few minutes.',

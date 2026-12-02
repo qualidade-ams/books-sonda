@@ -119,6 +119,9 @@ const avisos = {
   comparacao: {
     validada: 'Empresa validada',
     validacaoDesfeita: 'Validación deshecha',
+    justificada: 'Justificación guardada',
+    justificativaRemovida: 'Justificación eliminada',
+    erroJustificar: 'No fue posible guardar la justificación',
     erroValidar: 'No fue posible validar la empresa',
     recalculando: 'Recálculo iniciado',
     recalculandoDescricao: 'El resultado aparece aquí en algunos minutos.',

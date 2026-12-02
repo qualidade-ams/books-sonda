@@ -58,6 +58,7 @@ export default function ComparacaoBancosHoras() {
     error,
     recarregar,
     validar,
+    justificar,
     recalcular,
     recalculando,
     liberar,
@@ -92,6 +93,7 @@ export default function ComparacaoBancosHoras() {
               onDesfazer={(motivo) =>
                 validar({ empresaId: aberta.empresaId, validar: false, motivo })
               }
+              onJustificar={(mes, texto) => justificar({ empresaId: aberta.empresaId, mes, texto })}
               onRecalcular={() => recalcular(aberta.empresaId).catch(() => undefined)}
               onLiberar={() => liberar(aberta.empresaId)}
               onVoltar={(motivo) => voltar({ empresaId: aberta.empresaId, motivo })}

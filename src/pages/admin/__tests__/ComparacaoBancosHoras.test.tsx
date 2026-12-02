@@ -61,6 +61,7 @@ const mes = (m: number, v: Partial<MesComparacao> = {}): MesComparacao => ({
   itens: [],
   itensTotal: 0,
   fechamentoLegadoEm: '2026-10-05T12:00:00Z',
+  justificativa: null,
   ...v,
 });
 
@@ -71,6 +72,7 @@ const estado = {
   error: null as Error | null,
   recarregar: vi.fn(),
   validar: vi.fn(async () => undefined),
+  justificar: vi.fn(async () => undefined),
   recalcular: vi.fn(async () => undefined),
   liberar: vi.fn(async () => undefined),
   voltar: vi.fn(async () => undefined),
@@ -155,6 +157,7 @@ beforeEach(() => {
   estado.isLoading = false;
   estado.recalculando = null;
   estado.validar.mockClear();
+  estado.justificar.mockClear();
   estado.recalcular.mockClear();
   estado.recarregar.mockClear();
   meses.meses = [];
@@ -343,6 +346,110 @@ describe('ComparacaoBancosHoras: detalhe', () => {
     expect(
       screen.getByRole('button', { name: 'comparacaoBancosHoras.acoes.validar' })
     ).toBeDisabled();
+  });
+
+  describe('justificativa do mês', () => {
+    const DIFERENCA = { novo: { ...medidas({ consumo: 720, saldo: 0 }), porBanco: [] } };
+    const justificativa = {
+      texto: 'Banco Comex criado depois do fechamento',
+      por: 'Usuário Teste',
+      em: '2026-12-02T18:10:00Z',
+      vale: true,
+    };
+
+    it('mês divergente: Explicar diferença pede o texto e grava', () => {
+      comDiferenca();
+      renderizar();
+      abrir('EMPRESA GAMA');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'comparacaoBancosHoras.justificativa.explicar' })
+      );
+      const dialogo = within(screen.getByRole('alertdialog'));
+      const confirmar = dialogo.getByRole('button', {
+        name: 'comparacaoBancosHoras.justificativa.explicar',
+      });
+      expect(confirmar).toBeDisabled();
+      fireEvent.change(dialogo.getByLabelText(/comparacaoBancosHoras.justificativa.texto/), {
+        target: { value: 'Comex criado depois' },
+      });
+      fireEvent.click(confirmar);
+      expect(estado.justificar).toHaveBeenCalledWith({
+        empresaId: 'e3',
+        mes: { mes: 8, ano: 2026 },
+        texto: 'Comex criado depois',
+      });
+    });
+
+    it('mês explicado pela área: mostra o texto, quem e quando, e o selo na linha', () => {
+      meses.meses = [mes(8, { situacao: 'explicada', ...DIFERENCA, justificativa }), mes(9)];
+      renderizar();
+      abrir('EMPRESA ALFA');
+      expect(screen.getByText('Banco Comex criado depois do fechamento')).toBeInTheDocument();
+      expect(
+        screen.getByText(/comparacaoBancosHoras.justificativa.por .*"nome":"Usuário Teste"/)
+      ).toBeInTheDocument();
+      const linhas = within(
+        screen.getByRole('list', { name: 'comparacaoBancosHoras.detalhe.mesAMes' })
+      );
+      expect(
+        linhas.getByText('comparacaoBancosHoras.justificativa.explicadaPelaArea')
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'comparacaoBancosHoras.justificativa.explicar' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('remover a explicação pede confirmação e grava sem texto', () => {
+      meses.meses = [mes(8, { situacao: 'explicada', ...DIFERENCA, justificativa })];
+      renderizar();
+      abrir('EMPRESA ALFA');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'comparacaoBancosHoras.justificativa.remover' })
+      );
+      const dialogo = within(screen.getByRole('alertdialog'));
+      fireEvent.click(
+        dialogo.getByRole('button', { name: 'comparacaoBancosHoras.justificativa.remover' })
+      );
+      expect(estado.justificar).toHaveBeenCalledWith({
+        empresaId: 'e1',
+        mes: { mes: 8, ano: 2026 },
+        texto: null,
+      });
+    });
+
+    it('explicação que não vale mais: avisa que os números mudaram e permite explicar de novo', () => {
+      meses.meses = [
+        mes(8, {
+          situacao: 'divergente',
+          ...DIFERENCA,
+          justificativa: { ...justificativa, vale: false },
+        }),
+      ];
+      renderizar();
+      abrir('EMPRESA GAMA');
+      expect(screen.getByText(/comparacaoBancosHoras.justificativa.naoVale/)).toBeInTheDocument();
+      expect(screen.getByText('Banco Comex criado depois do fechamento')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'comparacaoBancosHoras.justificativa.explicarDeNovo' })
+      ).toBeInTheDocument();
+    });
+
+    it('sem permissão de edição: vê a explicação, sem explicar nem remover', () => {
+      permissoes = ['bancos_horas_comparacao:view'];
+      meses.meses = [
+        mes(7, { situacao: 'divergente', ...DIFERENCA }),
+        mes(8, { situacao: 'explicada', ...DIFERENCA, justificativa }),
+      ];
+      renderizar();
+      abrir('EMPRESA ALFA');
+      expect(screen.getByText('Banco Comex criado depois do fechamento')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'comparacaoBancosHoras.justificativa.remover' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'comparacaoBancosHoras.justificativa.explicar' })
+      ).not.toBeInTheDocument();
+    });
   });
 
   it('validar pede confirmação e grava', () => {

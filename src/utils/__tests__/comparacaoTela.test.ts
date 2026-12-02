@@ -27,6 +27,7 @@ const mes = (m: number, v: Partial<MesComparacao> = {}): MesComparacao => ({
   itens: [],
   itensTotal: 0,
   fechamentoLegadoEm: '2026-02-05T12:00:00Z',
+  justificativa: null,
   ...v,
 });
 

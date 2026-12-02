@@ -99,10 +99,34 @@ function cenario(rpcs: Record<string, (args: any) => any> = {}) {
         { banco_id: 'b1', ano: 2026, mes: 10, motivo: 'geracao_book' },
         { banco_id: 'b2', ano: 2026, mes: 12, motivo: 'transicao' },
       ],
+      bancos_horas_comparacao_justificativas: [
+        {
+          empresa_id: 'e2',
+          ano: 2026,
+          mes: 9,
+          texto: 'Banco Comex criado depois do fechamento',
+          legado: medidas,
+          novo: { ...medidas, porBanco: [] },
+          justificada_por: 'u1',
+          justificada_em: '2026-12-02T18:10:00Z',
+        },
+        {
+          // Escrita quando o novo tinha outro consumo: não vale mais
+          empresa_id: 'e2',
+          ano: 2025,
+          mes: 12,
+          texto: 'Diferença antiga',
+          legado: medidas,
+          novo: { ...medidas, horas: { ...medidas.horas, consumo: 660 } },
+          justificada_por: 'u9',
+          justificada_em: '2026-01-10T10:00:00Z',
+        },
+      ],
     },
     {
       perfis_resumo: () => [{ id: 'u1', email: 'x', full_name: 'Usuário Teste' }],
       validar_comparacao: () => null,
+      justificar_mes_comparacao: () => null,
       ...rpcs,
     }
   );
@@ -178,6 +202,57 @@ describe('ComparacaoService', () => {
       itensTotal: 1,
       fechamentoLegadoEm: '2026-10-05T12:00:00Z',
     });
+  });
+
+  it('meses com a justificativa da área: autor, data e se ainda vale para os números do mês', async () => {
+    const service = new ComparacaoService(cenario() as any);
+    const [dezembro, setembro] = await service.meses('e2');
+    expect(setembro.justificativa).toEqual({
+      texto: 'Banco Comex criado depois do fechamento',
+      por: 'Usuário Teste',
+      em: '2026-12-02T18:10:00Z',
+      vale: true,
+    });
+    // Autor sem nome legível: fica nulo; números diferentes: não vale
+    expect(dezembro.justificativa).toEqual({
+      texto: 'Diferença antiga',
+      por: null,
+      em: '2026-01-10T10:00:00Z',
+      vale: false,
+    });
+    const [outro] = await service.meses('e1');
+    expect(outro.justificativa).toBeNull();
+  });
+
+  it('justifica e remove a justificativa do mês pela função do banco', async () => {
+    const supabase = cenario();
+    const service = new ComparacaoService(supabase as any);
+    await service.justificar('e2', { mes: 9, ano: 2026 }, '  Banco Comex criado depois  ');
+    await service.justificar('e2', { mes: 9, ano: 2026 }, null);
+    expect(supabase.chamadasRpc.filter((c) => c.nome === 'justificar_mes_comparacao')).toEqual([
+      {
+        nome: 'justificar_mes_comparacao',
+        args: { p_empresa_id: 'e2', p_ano: 2026, p_mes: 9, p_texto: 'Banco Comex criado depois' },
+      },
+      {
+        nome: 'justificar_mes_comparacao',
+        args: { p_empresa_id: 'e2', p_ano: 2026, p_mes: 9, p_texto: null },
+      },
+    ]);
+  });
+
+  it('erro do banco ao justificar vira erro traduzível', async () => {
+    const supabase = cenario();
+    supabase.rpc = async () => ({
+      data: null,
+      error: {
+        message: 'Só mês com diferença sem explicação recebe justificativa.',
+        code: 'P0001',
+      },
+    });
+    await expect(
+      new ComparacaoService(supabase as any).justificar('e2', { mes: 9, ano: 2026 }, 'x')
+    ).rejects.toMatchObject({ chave: 'erros.falhas.justificarOMes' });
   });
 
   it('valida e desfaz pela função do banco', async () => {

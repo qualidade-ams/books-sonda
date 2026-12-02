@@ -28,6 +28,7 @@ vi.mock('@/services/comparacaoService', () => ({
     listar: vi.fn(),
     meses: vi.fn(),
     validar: vi.fn(),
+    justificar: vi.fn(),
     recalcular: vi.fn(),
     liberar: vi.fn(),
     voltar: vi.fn(),
@@ -189,6 +190,48 @@ describe('useComparacao', () => {
       description: 'Empresa com divergência',
       variant: 'destructive',
     });
+  });
+
+  it('justificar o mês avisa, recarrega os meses e recalcula a empresa', async () => {
+    service.justificar.mockResolvedValue(undefined);
+    service.recalcular.mockResolvedValue(undefined);
+    const { client, wrapper } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useComparacao(), { wrapper });
+    await waitFor(() => expect(result.current.empresas).toHaveLength(LISTA.length));
+
+    const OUT = { mes: 10, ano: 2026 };
+    await act(() => result.current.justificar({ empresaId: 'e4', mes: OUT, texto: 'Comex novo' }));
+    await act(() => result.current.justificar({ empresaId: 'e4', mes: OUT, texto: null }));
+
+    expect(service.justificar).toHaveBeenNthCalledWith(1, 'e4', OUT, 'Comex novo');
+    expect(service.justificar).toHaveBeenNthCalledWith(2, 'e4', OUT, null);
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.comparacao.justificada' });
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.comparacao.justificativaRemovida' });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['comparacao-bh', 'meses', 'e4'] });
+    // A situação do mês e da empresa só muda quando a rotina compara de novo
+    await waitFor(() => expect(service.recalcular).toHaveBeenCalledWith('e4'));
+    expect(result.current.recalculando).toBe('e4');
+  });
+
+  it('erro ao justificar avisa com o texto do erro e não recalcula', async () => {
+    service.justificar.mockRejectedValue(new Error('Só mês com diferença'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useComparacao(), { wrapper });
+    await waitFor(() => expect(result.current.empresas).toHaveLength(LISTA.length));
+
+    await act(() =>
+      result.current
+        .justificar({ empresaId: 'e1', mes: { mes: 9, ano: 2026 }, texto: 'x' })
+        .catch(() => undefined)
+    );
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.comparacao.erroJustificar',
+      description: 'Só mês com diferença',
+      variant: 'destructive',
+    });
+    expect(service.recalcular).not.toHaveBeenCalled();
   });
 
   it('recalcular: acompanha a empresa até chegar o resultado novo', async () => {
