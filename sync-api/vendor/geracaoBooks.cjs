@@ -42745,10 +42745,12 @@ async function gerarEEnviarBook(book, mes, ano, deps) {
   });
   const gerado = lote.resultados.find((r) => r.sucesso && r.book_id);
   if (!gerado) {
-    throw new Error(`Falha ao gerar book: ${lote.resultados[0]?.erro || "Erro desconhecido na gera\xE7\xE3o"}`);
+    throw new Error(
+      `Falha ao gerar book: ${lote.resultados[0]?.erro || "Erro desconhecido na gera\xE7\xE3o"}`
+    );
   }
   const bookId = gerado.book_id;
-  const nomeFormatado = nomeAbreviado.replace(/\s+/g, "_").toUpperCase();
+  const nomeFormatado = nomeAbreviado.toUpperCase();
   const mesFormatado = String(mes).padStart(2, "0");
   const mesNome = MESES_LABELS[mes];
   const assunto = `BOOK: ${nomeFormatado}_${ano}_${mesFormatado}. ${mesNome}`;
@@ -42757,7 +42759,11 @@ async function gerarEEnviarBook(book, mes, ano, deps) {
   const pdf = await deps.gerarPdf(bookId);
   let urlPdf;
   try {
-    urlPdf = await subirAnexo(`${pastaStorage}/${sanitizarNomeArquivo(nomeArquivo)}`, pdf, TIPO_PDF);
+    urlPdf = await subirAnexo(
+      `${pastaStorage}/${sanitizarNomeArquivo(nomeArquivo)}`,
+      pdf,
+      TIPO_PDF
+    );
   } catch (e) {
     throw new Error(`Erro no upload do PDF: ${mensagemDeErro(e)}`);
   }
@@ -42776,8 +42782,18 @@ async function gerarEEnviarBook(book, mes, ano, deps) {
       diaFimApuracao: book.dia_fim_apuracao ?? 0
     });
     if (excel) {
-      const urlExcel = await subirAnexo(`${pastaStorage}/${sanitizarNomeArquivo(excel.name)}`, excel, TIPO_XLSX);
-      anexos.arquivos.push({ url: urlExcel, nome: excel.name, tipo: TIPO_XLSX, tamanho: excel.size, token: "" });
+      const urlExcel = await subirAnexo(
+        `${pastaStorage}/${sanitizarNomeArquivo(excel.name)}`,
+        excel,
+        TIPO_XLSX
+      );
+      anexos.arquivos.push({
+        url: urlExcel,
+        nome: excel.name,
+        tipo: TIPO_XLSX,
+        tamanho: excel.size,
+        token: ""
+      });
       anexos.totalArquivos += 1;
       anexos.tamanhoTotal += excel.size;
     }
@@ -42802,7 +42818,9 @@ async function gerarEEnviarBook(book, mes, ano, deps) {
     deps.responsavelId === void 0 ? void 0 : { usuarioId: deps.responsavelId }
   );
   if (!registro.success) {
-    throw new Error(`Book enviado, mas n\xE3o foi poss\xEDvel registrar o envio: ${registro.error || "erro desconhecido"}`);
+    throw new Error(
+      `Book enviado, mas n\xE3o foi poss\xEDvel registrar o envio: ${registro.error || "erro desconhecido"}`
+    );
   }
   return { bookId };
 }
