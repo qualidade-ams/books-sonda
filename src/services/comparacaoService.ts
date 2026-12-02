@@ -10,7 +10,8 @@
 import { supabase } from '@/integrations/supabase/client';
 import { falhaDoBanco } from '@/errors/erroTraduzivel';
 import { chamarSyncApi } from '@/services/syncAgendamentosService';
-import type { MesAno } from '@/services/bancosHoras/calculo';
+import type { MesAno, Unidade } from '@/services/bancosHoras/calculo';
+import { justificativaVale, type NumerosJustificados } from '@/services/bancosHoras/comparacao';
 import type { PayloadFechamento } from '@/services/bancosHoras/fechamento';
 import { montarTransicao } from '@/services/bancosHoras/liberacao';
 import {
@@ -143,26 +144,61 @@ export class ComparacaoService {
   }
 
   async meses(empresaId: string): Promise<MesComparacao[]> {
-    const linhas = await this.consultar(
-      this.cliente
-        .from('bancos_horas_comparacao_meses')
-        .select('*')
-        .eq('empresa_id', empresaId)
-        .order('ano')
-        .order('mes')
-    );
+    const [linhas, justificativas] = await Promise.all([
+      this.consultar(
+        this.cliente
+          .from('bancos_horas_comparacao_meses')
+          .select('*')
+          .eq('empresa_id', empresaId)
+          .order('ano')
+          .order('mes')
+      ),
+      this.consultar(
+        this.cliente
+          .from('bancos_horas_comparacao_justificativas')
+          .select('ano, mes, texto, legado, novo, justificada_por, justificada_em')
+          .eq('empresa_id', empresaId)
+      ),
+    ]);
+    const nomes = await this.nomes(justificativas.map((j) => j.justificada_por));
+    const doMes = new Map(justificativas.map((j) => [`${j.ano}-${j.mes}`, j]));
+
     return linhas
-      .map((l): MesComparacao => ({
-        mes: { mes: l.mes, ano: l.ano },
-        situacao: l.situacao,
-        legado: l.legado,
-        novo: l.novo,
-        origemSaldo: l.origem_saldo ?? null,
-        itens: l.itens ?? [],
-        itensTotal: numero(l.itens_total),
-        fechamentoLegadoEm: l.fechamento_legado_em,
-      }))
+      .map((l): MesComparacao => {
+        const j = doMes.get(`${l.ano}-${l.mes}`);
+        // Meses gravados antes de 03/11/2026 não têm as unidades: compara as duas
+        const unidades: Unidade[] = l.novo?.unidades ?? ['horas', 'tickets'];
+        return {
+          mes: { mes: l.mes, ano: l.ano },
+          situacao: l.situacao,
+          legado: l.legado,
+          novo: l.novo,
+          origemSaldo: l.origem_saldo ?? null,
+          itens: l.itens ?? [],
+          itensTotal: numero(l.itens_total),
+          fechamentoLegadoEm: l.fechamento_legado_em,
+          justificativa: j
+            ? {
+                texto: j.texto,
+                por: nomes.get(j.justificada_por) ?? null,
+                em: j.justificada_em,
+                vale: justificativaVale(j as NumerosJustificados, l.legado, l.novo, unidades),
+              }
+            : null,
+        };
+      })
       .sort((a, b) => a.mes.ano * 12 + a.mes.mes - (b.mes.ano * 12 + b.mes.mes));
+  }
+
+  /** Explica a diferença do mês (texto) ou remove a explicação (null) */
+  async justificar(empresaId: string, mes: MesAno, texto: string | null): Promise<void> {
+    const { error } = await this.cliente.rpc('justificar_mes_comparacao', {
+      p_empresa_id: empresaId,
+      p_ano: mes.ano,
+      p_mes: mes.mes,
+      p_texto: texto === null ? null : texto.trim(),
+    });
+    if (error) throw falha('justificar o mês', error);
   }
 
   /** Marca (true) ou desfaz (false, com motivo) a validação da empresa */

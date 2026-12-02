@@ -134,6 +134,7 @@ const erros = {
     // Comparação Legado x Novo (Fase 4)
     carregarAComparacao: 'Falha ao carregar a comparação: {{detalhe}}',
     validarAComparacao: 'Falha ao validar a comparação: {{detalhe}}',
+    justificarOMes: 'Falha ao justificar o mês: {{detalhe}}',
     // Liberação por empresa (Fase 5)
     carregarATransicaoDaEmpresa: 'Falha ao carregar a transição da empresa: {{detalhe}}',
     carregarAsEmpresasDoBook: 'Falha ao carregar as empresas do Book: {{detalhe}}',

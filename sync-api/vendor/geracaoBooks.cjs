@@ -34978,7 +34978,7 @@ var auditoriaBancosHoras_default = auditoriaBancosHoras;
 // src/i18n/locales/fase3/pt-BR/comparacaoBancosHoras.ts
 var comparacaoBancosHoras = {
   titulo: "Compara\xE7\xE3o Legado x Novo",
-  subtitulo: "O c\xE1lculo novo, em sombra, comparado com o que o cliente recebeu no Book nos \xFAltimos 12 meses fechados.",
+  subtitulo: "O c\xE1lculo novo, em sombra, comparado com o que o cliente recebeu no Book em todos os meses fechados desde fev/2024, in\xEDcio dos apontamentos.",
   atualizadoEm: "Atualizado em {{data}}",
   semRodada: "A rotina do modo sombra ainda n\xE3o rodou.",
   grupos: {
@@ -35016,7 +35016,7 @@ var comparacaoBancosHoras = {
   erro: "N\xE3o foi poss\xEDvel carregar a compara\xE7\xE3o",
   vazio: {
     semDados: "Nenhuma compara\xE7\xE3o para mostrar",
-    semDadosDescricao: "A compara\xE7\xE3o aparece depois que a rotina do modo sombra roda no sync-api, para as empresas em Legado com m\xEAs fechado nos \xFAltimos 12 meses.",
+    semDadosDescricao: "A compara\xE7\xE3o aparece depois que a rotina do modo sombra roda no sync-api, para as empresas em Legado com m\xEAs fechado desde fev/2024.",
     filtro: "Nenhuma empresa encontrada"
   },
   colunas: {
@@ -35053,11 +35053,30 @@ var comparacaoBancosHoras = {
   resumo: {
     identico: "Consumo, saldo e repasse iguais ao legado em todos os meses comparados.",
     soma_confere: "A soma dos bancos \xE9 igual ao consumo do legado em todos os meses comparados.",
-    explicada: "As diferen\xE7as v\xEAm de corre\xE7\xF5es do modelo novo. A empresa pode ser validada.",
+    explicada: "As diferen\xE7as t\xEAm explica\xE7\xE3o: corre\xE7\xF5es do modelo novo ou justificativa da \xE1rea. A empresa pode ser validada.",
     divergente: {
-      um: "{{n}} m\xEAs tem diferen\xE7a sem explica\xE7\xE3o. Corrija a causa (De-para, Regras de contagem, cadastro do banco) e recalcule.",
-      varios: "{{n}} meses t\xEAm diferen\xE7a sem explica\xE7\xE3o. Corrija a causa (De-para, Regras de contagem, cadastro do banco) e recalcule."
+      um: "{{n}} m\xEAs tem diferen\xE7a sem explica\xE7\xE3o. Corrija a causa (De-para, Regras de contagem, cadastro do banco) e recalcule, ou explique a diferen\xE7a no m\xEAs.",
+      varios: "{{n}} meses t\xEAm diferen\xE7a sem explica\xE7\xE3o. Corrija a causa (De-para, Regras de contagem, cadastro do banco) e recalcule, ou explique a diferen\xE7a em cada m\xEAs."
     }
+  },
+  justificativa: {
+    explicar: "Explicar diferen\xE7a",
+    trocar: "Trocar explica\xE7\xE3o",
+    explicarDeNovo: "Explicar de novo",
+    remover: "Remover explica\xE7\xE3o",
+    titulo: "Explicada pela \xE1rea",
+    explicadaPelaArea: "explicada pela \xE1rea",
+    naoVale: "Esta explica\xE7\xE3o n\xE3o vale mais: os n\xFAmeros do m\xEAs mudaram depois que ela foi escrita.",
+    por: "Por {{nome}} em {{data}}",
+    em: "Em {{data}}",
+    tituloDialogo: "Explicar a diferen\xE7a de {{mes}}?",
+    descricao: "Use quando a causa n\xE3o pode ser corrigida no cadastro nem no Aranda. A explica\xE7\xE3o fica registrada com seu nome e a data.",
+    contaComoExplicada: "O m\xEAs passa a contar como Explicada, e a empresa pode ser validada quando n\xE3o sobrar m\xEAs Divergente",
+    voltaSeMudar: "Se um pr\xF3ximo c\xE1lculo mudar os n\xFAmeros do m\xEAs, a explica\xE7\xE3o deixa de valer e o m\xEAs volta para Divergente",
+    texto: "Explica\xE7\xE3o",
+    placeholder: "Ex.: o chamado foi fechado no Aranda e n\xE3o pode ser corrigido",
+    removerTitulo: "Remover a explica\xE7\xE3o de {{mes}}?",
+    voltaDivergente: "O m\xEAs volta para Divergente no pr\xF3ximo c\xE1lculo, que come\xE7a agora"
   },
   acoes: {
     recalcular: "Recalcular",
@@ -35581,6 +35600,9 @@ var avisos = {
   comparacao: {
     validada: "Empresa validada",
     validacaoDesfeita: "Valida\xE7\xE3o desfeita",
+    justificada: "Justificativa gravada",
+    justificativaRemovida: "Justificativa removida",
+    erroJustificar: "N\xE3o foi poss\xEDvel gravar a justificativa",
     erroValidar: "Erro ao validar a empresa",
     recalculando: "Rec\xE1lculo iniciado",
     recalculandoDescricao: "O resultado aparece aqui em alguns minutos.",
@@ -35729,6 +35751,7 @@ var erros = {
     // Comparação Legado x Novo (Fase 4)
     carregarAComparacao: "Falha ao carregar a compara\xE7\xE3o: {{detalhe}}",
     validarAComparacao: "Falha ao validar a compara\xE7\xE3o: {{detalhe}}",
+    justificarOMes: "Falha ao justificar o m\xEAs: {{detalhe}}",
     // Liberação por empresa (Fase 5)
     carregarATransicaoDaEmpresa: "Falha ao carregar a transi\xE7\xE3o da empresa: {{detalhe}}",
     carregarAsEmpresasDoBook: "Falha ao carregar as empresas do Book: {{detalhe}}",
@@ -37414,7 +37437,7 @@ var auditoriaBancosHoras_default2 = auditoriaBancosHoras2;
 // src/i18n/locales/fase3/en/comparacaoBancosHoras.ts
 var comparacaoBancosHoras2 = {
   titulo: "Legacy x New Comparison",
-  subtitulo: "The new calculation, in shadow mode, compared with what the client received in the Book over the last 12 closed months.",
+  subtitulo: "The new calculation, in shadow mode, compared with what the client received in the Book in every closed month since Feb/2024, when time entries began.",
   atualizadoEm: "Updated on {{data}}",
   semRodada: "The shadow mode routine has not run yet.",
   grupos: {
@@ -37452,7 +37475,7 @@ var comparacaoBancosHoras2 = {
   erro: "Could not load the comparison",
   vazio: {
     semDados: "No comparison to show",
-    semDadosDescricao: "The comparison shows up after the shadow mode routine runs in the sync-api, for the Legacy companies with a closed month in the last 12 months.",
+    semDadosDescricao: "The comparison shows up after the shadow mode routine runs in the sync-api, for the Legacy companies with a closed month since Feb/2024.",
     filtro: "No company found"
   },
   colunas: {
@@ -37489,11 +37512,30 @@ var comparacaoBancosHoras2 = {
   resumo: {
     identico: "Usage, balance and carry-over equal to the legacy in all compared months.",
     soma_confere: "The sum of the banks equals the legacy usage in all compared months.",
-    explicada: "The differences come from fixes of the new model. The company can be validated.",
+    explicada: "The differences are explained: fixes of the new model or the team\u2019s justification. The company can be validated.",
     divergente: {
-      um: "{{n}} month has an unexplained difference. Fix the cause (Group mapping, Counting rules, bank register) and recalculate.",
-      varios: "{{n}} months have unexplained differences. Fix the cause (Group mapping, Counting rules, bank register) and recalculate."
+      um: "{{n}} month has an unexplained difference. Fix the cause (Group mapping, Counting rules, bank register) and recalculate, or explain the difference in the month.",
+      varios: "{{n}} months have unexplained differences. Fix the cause (Group mapping, Counting rules, bank register) and recalculate, or explain the difference in each month."
     }
+  },
+  justificativa: {
+    explicar: "Explain difference",
+    trocar: "Change explanation",
+    explicarDeNovo: "Explain again",
+    remover: "Remove explanation",
+    titulo: "Explained by the team",
+    explicadaPelaArea: "explained by the team",
+    naoVale: "This explanation no longer applies: the month\u2019s numbers changed after it was written.",
+    por: "By {{nome}} on {{data}}",
+    em: "On {{data}}",
+    tituloDialogo: "Explain the difference in {{mes}}?",
+    descricao: "Use it when the cause cannot be fixed in the register or in Aranda. The explanation is recorded with your name and the date.",
+    contaComoExplicada: "The month counts as Explained, and the company can be validated once no month is Divergent",
+    voltaSeMudar: "If a later calculation changes the month\u2019s numbers, the explanation stops applying and the month goes back to Divergent",
+    texto: "Explanation",
+    placeholder: "E.g.: the ticket was closed in Aranda and cannot be fixed",
+    removerTitulo: "Remove the explanation of {{mes}}?",
+    voltaDivergente: "The month goes back to Divergent in the next calculation, which starts now"
   },
   acoes: {
     recalcular: "Recalculate",
@@ -38017,6 +38059,9 @@ var avisos2 = {
   comparacao: {
     validada: "Company validated",
     validacaoDesfeita: "Validation undone",
+    justificada: "Justification saved",
+    justificativaRemovida: "Justification removed",
+    erroJustificar: "Could not save the justification",
     erroValidar: "Could not validate the company",
     recalculando: "Recalculation started",
     recalculandoDescricao: "The result shows up here in a few minutes.",
@@ -38165,6 +38210,7 @@ var erros2 = {
     // Legacy x New Comparison (Phase 4)
     carregarAComparacao: "Could not load the comparison: {{detalhe}}",
     validarAComparacao: "Could not validate the comparison: {{detalhe}}",
+    justificarOMes: "Could not justify the month: {{detalhe}}",
     // Release per company (Phase 5)
     carregarATransicaoDaEmpresa: "Could not load the company transition: {{detalhe}}",
     carregarAsEmpresasDoBook: "Could not load the Book companies: {{detalhe}}",
@@ -39847,7 +39893,7 @@ var auditoriaBancosHoras_default3 = auditoriaBancosHoras3;
 // src/i18n/locales/fase3/es/comparacaoBancosHoras.ts
 var comparacaoBancosHoras3 = {
   titulo: "Comparaci\xF3n Legado x Nuevo",
-  subtitulo: "El c\xE1lculo nuevo, en sombra, comparado con lo que el cliente recibi\xF3 en el Book en los \xFAltimos 12 meses cerrados.",
+  subtitulo: "El c\xE1lculo nuevo, en sombra, comparado con lo que el cliente recibi\xF3 en el Book en todos los meses cerrados desde feb/2024, inicio de los registros de horas.",
   atualizadoEm: "Actualizado el {{data}}",
   semRodada: "La rutina del modo sombra a\xFAn no se ejecut\xF3.",
   grupos: {
@@ -39885,7 +39931,7 @@ var comparacaoBancosHoras3 = {
   erro: "No fue posible cargar la comparaci\xF3n",
   vazio: {
     semDados: "Ninguna comparaci\xF3n para mostrar",
-    semDadosDescricao: "La comparaci\xF3n aparece despu\xE9s de que la rutina del modo sombra se ejecuta en el sync-api, para las empresas en Legado con mes cerrado en los \xFAltimos 12 meses.",
+    semDadosDescricao: "La comparaci\xF3n aparece despu\xE9s de que la rutina del modo sombra se ejecuta en el sync-api, para las empresas en Legado con mes cerrado desde feb/2024.",
     filtro: "Ninguna empresa encontrada"
   },
   colunas: {
@@ -39922,11 +39968,30 @@ var comparacaoBancosHoras3 = {
   resumo: {
     identico: "Consumo, saldo y traspaso iguales al legado en todos los meses comparados.",
     soma_confere: "La suma de los bancos es igual al consumo del legado en todos los meses comparados.",
-    explicada: "Las diferencias vienen de correcciones del modelo nuevo. La empresa puede ser validada.",
+    explicada: "Las diferencias tienen explicaci\xF3n: correcciones del modelo nuevo o justificaci\xF3n del \xE1rea. La empresa puede ser validada.",
     divergente: {
-      um: "{{n}} mes tiene una diferencia sin explicaci\xF3n. Corrija la causa (De-para, Reglas de conteo, registro del banco) y recalcule.",
-      varios: "{{n}} meses tienen diferencias sin explicaci\xF3n. Corrija la causa (De-para, Reglas de conteo, registro del banco) y recalcule."
+      um: "{{n}} mes tiene una diferencia sin explicaci\xF3n. Corrija la causa (De-para, Reglas de conteo, registro del banco) y recalcule, o explique la diferencia en el mes.",
+      varios: "{{n}} meses tienen diferencias sin explicaci\xF3n. Corrija la causa (De-para, Reglas de conteo, registro del banco) y recalcule, o explique la diferencia en cada mes."
     }
+  },
+  justificativa: {
+    explicar: "Explicar diferencia",
+    trocar: "Cambiar explicaci\xF3n",
+    explicarDeNovo: "Explicar de nuevo",
+    remover: "Eliminar explicaci\xF3n",
+    titulo: "Explicada por el \xE1rea",
+    explicadaPelaArea: "explicada por el \xE1rea",
+    naoVale: "Esta explicaci\xF3n ya no vale: los n\xFAmeros del mes cambiaron despu\xE9s de que se escribi\xF3.",
+    por: "Por {{nome}} el {{data}}",
+    em: "El {{data}}",
+    tituloDialogo: "\xBFExplicar la diferencia de {{mes}}?",
+    descricao: "\xDAselo cuando la causa no se puede corregir en el registro ni en Aranda. La explicaci\xF3n queda registrada con su nombre y la fecha.",
+    contaComoExplicada: "El mes pasa a contar como Explicada, y la empresa puede validarse cuando no quede ning\xFAn mes Divergente",
+    voltaSeMudar: "Si un pr\xF3ximo c\xE1lculo cambia los n\xFAmeros del mes, la explicaci\xF3n deja de valer y el mes vuelve a Divergente",
+    texto: "Explicaci\xF3n",
+    placeholder: "Ej.: el ticket se cerr\xF3 en Aranda y no se puede corregir",
+    removerTitulo: "\xBFEliminar la explicaci\xF3n de {{mes}}?",
+    voltaDivergente: "El mes vuelve a Divergente en el pr\xF3ximo c\xE1lculo, que empieza ahora"
   },
   acoes: {
     recalcular: "Recalcular",
@@ -40450,6 +40515,9 @@ var avisos3 = {
   comparacao: {
     validada: "Empresa validada",
     validacaoDesfeita: "Validaci\xF3n deshecha",
+    justificada: "Justificaci\xF3n guardada",
+    justificativaRemovida: "Justificaci\xF3n eliminada",
+    erroJustificar: "No fue posible guardar la justificaci\xF3n",
     erroValidar: "No fue posible validar la empresa",
     recalculando: "Rec\xE1lculo iniciado",
     recalculandoDescricao: "El resultado aparece aqu\xED en algunos minutos.",
@@ -40598,6 +40666,7 @@ var erros3 = {
     // Comparación Legado x Nuevo (Fase 4)
     carregarAComparacao: "No fue posible cargar la comparaci\xF3n: {{detalhe}}",
     validarAComparacao: "No fue posible validar la comparaci\xF3n: {{detalhe}}",
+    justificarOMes: "No fue posible justificar el mes: {{detalhe}}",
     // Liberación por empresa (Fase 5)
     carregarATransicaoDaEmpresa: "No fue posible cargar la transici\xF3n de la empresa: {{detalhe}}",
     carregarAsEmpresasDoBook: "No fue posible cargar las empresas del Book: {{detalhe}}",

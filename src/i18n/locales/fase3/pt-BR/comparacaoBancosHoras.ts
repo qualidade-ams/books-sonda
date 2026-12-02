@@ -2,7 +2,7 @@
 const comparacaoBancosHoras = {
   titulo: 'Comparação Legado x Novo',
   subtitulo:
-    'O cálculo novo, em sombra, comparado com o que o cliente recebeu no Book nos últimos 12 meses fechados.',
+    'O cálculo novo, em sombra, comparado com o que o cliente recebeu no Book em todos os meses fechados desde fev/2024, início dos apontamentos.',
   atualizadoEm: 'Atualizado em {{data}}',
   semRodada: 'A rotina do modo sombra ainda não rodou.',
   grupos: {
@@ -43,7 +43,7 @@ const comparacaoBancosHoras = {
   vazio: {
     semDados: 'Nenhuma comparação para mostrar',
     semDadosDescricao:
-      'A comparação aparece depois que a rotina do modo sombra roda no sync-api, para as empresas em Legado com mês fechado nos últimos 12 meses.',
+      'A comparação aparece depois que a rotina do modo sombra roda no sync-api, para as empresas em Legado com mês fechado desde fev/2024.',
     filtro: 'Nenhuma empresa encontrada',
   },
   colunas: {
@@ -82,12 +82,35 @@ const comparacaoBancosHoras = {
   resumo: {
     identico: 'Consumo, saldo e repasse iguais ao legado em todos os meses comparados.',
     soma_confere: 'A soma dos bancos é igual ao consumo do legado em todos os meses comparados.',
-    explicada: 'As diferenças vêm de correções do modelo novo. A empresa pode ser validada.',
+    explicada:
+      'As diferenças têm explicação: correções do modelo novo ou justificativa da área. A empresa pode ser validada.',
     divergente: {
-      um: '{{n}} mês tem diferença sem explicação. Corrija a causa (De-para, Regras de contagem, cadastro do banco) e recalcule.',
+      um: '{{n}} mês tem diferença sem explicação. Corrija a causa (De-para, Regras de contagem, cadastro do banco) e recalcule, ou explique a diferença no mês.',
       varios:
-        '{{n}} meses têm diferença sem explicação. Corrija a causa (De-para, Regras de contagem, cadastro do banco) e recalcule.',
+        '{{n}} meses têm diferença sem explicação. Corrija a causa (De-para, Regras de contagem, cadastro do banco) e recalcule, ou explique a diferença em cada mês.',
     },
+  },
+  justificativa: {
+    explicar: 'Explicar diferença',
+    trocar: 'Trocar explicação',
+    explicarDeNovo: 'Explicar de novo',
+    remover: 'Remover explicação',
+    titulo: 'Explicada pela área',
+    explicadaPelaArea: 'explicada pela área',
+    naoVale: 'Esta explicação não vale mais: os números do mês mudaram depois que ela foi escrita.',
+    por: 'Por {{nome}} em {{data}}',
+    em: 'Em {{data}}',
+    tituloDialogo: 'Explicar a diferença de {{mes}}?',
+    descricao:
+      'Use quando a causa não pode ser corrigida no cadastro nem no Aranda. A explicação fica registrada com seu nome e a data.',
+    contaComoExplicada:
+      'O mês passa a contar como Explicada, e a empresa pode ser validada quando não sobrar mês Divergente',
+    voltaSeMudar:
+      'Se um próximo cálculo mudar os números do mês, a explicação deixa de valer e o mês volta para Divergente',
+    texto: 'Explicação',
+    placeholder: 'Ex.: o chamado foi fechado no Aranda e não pode ser corrigido',
+    removerTitulo: 'Remover a explicação de {{mes}}?',
+    voltaDivergente: 'O mês volta para Divergente no próximo cálculo, que começa agora',
   },
   acoes: {
     recalcular: 'Recalcular',

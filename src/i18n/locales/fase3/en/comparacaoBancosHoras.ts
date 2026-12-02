@@ -2,7 +2,7 @@
 const comparacaoBancosHoras = {
   titulo: 'Legacy x New Comparison',
   subtitulo:
-    'The new calculation, in shadow mode, compared with what the client received in the Book over the last 12 closed months.',
+    'The new calculation, in shadow mode, compared with what the client received in the Book in every closed month since Feb/2024, when time entries began.',
   atualizadoEm: 'Updated on {{data}}',
   semRodada: 'The shadow mode routine has not run yet.',
   grupos: {
@@ -43,7 +43,7 @@ const comparacaoBancosHoras = {
   vazio: {
     semDados: 'No comparison to show',
     semDadosDescricao:
-      'The comparison shows up after the shadow mode routine runs in the sync-api, for the Legacy companies with a closed month in the last 12 months.',
+      'The comparison shows up after the shadow mode routine runs in the sync-api, for the Legacy companies with a closed month since Feb/2024.',
     filtro: 'No company found',
   },
   colunas: {
@@ -82,12 +82,36 @@ const comparacaoBancosHoras = {
   resumo: {
     identico: 'Usage, balance and carry-over equal to the legacy in all compared months.',
     soma_confere: 'The sum of the banks equals the legacy usage in all compared months.',
-    explicada: 'The differences come from fixes of the new model. The company can be validated.',
+    explicada:
+      'The differences are explained: fixes of the new model or the team’s justification. The company can be validated.',
     divergente: {
-      um: '{{n}} month has an unexplained difference. Fix the cause (Group mapping, Counting rules, bank register) and recalculate.',
+      um: '{{n}} month has an unexplained difference. Fix the cause (Group mapping, Counting rules, bank register) and recalculate, or explain the difference in the month.',
       varios:
-        '{{n}} months have unexplained differences. Fix the cause (Group mapping, Counting rules, bank register) and recalculate.',
+        '{{n}} months have unexplained differences. Fix the cause (Group mapping, Counting rules, bank register) and recalculate, or explain the difference in each month.',
     },
+  },
+  justificativa: {
+    explicar: 'Explain difference',
+    trocar: 'Change explanation',
+    explicarDeNovo: 'Explain again',
+    remover: 'Remove explanation',
+    titulo: 'Explained by the team',
+    explicadaPelaArea: 'explained by the team',
+    naoVale:
+      'This explanation no longer applies: the month’s numbers changed after it was written.',
+    por: 'By {{nome}} on {{data}}',
+    em: 'On {{data}}',
+    tituloDialogo: 'Explain the difference in {{mes}}?',
+    descricao:
+      'Use it when the cause cannot be fixed in the register or in Aranda. The explanation is recorded with your name and the date.',
+    contaComoExplicada:
+      'The month counts as Explained, and the company can be validated once no month is Divergent',
+    voltaSeMudar:
+      'If a later calculation changes the month’s numbers, the explanation stops applying and the month goes back to Divergent',
+    texto: 'Explanation',
+    placeholder: 'E.g.: the ticket was closed in Aranda and cannot be fixed',
+    removerTitulo: 'Remove the explanation of {{mes}}?',
+    voltaDivergente: 'The month goes back to Divergent in the next calculation, which starts now',
   },
   acoes: {
     recalcular: 'Recalculate',

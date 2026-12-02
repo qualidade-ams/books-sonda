@@ -4,6 +4,7 @@ import {
   processarEmpresa,
   type FechamentoLegado,
   type ItemDoLegado,
+  type JustificativaSombra,
   type PayloadComparacao,
   type RepositorioSombra,
 } from '../sombra';
@@ -154,13 +155,14 @@ const dados = (chaveItem: string, v: Partial<DadosItem> = {}): DadosItem => ({
 
 interface CenarioSombra {
   legado?: FechamentoLegado[];
-  novos?: { mes: MesAno; fechadoEm: string }[];
+  novos?: { bancoId: string; mes: MesAno; fechadoEm: string }[];
   itensDoLegado?: ItemDoLegado[];
   dadosNovos?: DadosItem[];
   empresas?: { id: string; nomeLegado: string }[];
   /** chamado → última troca do código de resolução */
   trocas?: Record<string, string>;
   reajustesDepois?: { horas: number; tickets: number };
+  justificativas?: JustificativaSombra[];
 }
 
 function sombra(c: CenarioSombra = {}) {
@@ -178,6 +180,7 @@ function sombra(c: CenarioSombra = {}) {
     dadosDosItens: vi.fn(async () => c.dadosNovos ?? []),
     trocasDeCodigo: vi.fn(async () => new Map(Object.entries(c.trocas ?? {}))),
     reajustesDepoisDoFechamento: vi.fn(async () => c.reajustesDepois ?? { horas: 0, tickets: 0 }),
+    justificativas: vi.fn(async () => c.justificativas ?? []),
     gravar: vi.fn(async (p: PayloadComparacao) => {
       gravados.push(p);
     }),
@@ -193,7 +196,7 @@ function sombra(c: CenarioSombra = {}) {
 // ---------------------------------------------------------------------------
 
 describe('processarEmpresa', () => {
-  it('compara os últimos 12 meses fechados, sem o mês aberto', async () => {
+  it('compara desde fev/2024 (início dos apontamentos), sem o mês aberto', async () => {
     const m = motor();
     const s = sombra();
     await processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
@@ -202,7 +205,7 @@ describe('processarEmpresa', () => {
     });
     expect(s.repo.fechamentosLegado).toHaveBeenCalledWith(
       'e1',
-      { mes: 4, ano: 2025 },
+      { mes: 2, ano: 2024 },
       { mes: 3, ano: 2026 }
     );
   });
@@ -334,6 +337,49 @@ describe('processarEmpresa', () => {
     expect(s.repo.reajustesDepoisDoFechamento).not.toHaveBeenCalled();
   });
 
+  describe('justificativa da área', () => {
+    // Novo tem u2 (60 min) sem motivo reconhecido: lançado antes do fechamento do legado
+    const cenario = (justificativas?: JustificativaSombra[]) => ({
+      m: motor({ itens: { '1/2026': [item('u1', 600), item('u2', 60)] } }),
+      s: sombra({
+        legado: [fechamentoLegado(JAN, snapshot(600, 1800, 900), { apontamentosIds: ['EXT1'] })],
+        itensDoLegado: [{ ...dados('u1', { minutosTexto: 600 }), idLegado: 'EXT1' }],
+        dadosNovos: [dados('u2', { organizacao: 'OUTRA EMPRESA' })],
+        justificativas,
+      }),
+    });
+    const processar = ({ m, s }: ReturnType<typeof cenario>) =>
+      processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
+        hoje: HOJE,
+        fecharDesde: null,
+      });
+
+    it('com os mesmos números de quando foi escrita: o mês divergente fica Explicada', async () => {
+      const sem = cenario();
+      expect((await processar(sem)).situacao).toBe('divergente');
+      const [gravado] = sem.s.gravados[0].meses;
+
+      const com = cenario([{ mes: JAN, legado: gravado.legado, novo: gravado.novo }]);
+      const r = await processar(com);
+      expect(com.s.repo.justificativas).toHaveBeenCalledWith('e1');
+      expect(com.s.gravados[0].meses[0].situacao).toBe('explicada');
+      expect(r.situacao).toBe('explicada');
+    });
+
+    it('com números diferentes (a diferença mudou): não vale, o mês continua Divergente', async () => {
+      const sem = cenario();
+      await processar(sem);
+      const [gravado] = sem.s.gravados[0].meses;
+      const novoAntes = {
+        ...gravado.novo,
+        horas: { ...gravado.novo.horas, consumo: gravado.novo.horas.consumo + 30 },
+      };
+
+      const r = await processar(cenario([{ mes: JAN, legado: gravado.legado, novo: novoAntes }]));
+      expect(r.situacao).toBe('divergente');
+    });
+  });
+
   it('guarda no máximo 500 itens por mês, com o total', async () => {
     const novos = Array.from({ length: 501 }, (_, i) => item(`n${i}`, 1));
     const m = motor({ itens: { '1/2026': novos } });
@@ -373,8 +419,8 @@ describe('processarEmpresa', () => {
       const s = sombra({
         legado,
         novos: [
-          { mes: JAN, fechadoEm: '2026-02-06T00:00:00Z' },
-          { mes: FEV, fechadoEm: '2026-03-01T00:00:00Z' },
+          { bancoId: 'b1', mes: JAN, fechadoEm: '2026-02-06T00:00:00Z' },
+          { bancoId: 'b1', mes: FEV, fechadoEm: '2026-03-01T00:00:00Z' },
         ],
       });
       await processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
@@ -383,6 +429,101 @@ describe('processarEmpresa', () => {
       });
       // Jan: o novo fechou depois do legado, nada a fazer; Fev: o legado fechou depois
       expect(m.gravados.map((g) => [g.mes, g.motivo])).toEqual([[2, 'retificacao']]);
+    });
+
+    it('novo já fechado depois do legado em todos os bancos: nada a fazer', async () => {
+      const m = motor({ itens });
+      const s = sombra({
+        legado,
+        novos: [
+          { bancoId: 'b1', mes: JAN, fechadoEm: '2026-02-06T00:00:00Z' },
+          { bancoId: 'b1', mes: FEV, fechadoEm: '2026-03-06T00:00:00Z' },
+        ],
+      });
+      const r = await processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
+        hoje: HOJE,
+        fecharDesde: '2026-01-01T00:00:00Z',
+      });
+      expect(m.gravados).toEqual([]);
+      expect(r.fechamentos).toBe(0);
+    });
+
+    it('banco cadastrado depois do fechamento, vigente no mês: retifica o mês e os seguintes', async () => {
+      // Caso ZAFFARI: o padrão fechou sozinho; o Comex, criado depois com vigência
+      // retroativa, ficava aberto e contava de novo os mesmos itens
+      const comex = padrao({
+        bancoId: 'b2',
+        nome: 'Banco Comex',
+        padrao: false,
+        ordem: 2,
+        filtroIc: { operador: 'igual', valor: 'IC' },
+      });
+      const m = motor({ itens, bancos: [padrao(), comex] });
+      const s = sombra({
+        legado,
+        novos: [
+          { bancoId: 'b1', mes: JAN, fechadoEm: '2026-02-06T00:00:00Z' },
+          { bancoId: 'b1', mes: FEV, fechadoEm: '2026-03-06T00:00:00Z' },
+        ],
+      });
+      const r = await processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
+        hoje: HOJE,
+        fecharDesde: '2026-01-01T00:00:00Z',
+      });
+      expect(m.gravados.map((g) => [g.mes, g.motivo])).toEqual([
+        [1, 'retificacao'],
+        [2, 'retificacao'],
+      ]);
+      // O item vai para um banco só (o Comex, pelo filtro), não para os dois
+      const consumoDe = (id: string) =>
+        (m.gravados[0].bancos.find((b) => b.banco_id === id)!.horas as { consumo: number }).consumo;
+      expect(consumoDe('b2')).toBe(600);
+      expect(consumoDe('b1')).toBe(0);
+      expect(r.fechamentos).toBe(2);
+    });
+
+    it('banco fora da vigência no mês não conta como faltando', async () => {
+      const novoEmFev = padrao({
+        bancoId: 'b2',
+        padrao: false,
+        ordem: 2,
+        inicioVigencia: FEV,
+        filtroIc: { operador: 'igual', valor: 'IC' },
+      });
+      const m = motor({ itens, bancos: [padrao(), novoEmFev] });
+      const s = sombra({
+        legado,
+        novos: [
+          { bancoId: 'b1', mes: JAN, fechadoEm: '2026-02-06T00:00:00Z' },
+          { bancoId: 'b1', mes: FEV, fechadoEm: '2026-03-06T00:00:00Z' },
+          { bancoId: 'b2', mes: FEV, fechadoEm: '2026-03-06T00:00:00Z' },
+        ],
+      });
+      await processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
+        hoje: HOJE,
+        fecharDesde: '2026-01-01T00:00:00Z',
+      });
+      expect(m.gravados).toEqual([]);
+    });
+
+    it('mês retificado: os seguintes já fechados no novo também são refeitos (o saldo encadeia)', async () => {
+      const m = motor({ itens });
+      const s = sombra({
+        legado,
+        novos: [
+          // Jan fechou no novo antes de o legado refechar; Fev já estava em dia
+          { bancoId: 'b1', mes: JAN, fechadoEm: '2026-02-01T00:00:00Z' },
+          { bancoId: 'b1', mes: FEV, fechadoEm: '2026-03-06T00:00:00Z' },
+        ],
+      });
+      await processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
+        hoje: HOJE,
+        fecharDesde: '2026-01-01T00:00:00Z',
+      });
+      expect(m.gravados.map((g) => [g.mes, g.motivo])).toEqual([
+        [1, 'retificacao'],
+        [2, 'retificacao'],
+      ]);
     });
 
     it('sem data de ativação, não fecha nada', async () => {

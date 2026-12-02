@@ -1626,6 +1626,50 @@ export type Database = {
           },
         ]
       }
+      bancos_horas_comparacao_justificativas: {
+        Row: {
+          ano: number
+          empresa_id: string
+          id: string
+          justificada_em: string
+          justificada_por: string
+          legado: Json
+          mes: number
+          novo: Json
+          texto: string
+        }
+        Insert: {
+          ano: number
+          empresa_id: string
+          id?: string
+          justificada_em?: string
+          justificada_por: string
+          legado: Json
+          mes: number
+          novo: Json
+          texto: string
+        }
+        Update: {
+          ano?: number
+          empresa_id?: string
+          id?: string
+          justificada_em?: string
+          justificada_por?: string
+          legado?: Json
+          mes?: number
+          novo?: Json
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bancos_horas_comparacao_justificativas_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bancos_horas_escopo: {
         Row: {
           banco_id: string
@@ -7134,6 +7178,10 @@ export type Database = {
       }
       is_admin: { Args: never; Returns: boolean }
       is_user_admin: { Args: { user_id_param?: string }; Returns: boolean }
+      justificar_mes_comparacao: {
+        Args: { p_ano: number; p_empresa_id: string; p_mes: number; p_texto: string }
+        Returns: undefined
+      }
       lancamentos_para_legado: { Args: { p_empresa_id: string }; Returns: Json }
       liberar_empresa: {
         Args: { p_empresa_id: string; p_fechamento: Json }

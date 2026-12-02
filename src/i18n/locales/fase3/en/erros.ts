@@ -134,6 +134,7 @@ const erros = {
     // Legacy x New Comparison (Phase 4)
     carregarAComparacao: 'Could not load the comparison: {{detalhe}}',
     validarAComparacao: 'Could not validate the comparison: {{detalhe}}',
+    justificarOMes: 'Could not justify the month: {{detalhe}}',
     // Release per company (Phase 5)
     carregarATransicaoDaEmpresa: 'Could not load the company transition: {{detalhe}}',
     carregarAsEmpresasDoBook: 'Could not load the Book companies: {{detalhe}}',

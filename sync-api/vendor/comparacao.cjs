@@ -981,9 +981,15 @@ function compararMes(e) {
       else base = "divergente";
     }
   }
-  if (!saldoDifere) return { situacao: base, diferencas, origem: null };
+  const explicar = (s) => e.justificada && s === "divergente" ? "explicada" : s;
+  if (!saldoDifere) return { situacao: explicar(base), diferencas, origem: null };
   const causa = base !== "igual" ? pior(base, e.herdada ?? "igual") : e.herdada ?? "divergente";
-  return { situacao: pior(base, causa), diferencas, origem: causa };
+  return { situacao: explicar(pior(base, causa)), diferencas, origem: explicar(causa) };
+}
+function justificativaVale(j, legado, novo, unidades) {
+  return unidades.every(
+    (u) => MEDIDAS.every((m) => j.legado?.[u]?.[m] === legado[u][m] && j.novo?.[u]?.[m] === novo[u][m])
+  );
 }
 var indice2 = (m) => m.ano * 12 + m.mes;
 function compararEmpresa(entradas) {
@@ -1016,6 +1022,7 @@ function compararEmpresa(entradas) {
 
 // src/services/bancosHoras/sombra.ts
 var MAX_ITENS_POR_MES = 500;
+var INICIO_DA_COMPARACAO = { mes: 2, ano: 2024 };
 var indice3 = (m) => m.ano * 12 + (m.mes - 1);
 var doIndice2 = (i) => ({ mes: i % 12 + 1, ano: Math.floor(i / 12) });
 var chaveMes = (m) => `${m.ano}-${m.mes}`;
@@ -1026,18 +1033,24 @@ var UNIDADE_DA_FONTE = {
 async function fecharEmSombra({ motor, sombra }, empresaId, legado, fecharDesde, de, ate) {
   const aFechar = legado.filter((f) => f.fechadoEm >= fecharDesde);
   if (aFechar.length === 0) return 0;
-  if (!(await motor.bancos(empresaId)).some((b) => b.ativo)) return 0;
+  const ativos = (await motor.bancos(empresaId)).filter((b) => b.ativo);
+  if (ativos.length === 0) return 0;
   const novoEm = /* @__PURE__ */ new Map();
   for (const f of await sombra.fechamentosNovos(empresaId, de, ate)) {
-    const atual = novoEm.get(chaveMes(f.mes));
-    if (!atual || f.fechadoEm < atual) novoEm.set(chaveMes(f.mes), f.fechadoEm);
+    const doMes = novoEm.get(chaveMes(f.mes)) ?? /* @__PURE__ */ new Map();
+    doMes.set(f.bancoId, f.fechadoEm);
+    novoEm.set(chaveMes(f.mes), doMes);
   }
   let fechados = 0;
+  let refazerSeguintes = false;
   for (const f of [...aFechar].sort((a, b) => indice3(a.mes) - indice3(b.mes))) {
-    const novo = novoEm.get(chaveMes(f.mes));
-    if (novo && novo >= f.fechadoEm) continue;
-    await fecharMes(motor, empresaId, f.mes, novo ? "retificacao" : "geracao_book");
+    const doMes = novoEm.get(chaveMes(f.mes)) ?? /* @__PURE__ */ new Map();
+    const jaFechado = doMes.size > 0;
+    const emDia = jaFechado && !refazerSeguintes && [...doMes.values()].every((em) => em >= f.fechadoEm) && ativos.filter((b) => estaVigente(b, f.mes)).every((b) => doMes.has(b.bancoId));
+    if (emDia) continue;
+    await fecharMes(motor, empresaId, f.mes, jaFechado ? "retificacao" : "geracao_book");
     fechados++;
+    if (jaFechado) refazerSeguintes = true;
   }
   return fechados;
 }
@@ -1132,7 +1145,7 @@ async function itensDoMes({ sombra }, motor, empresa, f, bancosDoMes, fechado, c
 }
 async function processarEmpresa(deps, empresa, opcoes) {
   const { sombra } = deps;
-  const de = doIndice2(indice3(opcoes.hoje) - 12);
+  const de = INICIO_DA_COMPARACAO;
   const ate = doIndice2(indice3(opcoes.hoje) - 1);
   const legado = (await sombra.fechamentosLegado(empresa.id, de, ate)).sort(
     (a, b) => indice3(a.mes) - indice3(b.mes)
@@ -1144,10 +1157,12 @@ async function processarEmpresa(deps, empresa, opcoes) {
     return { fechamentos, situacao: null };
   }
   const motor = comCache(deps.motor);
-  const [organizacoes, codigos] = await Promise.all([
+  const [organizacoes, codigos, justificativas] = await Promise.all([
     sombra.organizacoes(empresa.id),
-    sombra.codigos()
+    sombra.codigos(),
+    sombra.justificativas(empresa.id)
   ]);
+  const justificativaDoMes = new Map(justificativas.map((j) => [chaveMes(j.mes), j]));
   const regra = new Map(codigos.map((c) => [c.codigo, c]));
   const codigoConta = (codigo, fonte) => {
     const c = codigo === null ? void 0 : regra.get(codigo);
@@ -1179,6 +1194,7 @@ async function processarEmpresa(deps, empresa, opcoes) {
       (u) => medidasLegado[u].reajustes !== novo.total[u].reajustes
     );
     const reajustesDepois = reajustesDiferem ? await sombra.reajustesDepoisDoFechamento(empresa.id, f.mes, f.fechadoEm) : void 0;
+    const justificativa = justificativaDoMes.get(chaveMes(f.mes));
     entradas.push({
       mes: f.mes,
       legado: medidasLegado,
@@ -1186,7 +1202,8 @@ async function processarEmpresa(deps, empresa, opcoes) {
       unidades: novo.unidades,
       bancos: novo.bancos,
       itens,
-      reajustesDepois
+      reajustesDepois,
+      justificada: !!justificativa && justificativaVale(justificativa, medidasLegado, novo.total, novo.unidades)
     });
   }
   const r = compararEmpresa(entradas);
@@ -1644,6 +1661,7 @@ function criarRepositorioSombra(cliente) {
     },
     async fechamentosNovos(empresaId, de, ate) {
       return (await fechamentosVigentes(empresaId, de, ate)).map((f) => ({
+        bancoId: f.banco_id,
         mes: { mes: f.mes, ano: f.ano },
         fechadoEm: f.fechado_em
       }));
@@ -1753,6 +1771,17 @@ function criarRepositorioSombra(cliente) {
         total.tickets += sinal * (r.tickets ?? 0);
       }
       return total;
+    },
+    async justificativas(empresaId) {
+      const linhas = await consultar2(
+        cliente.from("bancos_horas_comparacao_justificativas").select("ano, mes, legado, novo").eq("empresa_id", empresaId),
+        "justificativas da compara\xE7\xE3o"
+      );
+      return linhas.map((j) => ({
+        mes: { mes: j.mes, ano: j.ano },
+        legado: j.legado,
+        novo: j.novo
+      }));
     },
     async gravar(payload) {
       const { error } = await cliente.rpc("bancos_horas_gravar_comparacao", {

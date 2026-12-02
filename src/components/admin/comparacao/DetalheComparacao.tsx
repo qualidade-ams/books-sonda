@@ -3,7 +3,17 @@
 // legado (Fase 5) exigem Edição.
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText, RefreshCw, Rocket, RotateCcw, Send, ShieldCheck, Undo2 } from 'lucide-react';
+import {
+  FileText,
+  MessageSquareText,
+  RefreshCw,
+  Rocket,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import { TelaEdicao } from '@/components/ds/Formulario';
 import { DataTable, type ColunaTabela } from '@/components/ds/DataTable';
 import { HoursValue } from '@/components/ds/HoursValue';
@@ -19,6 +29,7 @@ import { rotuloMesLocal } from '@/utils/controleTela';
 import { plural } from '@/utils/plural';
 import { exportarTabela } from '@/utils/exportarTabela';
 import { TOM_SITUACAO, exportacaoMesesComparacao, unidadesDosMeses } from '@/utils/comparacaoTela';
+import type { MesAno } from '@/services/bancosHoras/calculo';
 import type {
   ComparacaoEmpresa,
   DiferencaItem,
@@ -87,6 +98,7 @@ export function DetalheComparacao({
   onFechar,
   onValidar,
   onDesfazer,
+  onJustificar,
   onRecalcular,
   onLiberar,
   onVoltar,
@@ -99,6 +111,8 @@ export function DetalheComparacao({
   onFechar: () => void;
   onValidar: () => Promise<unknown>;
   onDesfazer: (motivo: string) => Promise<unknown>;
+  /** Explica a diferença do mês (texto) ou remove a explicação (null) */
+  onJustificar: (mes: MesAno, texto: string | null) => Promise<unknown>;
   onRecalcular: () => void;
   onLiberar: () => Promise<unknown>;
   onVoltar: (motivo: string) => Promise<unknown>;
@@ -116,6 +130,8 @@ export function DetalheComparacao({
   const [liberando, setLiberando] = useState(false);
   const [voltando, setVoltando] = useState(false);
   const [vendoBook, setVendoBook] = useState(false);
+  const [justificando, setJustificando] = useState(false);
+  const [removendoJustificativa, setRemovendoJustificativa] = useState(false);
   // Contados ao abrir a confirmação, para a volta mostrar o que vai para o legado agora
   const { lancamentos } = useLancamentosParaLegado(voltando ? empresa.empresaId : null);
 
@@ -246,6 +262,9 @@ export function DetalheComparacao({
       celula: (m) => (
         <div className="flex flex-col items-start gap-0.5">
           <StatusBadge tom={TOM_MES[m.situacao]}>{a(`situacoesMes.${m.situacao}`)}</StatusBadge>
+          {m.situacao === 'explicada' && m.justificativa?.vale && (
+            <span className="text-xs text-ds-fg-muted">{a('justificativa.explicadaPelaArea')}</span>
+          )}
           {m.origemSaldo && (
             <span className="text-xs text-ds-fg-muted">
               {a('detalhe.origemSaldo', { mes: rotuloMesLocal(m.origemSaldo, i18n.language) })}
@@ -475,6 +494,45 @@ export function DetalheComparacao({
             <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-ds-fg-secondary">
               {a('detalhe.diferencasEm', { mes: rotulo(mes) })}
             </h3>
+            {mes.justificativa && (
+              <Callout
+                tom={mes.justificativa.vale ? 'info' : 'warning'}
+                titulo={a(
+                  mes.justificativa.vale ? 'justificativa.titulo' : 'justificativa.naoVale'
+                )}
+              >
+                <span className="block whitespace-pre-line">{mes.justificativa.texto}</span>
+                <span className="mt-1 block text-xs text-ds-fg-secondary">
+                  {mes.justificativa.por
+                    ? a('justificativa.por', {
+                        nome: mes.justificativa.por,
+                        data: formatarDataHora(mes.justificativa.em, i18n.language),
+                      })
+                    : a('justificativa.em', {
+                        data: formatarDataHora(mes.justificativa.em, i18n.language),
+                      })}
+                </span>
+              </Callout>
+            )}
+            {podeEditar && !liberacao && (mes.situacao === 'divergente' || mes.justificativa) && (
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => setJustificando(true)}>
+                  <MessageSquareText />
+                  {a(
+                    !mes.justificativa
+                      ? 'justificativa.explicar'
+                      : mes.justificativa.vale
+                        ? 'justificativa.trocar'
+                        : 'justificativa.explicarDeNovo'
+                  )}
+                </Button>
+                {mes.justificativa && (
+                  <Button onClick={() => setRemovendoJustificativa(true)}>
+                    <Trash2 /> {a('justificativa.remover')}
+                  </Button>
+                )}
+              </div>
+            )}
             {mes.itens.length === 0 ? (
               <p className="text-sm text-ds-fg-secondary">{a('detalhe.semItens')}</p>
             ) : (
@@ -496,6 +554,46 @@ export function DetalheComparacao({
         )}
       </TelaEdicao>
 
+      {mes && (
+        <>
+          <ConfirmDialog
+            aberto={justificando}
+            onOpenChange={setJustificando}
+            titulo={a('justificativa.tituloDialogo', { mes: rotulo(mes) })}
+            descricao={a('justificativa.descricao')}
+            consequencias={[a('justificativa.contaComoExplicada'), a('justificativa.voltaSeMudar')]}
+            rotuloConfirmar={a('justificativa.explicar')}
+            justificativa={{
+              rotulo: a('justificativa.texto'),
+              placeholder: a('justificativa.placeholder'),
+            }}
+            onConfirmar={async (texto) => {
+              try {
+                await onJustificar(mes.mes, texto ?? '');
+                setJustificando(false);
+              } catch {
+                // O aviso do erro vem do hook; o diálogo fica aberto para tentar de novo
+              }
+            }}
+          />
+          <ConfirmDialog
+            aberto={removendoJustificativa}
+            onOpenChange={setRemovendoJustificativa}
+            titulo={a('justificativa.removerTitulo', { mes: rotulo(mes) })}
+            consequencias={[a('justificativa.voltaDivergente')]}
+            rotuloConfirmar={a('justificativa.remover')}
+            tom="perigo"
+            onConfirmar={async () => {
+              try {
+                await onJustificar(mes.mes, null);
+                setRemovendoJustificativa(false);
+              } catch {
+                // O aviso do erro vem do hook; o diálogo fica aberto para tentar de novo
+              }
+            }}
+          />
+        </>
+      )}
       <ConfirmDialog
         aberto={validando}
         onOpenChange={setValidando}

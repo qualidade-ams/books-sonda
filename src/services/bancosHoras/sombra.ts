@@ -4,8 +4,8 @@
  *
  *   1. fecha no modelo novo os meses que o legado fechou depois da ativação (C2, P5),
  *      ou grava nova versão quando o legado reabriu e fechou de novo;
- *   2. compara os últimos 12 meses fechados do legado com o motor (comparacao.ts) e
- *      grava o resultado em bancos_horas_comparacao.
+ *   2. compara os meses fechados do legado desde o início dos apontamentos (fev/2024)
+ *      com o motor (comparacao.ts) e grava o resultado em bancos_horas_comparacao.
  *
  * Nada aqui envia e-mail ou mexe no legado.
  */
@@ -18,6 +18,7 @@ import { calcularEmpresaMes } from './motorBancosHoras';
 import {
   compararEmpresa,
   diferencasDosItens,
+  justificativaVale,
   medidasDoLegado,
   medidasDoNovo,
   type ConsumoDoBanco,
@@ -26,6 +27,7 @@ import {
   type EntradaMesComparacao,
   type ItemLado,
   type MedidasMes,
+  type NumerosJustificados,
   type SituacaoComparacao,
   type SituacaoMes,
 } from './comparacao';
@@ -51,12 +53,23 @@ export interface FechamentoLegado {
   ticketsIds: string[];
 }
 
+/** Mês que a área explicou, com os números de quando a justificativa foi escrita */
+export interface JustificativaSombra extends NumerosJustificados {
+  mes: MesAno;
+}
+
 /** Dados do Aranda de um item do legado, com o id que o legado guardou */
 export interface ItemDoLegado extends DadosItem {
   idLegado: string;
 }
 
 export const MAX_ITENS_POR_MES = 500;
+
+/**
+ * Primeiro mês comparado: o início dos apontamentos. A diferença de um mês costuma
+ * vir do saldo dos anteriores, por isso a comparação não fica só nos últimos 12 meses.
+ */
+export const INICIO_DA_COMPARACAO: MesAno = { mes: 2, ano: 2024 };
 
 export interface MesPayload {
   ano: number;
@@ -96,7 +109,7 @@ export interface RepositorioSombra {
     empresaId: string,
     de: MesAno,
     ate: MesAno
-  ): Promise<{ mes: MesAno; fechadoEm: string }[]>;
+  ): Promise<{ bancoId: string; mes: MesAno; fechadoEm: string }[]>;
   /** Apontamentos e tickets do fechamento vigente do modelo novo */
   itensFechados(empresaId: string, mes: MesAno): Promise<ItemLado[]>;
   organizacoes(empresaId: string): Promise<string[]>;
@@ -111,6 +124,8 @@ export interface RepositorioSombra {
     mes: MesAno,
     fechadoEm: string
   ): Promise<Record<Unidade, number>>;
+  /** Meses que a área explicou na tela (bancos_horas_comparacao_justificativas) */
+  justificativas(empresaId: string): Promise<JustificativaSombra[]>;
   gravar(payload: PayloadComparacao): Promise<void>;
   registrarErro(empresaId: string, mensagem: string): Promise<void>;
 }
@@ -147,7 +162,16 @@ const UNIDADE_DA_FONTE: Record<'apontamento' | 'ticket', Unidade> = {
   ticket: 'tickets',
 };
 
-/** Fecha no modelo novo os meses que o legado fechou (ou refechou) desde a ativação */
+/**
+ * Fecha no modelo novo os meses que o legado fechou (ou refechou) desde a ativação.
+ *
+ * O mês já fechado no novo é refeito (retificação) quando:
+ *   - o legado fechou de novo depois do fechamento do novo;
+ *   - um banco ativo e vigente no mês não tem fechamento nele (cadastrado depois, com
+ *     vigência retroativa). Sem isso o banco ficava aberto e recontava os itens que o
+ *     fechamento dos outros já tinha congelado: consumo duplicado na soma dos bancos;
+ *   - um mês anterior foi retificado: o saldo encadeia, então os seguintes mudam.
+ */
 async function fecharEmSombra(
   { motor, sombra }: DependenciasSombra,
   empresaId: string,
@@ -158,21 +182,31 @@ async function fecharEmSombra(
 ): Promise<number> {
   const aFechar = legado.filter((f) => f.fechadoEm >= fecharDesde);
   if (aFechar.length === 0) return 0;
-  if (!(await motor.bancos(empresaId)).some((b) => b.ativo)) return 0;
+  const ativos = (await motor.bancos(empresaId)).filter((b) => b.ativo);
+  if (ativos.length === 0) return 0;
 
-  // O fechamento mais antigo entre os bancos decide se o novo ficou para trás
-  const novoEm = new Map<string, string>();
+  // mês → banco → fechado_em
+  const novoEm = new Map<string, Map<string, string>>();
   for (const f of await sombra.fechamentosNovos(empresaId, de, ate)) {
-    const atual = novoEm.get(chaveMes(f.mes));
-    if (!atual || f.fechadoEm < atual) novoEm.set(chaveMes(f.mes), f.fechadoEm);
+    const doMes = novoEm.get(chaveMes(f.mes)) ?? new Map<string, string>();
+    doMes.set(f.bancoId, f.fechadoEm);
+    novoEm.set(chaveMes(f.mes), doMes);
   }
 
   let fechados = 0;
+  let refazerSeguintes = false;
   for (const f of [...aFechar].sort((a, b) => indice(a.mes) - indice(b.mes))) {
-    const novo = novoEm.get(chaveMes(f.mes));
-    if (novo && novo >= f.fechadoEm) continue;
-    await fecharMes(motor, empresaId, f.mes, novo ? 'retificacao' : 'geracao_book');
+    const doMes = novoEm.get(chaveMes(f.mes)) ?? new Map<string, string>();
+    const jaFechado = doMes.size > 0;
+    const emDia =
+      jaFechado &&
+      !refazerSeguintes &&
+      [...doMes.values()].every((em) => em >= f.fechadoEm) &&
+      ativos.filter((b) => estaVigente(b, f.mes)).every((b) => doMes.has(b.bancoId));
+    if (emDia) continue;
+    await fecharMes(motor, empresaId, f.mes, jaFechado ? 'retificacao' : 'geracao_book');
     fechados++;
+    if (jaFechado) refazerSeguintes = true;
   }
   return fechados;
 }
@@ -302,7 +336,7 @@ export async function processarEmpresa(
   opcoes: OpcoesSombra
 ): Promise<ResultadoEmpresaSombra> {
   const { sombra } = deps;
-  const de = doIndice(indice(opcoes.hoje) - 12);
+  const de = INICIO_DA_COMPARACAO;
   const ate = doIndice(indice(opcoes.hoje) - 1);
 
   const legado = (await sombra.fechamentosLegado(empresa.id, de, ate)).sort(
@@ -321,10 +355,12 @@ export async function processarEmpresa(
 
   // Leituras com cache só depois de fechar: o cálculo precisa ver os fechamentos novos
   const motor = comCache(deps.motor);
-  const [organizacoes, codigos] = await Promise.all([
+  const [organizacoes, codigos, justificativas] = await Promise.all([
     sombra.organizacoes(empresa.id),
     sombra.codigos(),
+    sombra.justificativas(empresa.id),
   ]);
+  const justificativaDoMes = new Map(justificativas.map((j) => [chaveMes(j.mes), j]));
   const regra = new Map(codigos.map((c) => [c.codigo, c]));
   const codigoConta = (codigo: string | null, fonte: 'apontamento' | 'ticket') => {
     const c = codigo === null ? undefined : regra.get(codigo);
@@ -365,6 +401,7 @@ export async function processarEmpresa(
       ? await sombra.reajustesDepoisDoFechamento(empresa.id, f.mes, f.fechadoEm)
       : undefined;
 
+    const justificativa = justificativaDoMes.get(chaveMes(f.mes));
     entradas.push({
       mes: f.mes,
       legado: medidasLegado,
@@ -373,6 +410,9 @@ export async function processarEmpresa(
       bancos: novo.bancos,
       itens,
       reajustesDepois,
+      justificada:
+        !!justificativa &&
+        justificativaVale(justificativa, medidasLegado, novo.total, novo.unidades),
     });
   }
 
