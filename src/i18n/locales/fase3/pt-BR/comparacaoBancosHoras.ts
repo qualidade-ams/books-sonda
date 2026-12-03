@@ -197,6 +197,10 @@ const comparacaoBancosHoras = {
       'Lançado no Aranda no mês seguinte ao da atividade: o legado trata como retroativo',
     duracao_alterada:
       'Duração alterada no Aranda depois do fechamento do legado: o legado contou a duração de antes',
+    retroativo_descartado:
+      'Retroativo descartado na Quarentena do legado: o item entrou no fechamento sem somar no consumo',
+    retroativo_aprovado:
+      'Retroativo aprovado na Quarentena do legado: o legado lançou como reajuste, não como consumo do mês',
     organizacao_fora_do_cadastro: 'Organização que falta no cadastro novo da empresa',
     codigo_sem_regra: 'Código de resolução que não conta nas Regras de contagem',
     fora_do_escopo: 'Nenhum banco da empresa recebe este grupo',

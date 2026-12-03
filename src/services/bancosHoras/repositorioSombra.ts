@@ -39,9 +39,10 @@ async function emLotes(
 }
 
 const COLUNAS_FECHAMENTO_LEGADO =
-  'mes, ano, fechado_em, snapshot_calculo, apontamentos_ids, tickets_ids';
+  'id, mes, ano, fechado_em, snapshot_calculo, apontamentos_ids, tickets_ids';
 
 const doFechamentoLegado = (f: Linha): FechamentoLegado => ({
+  id: f.id,
   mes: { mes: f.mes, ano: f.ano },
   fechadoEm: f.fechado_em,
   snapshot: f.snapshot_calculo ?? {},
@@ -346,6 +347,31 @@ export function criarRepositorioSombra(cliente: ClienteSupabase): RepositorioSom
         legado: j.legado,
         novo: j.novo,
       }));
+    },
+
+    async retroativosDoLegado(empresaId) {
+      const linhas = await consultar(
+        cliente
+          .from('banco_horas_ajustes_retroativos')
+          .select('fechamento_id, tipo_dado, status, detalhes_mudanca')
+          .eq('empresa_id', empresaId)
+          .in('status', ['descartado', 'aprovado'])
+          .in('tipo_dado', ['apontamento_horas', 'apontamento_tickets']),
+        'retroativos da quarentena do legado'
+      );
+      return linhas.flatMap((r) => {
+        const fonte = r.tipo_dado === 'apontamento_tickets' ? 'ticket' : 'apontamento';
+        const novos: Linha[] = r.detalhes_mudanca?.novos ?? [];
+        return novos
+          .map((n) => (fonte === 'ticket' ? n.nro_solicitacao : n.id_externo))
+          .filter((id) => id != null)
+          .map((id) => ({
+            fechamentoId: r.fechamento_id,
+            status: r.status,
+            fonte,
+            idLegado: String(id),
+          }));
+      });
     },
 
     async gravar(payload) {

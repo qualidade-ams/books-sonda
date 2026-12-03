@@ -527,6 +527,28 @@ describe('diferencasDosItens', () => {
     );
     expect(d).toMatchObject({ motivo: 'acima_24h', tarefa: 'TK-8562175' });
   });
+
+  it('só no novo, retroativo descartado ou aprovado na quarentena do legado (explicado)', () => {
+    const r = diferencasDosItens(
+      [],
+      [ap('a', 30), ap('b', 60)],
+      new Map([
+        ['a', dados('a')],
+        ['b', dados('b')],
+      ]),
+      {
+        ...contexto,
+        retroativosDoLegado: new Map([
+          ['a', 'descartado'],
+          ['b', 'aprovado'],
+        ]),
+      }
+    );
+    expect(r.map((d) => [d.chave, d.motivo, d.explicado])).toEqual([
+      ['a', 'retroativo_descartado', true],
+      ['b', 'retroativo_aprovado', true],
+    ]);
+  });
 });
 
 describe('duracoesAlteradas', () => {

@@ -201,6 +201,10 @@ const comparacaoBancosHoras = {
       'Registrado en Aranda en el mes siguiente al de la actividad: el legado lo trata como retroactivo',
     duracao_alterada:
       'Duración modificada en Aranda después del cierre del legado: el legado contó la duración anterior',
+    retroativo_descartado:
+      'Retroactivo descartado en la Cuarentena del legado: el ítem entró en el cierre sin sumar al consumo',
+    retroativo_aprovado:
+      'Retroactivo aprobado en la Cuarentena del legado: el legado lo registró como reajuste, no como consumo del mes',
     organizacao_fora_do_cadastro: 'Organización que falta en el registro nuevo de la empresa',
     codigo_sem_regra: 'Código de resolución que no cuenta en las Reglas de conteo',
     fora_do_escopo: 'Ningún banco de la empresa recibe este grupo',

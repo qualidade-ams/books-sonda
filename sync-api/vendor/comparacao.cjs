@@ -745,7 +745,9 @@ var MOTIVOS_EXPLICADOS = /* @__PURE__ */ new Set([
   "codigo_trocado",
   "regra_do_legado",
   "lancado_depois_do_mes",
-  "duracao_alterada"
+  "duracao_alterada",
+  "retroativo_descartado",
+  "retroativo_aprovado"
 ]);
 var MUDANCAS_CODIGOS_LEGADO = [
   {
@@ -887,6 +889,9 @@ function lancadoDepoisDoMes(d) {
   return indiceMes(mesDaData(d.lancadoEm, FUSO)) > indiceMes(mesDaData(d.data, FUSO));
 }
 function motivoSoNoNovo(d, ctx) {
+  const retroativo = ctx.retroativosDoLegado?.get(d.chave);
+  if (retroativo)
+    return retroativo === "descartado" ? "retroativo_descartado" : "retroativo_aprovado";
   if (d.data) {
     if (mesmoMes(mesDaData(d.data, FUSO), ctx.mes) && !mesmoMes(mesDaData(d.data, "UTC"), ctx.mes))
       return "fuso";
@@ -1175,7 +1180,12 @@ async function fecharEmSombra({ motor, sombra }, empresaId, legado, fecharDesde,
 async function itensDoMes({ sombra }, motor, empresa, f, consumoLegado, bancosDoMes, fechado, contexto) {
   const doLegado = await sombra.itensDoLegado(f.apontamentosIds, f.ticketsIds);
   const encontrados = new Set(doLegado.map((d) => `${d.fonte}:${d.idLegado}`));
-  const legado = doLegado.map((d) => ({
+  const retroativosDoLegado = /* @__PURE__ */ new Map();
+  for (const d of doLegado) {
+    const status = contexto.retroativos.get(`${d.fonte}:${d.idLegado}`);
+    if (status) retroativosDoLegado.set(d.chave, status);
+  }
+  const legado = doLegado.filter((d) => !retroativosDoLegado.has(d.chave)).map((d) => ({
     chave: d.chave,
     fonte: d.fonte,
     minutos: d.fonte === "apontamento" ? d.minutosTexto : 0,
@@ -1186,7 +1196,8 @@ async function itensDoMes({ sombra }, motor, empresa, f, consumoLegado, bancosDo
     ["ticket", f.ticketsIds]
   ]) {
     for (const id of ids) {
-      if (!encontrados.has(`${fonte}:${id}`)) {
+      const chave3 = `${fonte}:${id}`;
+      if (!encontrados.has(chave3) && !contexto.retroativos.has(chave3)) {
         legado.push({
           chave: `legado:${id}`,
           fonte,
@@ -1258,7 +1269,8 @@ async function itensDoMes({ sombra }, motor, empresa, f, consumoLegado, bancosDo
     nomeLegado: empresa.nomeLegado,
     organizacoesNovas: contexto.organizacoes,
     codigoConta: contexto.codigoConta,
-    semBanco
+    semBanco,
+    retroativosDoLegado
   };
   const diferencas = diferencasDosItens(legado, novo, dados, ctx);
   const alteradas = duracoesAlteradas(legado, novo, dados, ctx, consumoLegado);
@@ -1278,11 +1290,18 @@ async function processarEmpresa(deps, empresa, opcoes) {
     return { fechamentos, situacao: null };
   }
   const motor = comCache(deps.motor);
-  const [organizacoes, codigos, justificativas] = await Promise.all([
+  const [organizacoes, codigos, justificativas, retroativos] = await Promise.all([
     sombra.organizacoes(empresa.id),
     sombra.codigos(),
-    sombra.justificativas(empresa.id)
+    sombra.justificativas(empresa.id),
+    sombra.retroativosDoLegado(empresa.id)
   ]);
+  const retroativosDoFechamento = /* @__PURE__ */ new Map();
+  for (const r2 of retroativos) {
+    const doFechamento = retroativosDoFechamento.get(r2.fechamentoId) ?? /* @__PURE__ */ new Map();
+    doFechamento.set(`${r2.fonte}:${r2.idLegado}`, r2.status);
+    retroativosDoFechamento.set(r2.fechamentoId, doFechamento);
+  }
   const justificativaDoMes = new Map(justificativas.map((j) => [chaveMes(j.mes), j]));
   const regra = new Map(codigos.map((c) => [c.codigo, c]));
   const codigoConta = (codigo, fonte) => {
@@ -1310,7 +1329,11 @@ async function processarEmpresa(deps, empresa, opcoes) {
       medidasLegado.horas.consumo,
       resultado.bancos.map((b) => b.bancoId),
       fechado,
-      { organizacoes, codigoConta }
+      {
+        organizacoes,
+        codigoConta,
+        retroativos: f.id && retroativosDoFechamento.get(f.id) || /* @__PURE__ */ new Map()
+      }
     ) : { itens: [], consumoAlterado: 0 };
     const itens = doMes.itens.filter((i) => novo.unidades.includes(UNIDADE_DA_FONTE[i.fonte]));
     const reajustesDiferem = novo.unidades.some(
@@ -1686,8 +1709,9 @@ async function emLotes(ids, consulta, origem) {
   }
   return linhas;
 }
-var COLUNAS_FECHAMENTO_LEGADO = "mes, ano, fechado_em, snapshot_calculo, apontamentos_ids, tickets_ids";
+var COLUNAS_FECHAMENTO_LEGADO = "id, mes, ano, fechado_em, snapshot_calculo, apontamentos_ids, tickets_ids";
 var doFechamentoLegado = (f) => ({
+  id: f.id,
   mes: { mes: f.mes, ano: f.ano },
   fechadoEm: f.fechado_em,
   snapshot: f.snapshot_calculo ?? {},
@@ -1913,6 +1937,22 @@ function criarRepositorioSombra(cliente) {
         legado: j.legado,
         novo: j.novo
       }));
+    },
+    async retroativosDoLegado(empresaId) {
+      const linhas = await consultar2(
+        cliente.from("banco_horas_ajustes_retroativos").select("fechamento_id, tipo_dado, status, detalhes_mudanca").eq("empresa_id", empresaId).in("status", ["descartado", "aprovado"]).in("tipo_dado", ["apontamento_horas", "apontamento_tickets"]),
+        "retroativos da quarentena do legado"
+      );
+      return linhas.flatMap((r) => {
+        const fonte = r.tipo_dado === "apontamento_tickets" ? "ticket" : "apontamento";
+        const novos = r.detalhes_mudanca?.novos ?? [];
+        return novos.map((n) => fonte === "ticket" ? n.nro_solicitacao : n.id_externo).filter((id) => id != null).map((id) => ({
+          fechamentoId: r.fechamento_id,
+          status: r.status,
+          fonte,
+          idLegado: String(id)
+        }));
+      });
     },
     async gravar(payload) {
       const { error } = await cliente.rpc("bancos_horas_gravar_comparacao", {

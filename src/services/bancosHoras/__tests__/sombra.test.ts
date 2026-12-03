@@ -7,6 +7,7 @@ import {
   type JustificativaSombra,
   type PayloadComparacao,
   type RepositorioSombra,
+  type RetroativoDoLegado,
 } from '../sombra';
 import type { MesAno } from '../calculo';
 import type { BancoCadastro, LinhaConsumo, ReajusteBanco } from '../motorBancosHoras';
@@ -163,6 +164,7 @@ interface CenarioSombra {
   trocas?: Record<string, string>;
   reajustesDepois?: { horas: number; tickets: number };
   justificativas?: JustificativaSombra[];
+  retroativos?: RetroativoDoLegado[];
 }
 
 function sombra(c: CenarioSombra = {}) {
@@ -181,6 +183,7 @@ function sombra(c: CenarioSombra = {}) {
     trocasDeCodigo: vi.fn(async () => new Map(Object.entries(c.trocas ?? {}))),
     reajustesDepoisDoFechamento: vi.fn(async () => c.reajustesDepois ?? { horas: 0, tickets: 0 }),
     justificativas: vi.fn(async () => c.justificativas ?? []),
+    retroativosDoLegado: vi.fn(async () => c.retroativos ?? []),
     gravar: vi.fn(async (p: PayloadComparacao) => {
       gravados.push(p);
     }),
@@ -315,6 +318,45 @@ describe('processarEmpresa', () => {
         motivo: 'duracao_alterada',
         minutosLegado: null,
         minutosNovo: 720,
+      }),
+    ]);
+    expect(r.situacao).toBe('explicada');
+  });
+
+  it('retroativo descartado na quarentena: o id está no fechamento, mas o legado não somou', async () => {
+    // Fechamento L1 com u1 (10:00) e u2 (00:30); o legado gravou 10:00, porque u2 foi descartado
+    const m = motor({ itens: { '1/2026': [item('u1', 600), item('u2', 30)] } });
+    const s = sombra({
+      legado: [
+        fechamentoLegado(JAN, snapshot(600, 1800, 900), {
+          id: 'L1',
+          apontamentosIds: ['EXT1', 'EXT2'],
+        }),
+      ],
+      itensDoLegado: [
+        { ...dados('u1', { minutosTexto: 600 }), idLegado: 'EXT1' },
+        { ...dados('u2', { minutosTexto: 30, tarefa: 'TK-2' }), idLegado: 'EXT2' },
+      ],
+      retroativos: [
+        { fechamentoId: 'L1', status: 'descartado', fonte: 'apontamento', idLegado: 'EXT2' },
+        // De outro fechamento (refeito depois): não vale para este
+        { fechamentoId: 'L0', status: 'descartado', fonte: 'apontamento', idLegado: 'EXT1' },
+      ],
+    });
+    const r = await processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
+      hoje: HOJE,
+      fecharDesde: null,
+    });
+
+    expect(s.repo.retroativosDoLegado).toHaveBeenCalledWith('e1');
+    const [mes] = s.gravados[0].meses;
+    expect(mes.itens).toEqual([
+      expect.objectContaining({
+        chave: 'u2',
+        tarefa: 'TK-2',
+        minutosLegado: null,
+        minutosNovo: 30,
+        motivo: 'retroativo_descartado',
       }),
     ]);
     expect(r.situacao).toBe('explicada');
