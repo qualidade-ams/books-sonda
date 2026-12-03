@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { FluxoProcesso } from '@/types/fluxosProcessos';
-import { fluxoParaGravar, mesmoFluxo } from '../utils';
+import type { FluxoProcesso, NoFluxo } from '@/types/fluxosProcessos';
+import { fluxoParaGravar, mesmoFluxo, ordenarEtapas } from '../utils';
 
 const base: FluxoProcesso = {
   nodes: [
@@ -48,5 +48,32 @@ describe('mesmoFluxo', () => {
     };
     expect(mesmoFluxo(base, movido)).toBe(false);
     expect(mesmoFluxo(base, { ...base, edges: [] })).toBe(false);
+  });
+});
+
+describe('ordenarEtapas', () => {
+  const no = (id: string, type: string, rotulo = ''): NoFluxo =>
+    ({ id, type, position: { x: 0, y: 0 }, data: { rotulo } }) as NoFluxo;
+  const liga = (source: string, target: string) => ({ id: `${source}-${target}`, source, target });
+
+  it('decisão inclusiva com nome é etapa de decisão; gateway sem nome (junção) não é etapa', () => {
+    const nodes = [
+      no('i1', 'inicio'),
+      no('o1', 'inclusivo', 'Compensação?'),
+      no('t1', 'tarefa', 'Selecionar tabela'),
+      no('g1', 'decisao'),
+      no('o2', 'inclusivo'),
+      no('t2', 'tarefa', 'Calcular'),
+      no('f1', 'fim'),
+    ];
+    const edges = [
+      liga('i1', 'o1'),
+      liga('o1', 't1'),
+      liga('t1', 'g1'),
+      liga('g1', 'o2'),
+      liga('o2', 't2'),
+      liga('t2', 'f1'),
+    ];
+    expect(ordenarEtapas(nodes, edges).map((n) => n.id)).toEqual(['o1', 't1', 't2']);
   });
 });

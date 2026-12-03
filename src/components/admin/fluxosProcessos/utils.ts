@@ -89,6 +89,7 @@ export const ROTULO_TIPO: Record<TipoNo, string> = {
   tarefa: 'Tarefa',
   decisao: 'Decisão (exclusiva)',
   paralelo: 'Paralelo',
+  inclusivo: 'Decisão (inclusiva)',
   raia: 'Raia (cargo)',
 };
 
@@ -119,6 +120,10 @@ export function validarRaci(no: NoFluxo): string | null {
   return null;
 }
 
+/** Decisão (exclusiva ou inclusiva) que é etapa do procedimento: gateway sem nome é só junção. */
+export const ehDecisao = (no: NoFluxo): boolean =>
+  (no.type === 'decisao' || no.type === 'inclusivo') && !!no.data.rotulo?.trim();
+
 /** Percorre o fluxo a partir dos nós sem entrada (início/links) e devolve tarefas e decisões na ordem de execução. */
 export function ordenarEtapas(nodes: NoFluxo[], edges: ArestaFluxo[]): NoFluxo[] {
   const porId = new Map(nodes.map((n) => [n.id, n]));
@@ -132,7 +137,7 @@ export function ordenarEtapas(nodes: NoFluxo[], edges: ArestaFluxo[]): NoFluxo[]
     if (visitados.has(id)) continue;
     visitados.add(id);
     const no = porId.get(id);
-    if (no && (no.type === 'tarefa' || no.type === 'decisao')) ordem.push(no);
+    if (no && (no.type === 'tarefa' || ehDecisao(no))) ordem.push(no);
     edges.filter((e) => e.source === id).forEach((e) => fila.push(e.target));
   }
 

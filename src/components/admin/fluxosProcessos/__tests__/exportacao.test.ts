@@ -186,6 +186,27 @@ describe('conteudoProcedimento', () => {
     ]);
   });
 
+  it('decisão inclusiva com nome vira etapa "Decisão:", sem número', () => {
+    const fluxo: FluxoProcesso = {
+      nodes: [
+        no('i', 'inicio', 'Início'),
+        no('o1', 'inclusivo', 'Compensação?', {
+          doc: doc({ descricao: 'Há prejuízo a compensar' }),
+        }),
+        no('t1', 'tarefa', 'Selecionar tabela', { doc: doc() }),
+      ],
+      edges: [
+        { id: 'e1', source: 'i', target: 'o1' },
+        { id: 'e2', source: 'o1', target: 't1' },
+      ],
+    };
+    const c = conteudoProcedimento(PROCESSO, fluxo, CARGOS);
+    expect(c.etapas.map((e) => [e.numero, e.titulo, e.descricao])).toEqual([
+      ['', 'Decisão: Compensação?', 'Há prejuízo a compensar'],
+      ['1', 'Selecionar tabela', ''],
+    ]);
+  });
+
   it('campo vazio vira "Não informado" e processo sem código não deixa espaço no título', () => {
     const c = conteudoProcedimento(
       { ...PROCESSO, codigo: '', objetivo: '', donoCargoId: '' },

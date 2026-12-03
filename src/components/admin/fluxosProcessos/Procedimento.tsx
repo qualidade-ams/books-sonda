@@ -3,7 +3,7 @@ import { GitBranch, ListOrdered } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import type { CargoProcesso, FluxoProcesso, NoFluxo, Processo } from '@/types/fluxosProcessos';
-import { cargosComPapel, nomeCargo, ordenarEtapas } from './utils';
+import { cargosComPapel, ehDecisao, nomeCargo, ordenarEtapas } from './utils';
 
 function Campo({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
@@ -43,7 +43,7 @@ function Etapa({
 }) {
   const doc = etapa.data.doc;
 
-  if (etapa.type === 'decisao') {
+  if (ehDecisao(etapa)) {
     return (
       <div className="flex gap-3 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3">
         <GitBranch className="mt-0.5 h-4 w-4 shrink-0 text-yellow-700" />
