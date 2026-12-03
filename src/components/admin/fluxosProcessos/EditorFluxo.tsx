@@ -39,6 +39,7 @@ import {
   AlignVerticalDistributeCenter,
   ArrowRightCircle,
   ChevronDown,
+  Circle,
   CircleDot,
   Diamond,
   Hand,
@@ -220,6 +221,7 @@ const PALETA: { tipo: TipoNo; rotulo: string; icone: typeof Square }[] = [
   { tipo: 'tarefa', rotulo: 'Tarefa', icone: Square },
   { tipo: 'decisao', rotulo: 'Decisão', icone: Diamond },
   { tipo: 'paralelo', rotulo: 'Paralelo', icone: Plus },
+  { tipo: 'inclusivo', rotulo: 'Decisão inclusiva', icone: Circle },
   { tipo: 'inicio', rotulo: 'Início', icone: PlayCircle },
   { tipo: 'fim', rotulo: 'Fim', icone: StopCircle },
   { tipo: 'link', rotulo: 'Link', icone: ArrowRightCircle },
@@ -231,6 +233,7 @@ const ROTULO_PADRAO: Partial<Record<TipoNo, string>> = {
   tarefa: 'Nova tarefa',
   decisao: 'Nova decisão?',
   paralelo: '',
+  inclusivo: '',
   inicio: 'Início',
   fim: 'Fim',
   link: 'Processo vinculado',
@@ -241,6 +244,7 @@ const TAMANHO: Partial<Record<TipoNo, { w: number; h: number }>> = {
   tarefa: { w: 160, h: 72 },
   decisao: { w: 56, h: 56 },
   paralelo: { w: 56, h: 56 },
+  inclusivo: { w: 56, h: 56 },
 };
 
 const COR_MINIMAPA: Record<string, string> = {
@@ -248,6 +252,7 @@ const COR_MINIMAPA: Record<string, string> = {
   tarefa: '#2563eb',
   decisao: '#f59e0b',
   paralelo: '#f59e0b',
+  inclusivo: '#f59e0b',
   inicio: '#10b981',
   fim: '#ef4444',
   link: '#60a5fa',

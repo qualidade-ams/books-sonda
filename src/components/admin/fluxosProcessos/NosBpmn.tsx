@@ -1,7 +1,7 @@
 // Nós customizados do editor de fluxo (notação BPMN simplificada) com as cores do design system.
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { Handle, NodeResizer, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
-import { AlertTriangle, ArrowRight, Paperclip, Play, Plus, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Circle, Paperclip, Play, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { NoFluxo, PosicaoRotulo } from '@/types/fluxosProcessos';
 import { DISTANCIA_PROXIMO, TAMANHO_TAREFA, validarRaci } from './utils';
@@ -273,6 +273,17 @@ function NoParalelo({ id, data, selected }: NodeProps<NoFluxo>) {
   );
 }
 
+function NoInclusivo({ id, data, selected }: NodeProps<NoFluxo>) {
+  return (
+    <Losango
+      id={id}
+      data={data}
+      selected={selected}
+      icone={<Circle className="h-5 w-5" strokeWidth={3} />}
+    />
+  );
+}
+
 function NoTarefa({ id, data, selected }: NodeProps<NoFluxo>) {
   const anexos = data.doc?.anexos.length ?? 0;
   const pendenciaRaci = validarRaci({ data } as NoFluxo);
@@ -345,5 +356,6 @@ export const TIPOS_NO: NodeTypes = {
   tarefa: NoTarefa,
   decisao: NoDecisao,
   paralelo: NoParalelo,
+  inclusivo: NoInclusivo,
   raia: NoRaia,
 };

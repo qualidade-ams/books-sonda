@@ -10,6 +10,7 @@ import {
   BADGE_STATUS,
   PAPEIS_RACI,
   cargosComPapel,
+  ehDecisao,
   nomeCargo,
   ordenarEtapas,
   validarRaci,
@@ -93,7 +94,7 @@ export function conteudoProcedimento(
   let numero = 0;
   const etapas = ordenarEtapas(fluxo.nodes, fluxo.edges).map((e): EtapaProcedimento => {
     const doc = e.data.doc;
-    if (e.type === 'decisao') {
+    if (ehDecisao(e)) {
       return {
         numero: '',
         titulo: `Decisão: ${e.data.rotulo}`,

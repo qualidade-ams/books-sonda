@@ -386,7 +386,9 @@ function PainelEtapa({
         </div>
       ) : (
         <div className="space-y-2">
-          <Label>{tipo === 'decisao' ? 'Pergunta da decisão' : 'Nome'}</Label>
+          <Label>
+            {tipo === 'decisao' || tipo === 'inclusivo' ? 'Pergunta da decisão' : 'Nome'}
+          </Label>
           <Textarea
             rows={2}
             value={no.data.rotulo}
@@ -434,7 +436,9 @@ function PainelEtapa({
 
       {doc && tipo !== 'raia' && (
         <div className="space-y-2">
-          <Label>{tipo === 'decisao' ? 'Critério de decisão' : 'Descrição'}</Label>
+          <Label>
+            {tipo === 'decisao' || tipo === 'inclusivo' ? 'Critério de decisão' : 'Descrição'}
+          </Label>
           <Textarea
             rows={4}
             value={doc.descricao}

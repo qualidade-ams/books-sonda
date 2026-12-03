@@ -26,6 +26,7 @@ const TAMANHO_PADRAO: Partial<Record<TipoNo, { w: number; h: number }>> = {
   tarefa: { w: 160, h: 72 },
   decisao: { w: 56, h: 56 },
   paralelo: { w: 56, h: 56 },
+  inclusivo: { w: 56, h: 56 },
   raia: { w: 1000, h: 200 },
 };
 

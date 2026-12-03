@@ -34,9 +34,9 @@ BEGIN
     RAISE EXCEPTION 'Versão 1.0 do 2.2 sem retrato ou sem a observação da carga';
   END IF;
 
-  -- Uma só raiz: Sonda - Sustentação
-  SELECT count(*) INTO v_n FROM processos_grupos WHERE pai_id IS NULL;
-  IF v_n <> 1 THEN RAISE EXCEPTION 'Carga com % raízes (esperado 1)', v_n; END IF;
+  -- Raiz da Sustentação (a carga do COMPLY tem a sua própria raiz, separada)
+  SELECT count(*) INTO v_n FROM processos_grupos WHERE pai_id IS NULL AND nome = 'Sonda - Sustentação';
+  IF v_n <> 1 THEN RAISE EXCEPTION 'Carga com % raízes Sonda - Sustentação (esperado 1)', v_n; END IF;
 
   -- Referências dentro do fluxo
   SELECT count(*) INTO v_n

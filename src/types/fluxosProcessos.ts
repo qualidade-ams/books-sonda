@@ -5,7 +5,15 @@ import type { Edge, Node } from '@xyflow/react';
 export type PapelRaci = 'R' | 'A' | 'C' | 'I';
 export type StatusProcesso = 'rascunho' | 'em_revisao' | 'publicado';
 export type TipoNo =
-  'inicio' | 'fim' | 'link' | 'intermediario' | 'tarefa' | 'decisao' | 'paralelo' | 'raia';
+  | 'inicio'
+  | 'fim'
+  | 'link'
+  | 'intermediario'
+  | 'tarefa'
+  | 'decisao'
+  | 'paralelo'
+  | 'inclusivo'
+  | 'raia';
 export type PosicaoRotulo = 'acima' | 'esquerda' | 'abaixo' | 'direita';
 
 /** Ação do fluxo de aprovação (processo_mudar_status) */
