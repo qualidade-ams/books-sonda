@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { IndicadoresControle } from '../IndicadoresControle';
 import { ListaBancosControle } from '../ListaBancosControle';
 import { NavegadorPeriodo } from '../NavegadorPeriodo';
@@ -200,5 +201,56 @@ describe('NavegadorPeriodo', () => {
       screen.getByRole('button', { name: /controleBancoHoras.periodo.periodoAtual/ })
     );
     expect(onIndice).toHaveBeenLastCalledWith(1);
+  });
+
+  describe('ir para período', () => {
+    // O Radix Select usa captura de ponteiro e rolagem, que o jsdom não implementa
+    beforeAll(() => {
+      Element.prototype.hasPointerCapture ??= () => false;
+      Element.prototype.setPointerCapture ??= () => {};
+      Element.prototype.releasePointerCapture ??= () => {};
+      Element.prototype.scrollIntoView ??= () => {};
+    });
+
+    const rotulos = ['Jul – Set/2025', 'Out – Dez/2025', 'Jan – Mar/2026', 'Abr – Jun/2026'];
+
+    it('lista todos os períodos, do mais recente ao primeiro, e mostra o escolhido', async () => {
+      render(
+        <NavegadorPeriodo
+          rotulos={rotulos}
+          indice={2}
+          periodicidade="Trimestral"
+          onIndice={() => {}}
+        />
+      );
+      const seletor = screen.getByRole('combobox', {
+        name: 'controleBancoHoras.periodo.irPara',
+      });
+      expect(seletor).toHaveTextContent('Jan – Mar/2026');
+      await userEvent.click(seletor);
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Abr – Jun/2026',
+        'Jan – Mar/2026',
+        'Out – Dez/2025',
+        'Jul – Set/2025',
+      ]);
+    });
+
+    it('pula direto para o período escolhido', async () => {
+      const onIndice = vi.fn();
+      render(
+        <NavegadorPeriodo
+          rotulos={rotulos}
+          indice={3}
+          periodicidade="Trimestral"
+          onIndice={onIndice}
+        />
+      );
+      await userEvent.click(
+        screen.getByRole('combobox', { name: 'controleBancoHoras.periodo.irPara' })
+      );
+      await userEvent.click(screen.getByRole('option', { name: 'Jul – Set/2025' }));
+      expect(onIndice).toHaveBeenCalledWith(0);
+    });
   });
 });

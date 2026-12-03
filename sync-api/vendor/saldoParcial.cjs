@@ -33939,6 +33939,7 @@ var controleBancoHoras = {
     anterior: "Anterior",
     proximo: "Pr\xF3ximo",
     periodoAtual: "Per\xEDodo atual",
+    irPara: "Ir para per\xEDodo",
     atual: "per\xEDodo atual",
     passado: "per\xEDodo anterior",
     inicioVigencia: "In\xEDcio da vig\xEAncia do banco"
@@ -36398,6 +36399,7 @@ var controleBancoHoras2 = {
     anterior: "Previous",
     proximo: "Next",
     periodoAtual: "Current period",
+    irPara: "Go to period",
     atual: "current period",
     passado: "previous period",
     inicioVigencia: "Start of the bank term"
@@ -38854,6 +38856,7 @@ var controleBancoHoras3 = {
     anterior: "Anterior",
     proximo: "Siguiente",
     periodoAtual: "Per\xEDodo actual",
+    irPara: "Ir al per\xEDodo",
     atual: "per\xEDodo actual",
     passado: "per\xEDodo anterior",
     inicioVigencia: "Inicio de la vigencia del banco"

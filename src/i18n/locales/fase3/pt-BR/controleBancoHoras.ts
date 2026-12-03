@@ -42,6 +42,7 @@ const controleBancoHoras = {
     anterior: 'Anterior',
     proximo: 'Próximo',
     periodoAtual: 'Período atual',
+    irPara: 'Ir para período',
     atual: 'período atual',
     passado: 'período anterior',
     inicioVigencia: 'Início da vigência do banco',
