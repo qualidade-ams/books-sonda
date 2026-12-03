@@ -62,6 +62,8 @@ export const MOTIVOS_DIFERENCA = [
   'regra_do_legado',
   'lancado_depois_do_mes',
   'duracao_alterada',
+  'retroativo_descartado',
+  'retroativo_aprovado',
   'organizacao_fora_do_cadastro',
   'codigo_sem_regra',
   'fora_do_escopo',
@@ -81,6 +83,8 @@ const MOTIVOS_EXPLICADOS = new Set<MotivoDiferenca>([
   'regra_do_legado',
   'lancado_depois_do_mes',
   'duracao_alterada',
+  'retroativo_descartado',
+  'retroativo_aprovado',
 ]);
 
 /**
@@ -169,6 +173,11 @@ export interface ContextoItens {
   codigoConta: (codigo: string | null, fonte: 'apontamento' | 'ticket') => boolean;
   /** Itens que o modelo novo não pôs em nenhum banco */
   semBanco: Set<string>;
+  /**
+   * Itens que a quarentena do legado descartou ou aprovou depois do fechamento (chave →
+   * status): o id está no fechamento, mas o consumo do legado não os soma
+   */
+  retroativosDoLegado?: Map<string, 'descartado' | 'aprovado'>;
 }
 
 export interface DiferencaItem {
@@ -367,6 +376,9 @@ function lancadoDepoisDoMes(d: DadosItem): boolean {
 }
 
 function motivoSoNoNovo(d: DadosItem, ctx: ContextoItens): MotivoDiferenca {
+  const retroativo = ctx.retroativosDoLegado?.get(d.chave);
+  if (retroativo)
+    return retroativo === 'descartado' ? 'retroativo_descartado' : 'retroativo_aprovado';
   if (d.data) {
     if (mesmoMes(mesDaData(d.data, FUSO), ctx.mes) && !mesmoMes(mesDaData(d.data, 'UTC'), ctx.mes))
       return 'fuso';

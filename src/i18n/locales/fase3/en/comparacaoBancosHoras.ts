@@ -203,6 +203,10 @@ const comparacaoBancosHoras = {
       'Entered in Aranda in the month after the activity: the legacy treats it as retroactive',
     duracao_alterada:
       'Duration changed in Aranda after the legacy closing: the legacy counted the duration before the change',
+    retroativo_descartado:
+      'Retroactive item discarded in the legacy Quarantine: it entered the closing without adding to consumption',
+    retroativo_aprovado:
+      'Retroactive item approved in the legacy Quarantine: the legacy posted it as an adjustment, not as the month consumption',
     organizacao_fora_do_cadastro: 'Organization missing in the new company register',
     codigo_sem_regra: 'Resolution code that does not count in the Counting rules',
     fora_do_escopo: 'No bank of the company receives this group',

@@ -14,6 +14,7 @@ function cenario() {
       ],
       banco_horas_fechamentos: [
         {
+          id: 'L1',
           empresa_id: 'e1',
           mes: 12,
           ano: 2025,
@@ -32,6 +33,45 @@ function cenario() {
           tickets_ids: [],
         },
         { empresa_id: 'e2', mes: 12, ano: 2025, fechado_em: 'x', snapshot_calculo: {} },
+      ],
+      banco_horas_ajustes_retroativos: [
+        // Descartado e aprovado: o id entrou no fechamento L1 sem somar no consumo
+        {
+          empresa_id: 'e1',
+          fechamento_id: 'L1',
+          tipo_dado: 'apontamento_horas',
+          status: 'descartado',
+          detalhes_mudanca: { novos: [{ id_externo: 'EXT9' }] },
+        },
+        {
+          empresa_id: 'e1',
+          fechamento_id: 'L1',
+          tipo_dado: 'apontamento_tickets',
+          status: 'aprovado',
+          detalhes_mudanca: { novos: [{ nro_solicitacao: 'SOL-7' }] },
+        },
+        // Fora: pendente, requerimento, outra empresa
+        {
+          empresa_id: 'e1',
+          fechamento_id: 'L1',
+          tipo_dado: 'apontamento_horas',
+          status: 'pendente',
+          detalhes_mudanca: { novos: [{ id_externo: 'EXT8' }] },
+        },
+        {
+          empresa_id: 'e1',
+          fechamento_id: 'L1',
+          tipo_dado: 'requerimento',
+          status: 'descartado',
+          detalhes_mudanca: { novos: [{ id_externo: 'REQ1' }] },
+        },
+        {
+          empresa_id: 'e2',
+          fechamento_id: 'X',
+          tipo_dado: 'apontamento_horas',
+          status: 'descartado',
+          detalhes_mudanca: { novos: [{ id_externo: 'EXT7' }] },
+        },
       ],
       bancos_horas: [
         { id: 'b1', empresa_id: 'e1' },
@@ -240,6 +280,7 @@ describe('criarRepositorioSombra', () => {
       await repo.fechamentosLegado('e1', { mes: 4, ano: 2025 }, { mes: 3, ano: 2026 })
     ).toEqual([
       {
+        id: 'L1',
         mes: { mes: 12, ano: 2025 },
         fechadoEm: '2026-01-05T12:00:00+00:00',
         snapshot: { consumo_horas: '10:00:00' },
@@ -249,9 +290,18 @@ describe('criarRepositorioSombra', () => {
     ]);
   });
 
+  it('retroativos que a quarentena do legado descartou ou aprovou depois do fechamento', async () => {
+    const repo = criarRepositorioSombra(cenario());
+    expect(await repo.retroativosDoLegado('e1')).toEqual([
+      { fechamentoId: 'L1', status: 'descartado', fonte: 'apontamento', idLegado: 'EXT9' },
+      { fechamentoId: 'L1', status: 'aprovado', fonte: 'ticket', idLegado: 'SOL-7' },
+    ]);
+  });
+
   it('último fechamento do legado da empresa (transição da liberação)', async () => {
     const repo = criarRepositorioSombra(cenario());
     expect(await repo.ultimoFechamentoLegado('e1')).toEqual({
+      id: 'L1',
       mes: { mes: 12, ano: 2025 },
       fechadoEm: '2026-01-05T12:00:00+00:00',
       snapshot: { consumo_horas: '10:00:00' },

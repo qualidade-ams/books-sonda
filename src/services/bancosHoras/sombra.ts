@@ -45,6 +45,8 @@ export interface EmpresaSombra {
 
 /** Linha de banco_horas_fechamentos (legado) */
 export interface FechamentoLegado {
+  /** banco_horas_fechamentos.id */
+  id?: string;
   mes: MesAno;
   fechadoEm: string;
   snapshot: Record<string, unknown>;
@@ -52,6 +54,19 @@ export interface FechamentoLegado {
   apontamentosIds: string[];
   /** apontamentos_tickets_aranda.nro_solicitacao */
   ticketsIds: string[];
+}
+
+/**
+ * Item que a quarentena do legado (banco_horas_ajustes_retroativos) descartou ou aprovou
+ * depois do fechamento: o id entra em apontamentos_ids/tickets_ids, mas o consumo do
+ * snapshot_calculo não muda (aprovado vira reajuste no mês de aplicação)
+ */
+export interface RetroativoDoLegado {
+  fechamentoId: string;
+  status: 'descartado' | 'aprovado';
+  fonte: 'apontamento' | 'ticket';
+  /** id_externo (apontamento) ou nro_solicitacao (ticket) */
+  idLegado: string;
 }
 
 /** Mês que a área explicou, com os números de quando a justificativa foi escrita */
@@ -127,6 +142,8 @@ export interface RepositorioSombra {
   ): Promise<Record<Unidade, number>>;
   /** Meses que a área explicou na tela (bancos_horas_comparacao_justificativas) */
   justificativas(empresaId: string): Promise<JustificativaSombra[]>;
+  /** Retroativos descartados ou aprovados na quarentena do legado */
+  retroativosDoLegado(empresaId: string): Promise<RetroativoDoLegado[]>;
   gravar(payload: PayloadComparacao): Promise<void>;
   registrarErro(empresaId: string, mensagem: string): Promise<void>;
 }
@@ -227,23 +244,34 @@ async function itensDoMes(
   contexto: {
     organizacoes: string[];
     codigoConta: (c: string | null, fonte: 'apontamento' | 'ticket') => boolean;
+    /** Retroativos da quarentena deste fechamento: fonte:idLegado → status */
+    retroativos: Map<string, RetroativoDoLegado['status']>;
   }
 ): Promise<{ itens: DiferencaItem[]; consumoAlterado: number }> {
   // Lado legado: os ids guardados no fechamento, com a duração que o legado lê
+  // (menos os retroativos da quarentena: o id está lá, mas o legado não somou no consumo)
   const doLegado = await sombra.itensDoLegado(f.apontamentosIds, f.ticketsIds);
   const encontrados = new Set(doLegado.map((d) => `${d.fonte}:${d.idLegado}`));
-  const legado: ItemLado[] = doLegado.map((d) => ({
-    chave: d.chave,
-    fonte: d.fonte,
-    minutos: d.fonte === 'apontamento' ? d.minutosTexto : 0,
-    tickets: d.fonte === 'ticket' ? 1 : 0,
-  }));
+  const retroativosDoLegado = new Map<string, RetroativoDoLegado['status']>();
+  for (const d of doLegado) {
+    const status = contexto.retroativos.get(`${d.fonte}:${d.idLegado}`);
+    if (status) retroativosDoLegado.set(d.chave, status);
+  }
+  const legado: ItemLado[] = doLegado
+    .filter((d) => !retroativosDoLegado.has(d.chave))
+    .map((d) => ({
+      chave: d.chave,
+      fonte: d.fonte,
+      minutos: d.fonte === 'apontamento' ? d.minutosTexto : 0,
+      tickets: d.fonte === 'ticket' ? 1 : 0,
+    }));
   for (const [fonte, ids] of [
     ['apontamento', f.apontamentosIds],
     ['ticket', f.ticketsIds],
   ] as const) {
     for (const id of ids) {
-      if (!encontrados.has(`${fonte}:${id}`)) {
+      const chave = `${fonte}:${id}`;
+      if (!encontrados.has(chave) && !contexto.retroativos.has(chave)) {
         legado.push({
           chave: `legado:${id}`,
           fonte,
@@ -328,6 +356,7 @@ async function itensDoMes(
     organizacoesNovas: contexto.organizacoes,
     codigoConta: contexto.codigoConta,
     semBanco,
+    retroativosDoLegado,
   };
   const diferencas = diferencasDosItens(legado, novo, dados, ctx);
   const alteradas = duracoesAlteradas(legado, novo, dados, ctx, consumoLegado);
@@ -363,11 +392,19 @@ export async function processarEmpresa(
 
   // Leituras com cache só depois de fechar: o cálculo precisa ver os fechamentos novos
   const motor = comCache(deps.motor);
-  const [organizacoes, codigos, justificativas] = await Promise.all([
+  const [organizacoes, codigos, justificativas, retroativos] = await Promise.all([
     sombra.organizacoes(empresa.id),
     sombra.codigos(),
     sombra.justificativas(empresa.id),
+    sombra.retroativosDoLegado(empresa.id),
   ]);
+  // fechamento → fonte:idLegado → status
+  const retroativosDoFechamento = new Map<string, Map<string, RetroativoDoLegado['status']>>();
+  for (const r of retroativos) {
+    const doFechamento = retroativosDoFechamento.get(r.fechamentoId) ?? new Map();
+    doFechamento.set(`${r.fonte}:${r.idLegado}`, r.status);
+    retroativosDoFechamento.set(r.fechamentoId, doFechamento);
+  }
   const justificativaDoMes = new Map(justificativas.map((j) => [chaveMes(j.mes), j]));
   const regra = new Map(codigos.map((c) => [c.codigo, c]));
   const codigoConta = (codigo: string | null, fonte: 'apontamento' | 'ticket') => {
@@ -398,7 +435,11 @@ export async function processarEmpresa(
           medidasLegado.horas.consumo,
           resultado.bancos.map((b) => b.bancoId),
           fechado,
-          { organizacoes, codigoConta }
+          {
+            organizacoes,
+            codigoConta,
+            retroativos: (f.id && retroativosDoFechamento.get(f.id)) || new Map(),
+          }
         )
       : { itens: [], consumoAlterado: 0 };
     const itens = doMes.itens.filter((i) => novo.unidades.includes(UNIDADE_DA_FONTE[i.fonte]));
