@@ -25,6 +25,13 @@ export interface MedidasUnidade {
   saldo: number;
   repasse: number;
   excedente: number;
+  /**
+   * Montam o saldo (baseline + repasse recebido + reajustes − consumo − requerimentos) e
+   * explicam de onde vem a diferença dele. Ausentes nos fechamentos do legado sem esses
+   * campos no snapshot e nos meses gravados antes de 12/2026: aí não há composição.
+   */
+  baseline?: number;
+  repasseAnterior?: number;
 }
 
 /** Horas em minutos; tickets em quantidade */
@@ -54,6 +61,7 @@ export const MOTIVOS_DIFERENCA = [
   'codigo_trocado',
   'regra_do_legado',
   'lancado_depois_do_mes',
+  'duracao_alterada',
   'organizacao_fora_do_cadastro',
   'codigo_sem_regra',
   'fora_do_escopo',
@@ -72,6 +80,7 @@ const MOTIVOS_EXPLICADOS = new Set<MotivoDiferenca>([
   'codigo_trocado',
   'regra_do_legado',
   'lancado_depois_do_mes',
+  'duracao_alterada',
 ]);
 
 /**
@@ -142,6 +151,10 @@ export interface DadosItem {
   codigoTrocadoEm: string | null;
   /** Duração que o legado lê (tempo_gasto_horas, sem os dias inteiros): monta o lado legado */
   minutosTexto: number;
+  /** Número da tarefa do apontamento no Aranda (nro_tarefa); null em ticket */
+  tarefa?: string | null;
+  /** Última alteração do apontamento no Aranda (tarefa ou chamado), a mais recente */
+  modificadoEm?: string | null;
 }
 
 export interface ContextoItens {
@@ -172,9 +185,13 @@ export interface DiferencaItem {
   ticketsNovo: number | null;
   motivo: MotivoDiferenca;
   explicado: boolean;
+  /** Número da tarefa no Aranda; ausente nos meses gravados antes de 12/2026 */
+  tarefa?: string | null;
+  /** duracao_alterada: quando o apontamento mudou no Aranda */
+  alteradoEm?: string | null;
 }
 
-export type Medida = keyof MedidasUnidade;
+export type Medida = Exclude<keyof MedidasUnidade, 'baseline' | 'repasseAnterior'>;
 
 export interface DiferencaMedida {
   unidade: Unidade;
@@ -209,6 +226,14 @@ const numero = (v: unknown) => (v === null || v === undefined || v === '' ? 0 : 
 export function medidasDoLegado(snapshot: Record<string, unknown>): MedidasMes {
   const h = (campo: string) => minutosDoIntervalo(snapshot[campo] as string | null);
   const t = (campo: string) => numero(snapshot[campo]);
+  // Baseline e repasse recebido só entram quando o snapshot os tem (composição do saldo)
+  const entrada = (ler: (campo: string) => number, sufixo: string) =>
+    `baseline_${sufixo}` in snapshot
+      ? {
+          baseline: ler(`baseline_${sufixo}`),
+          repasseAnterior: ler(`repasses_mes_anterior_${sufixo}`),
+        }
+      : {};
   return {
     horas: {
       consumo: h('consumo_horas'),
@@ -217,6 +242,7 @@ export function medidasDoLegado(snapshot: Record<string, unknown>): MedidasMes {
       saldo: h('saldo_horas'),
       repasse: h('repasse_horas'),
       excedente: h('excedentes_horas'),
+      ...entrada(h, 'horas'),
     },
     tickets: {
       consumo: t('consumo_tickets'),
@@ -225,6 +251,7 @@ export function medidasDoLegado(snapshot: Record<string, unknown>): MedidasMes {
       saldo: t('saldo_tickets'),
       repasse: t('repasse_tickets'),
       excedente: t('excedentes_tickets'),
+      ...entrada(t, 'tickets'),
     },
     valorAFaturar: numero(snapshot.valor_a_faturar),
   };
@@ -252,6 +279,8 @@ const medidasVazias = (): MedidasUnidade => ({
   saldo: 0,
   repasse: 0,
   excedente: 0,
+  baseline: 0,
+  repasseAnterior: 0,
 });
 
 export interface MedidasNovo {
@@ -270,6 +299,8 @@ export function medidasDoNovo(bancos: ResultadoBancoMes[]): MedidasNovo {
       const r = b[u];
       if (!r) continue;
       for (const medida of MEDIDAS) total[u][medida] += r[medida];
+      total[u].baseline += r.baseline;
+      total[u].repasseAnterior += r.repasseAnterior;
     }
     total.valorAFaturar += b.valorAFaturar;
   }
@@ -423,17 +454,67 @@ export function diferencasDosItens(
       ticketsNovo: ticket && n ? n.tickets : null,
       motivo,
       explicado: MOTIVOS_EXPLICADOS.has(motivo),
+      tarefa: d?.tarefa ?? null,
     });
   }
 
-  return diferencas.sort((a, b) => {
-    if (a.data !== b.data) {
-      if (a.data === null) return 1;
-      if (b.data === null) return -1;
-      return a.data < b.data ? -1 : 1;
-    }
-    return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0;
-  });
+  return diferencas.sort(porData);
+}
+
+function porData(a: DiferencaItem, b: DiferencaItem): number {
+  if (a.data !== b.data) {
+    if (a.data === null) return 1;
+    if (b.data === null) return -1;
+    return a.data < b.data ? -1 : 1;
+  }
+  return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0;
+}
+
+/**
+ * O legado guarda só os ids dos apontamentos do mês, não a duração de cada um. Se a soma
+ * de hoje desses mesmos apontamentos não bate com o consumo que o legado gravou, alguma
+ * duração mudou no Aranda depois do fechamento. A duração antiga não fica guardada: os
+ * candidatos são os apontamentos iguais nos dois lados e alterados depois do fechamento.
+ *
+ * minutos: quanto o novo conta a mais por essas alterações (0 quando não há candidato,
+ * e a diferença fica sem explicação).
+ */
+export function duracoesAlteradas(
+  legado: ItemLado[],
+  novo: ItemLado[],
+  dados: Map<string, DadosItem>,
+  ctx: Pick<ContextoItens, 'fechadoEm'>,
+  consumoLegado: number
+): { itens: DiferencaItem[]; minutos: number } {
+  const nenhum = { itens: [], minutos: 0 };
+  const apontamentos = legado.filter((i) => i.fonte === 'apontamento');
+  const minutos = apontamentos.reduce((s, i) => s + i.minutos, 0) - consumoLegado;
+  if (minutos === 0 || !ctx.fechadoEm) return nenhum;
+
+  const doNovo = new Map(novo.map((i) => [i.chave, i]));
+  const itens: DiferencaItem[] = [];
+  for (const l of apontamentos) {
+    const n = doNovo.get(l.chave);
+    const d = dados.get(l.chave);
+    if (!n || n.minutos !== l.minutos || !d?.modificadoEm) continue;
+    if (Date.parse(d.modificadoEm) <= Date.parse(ctx.fechadoEm)) continue;
+    itens.push({
+      chave: l.chave,
+      fonte: 'apontamento',
+      chamado: d.chamado,
+      data: d.data,
+      grupo: d.grupo,
+      minutosLegado: null,
+      minutosNovo: n.minutos,
+      ticketsLegado: null,
+      ticketsNovo: null,
+      motivo: 'duracao_alterada',
+      explicado: true,
+      tarefa: d.tarefa ?? null,
+      alteradoEm: d.modificadoEm,
+    });
+  }
+  return itens.length > 0 ? { itens: itens.sort(porData), minutos } : nenhum;
 }
 
 // ---------------------------------------------------------------------------
@@ -444,17 +525,93 @@ const PESO: Record<SituacaoMes, number> = { igual: 0, explicada: 1, divergente: 
 const pior = (...s: SituacaoMes[]): SituacaoMes =>
   s.reduce((a, b) => (PESO[b] > PESO[a] ? b : a), 'igual');
 
-export interface EntradaCompararMes {
+/** Os dois lados de um mês */
+export interface LadosDoMes {
   legado: MedidasMes;
   novo: MedidasMes;
+  /** fechado_em do fechamento do legado */
+  fechadoEm?: string;
+}
+
+/**
+ * De onde vem a diferença de saldo (novo − legado), parte por parte:
+ *   herdado            a diferença do repasse do mês anterior, que este mês recebe
+ *   repasse_recebido   sem o mês anterior na comparação: o repasse recebido diferente
+ *   legado_sem_repasse o legado recebeu um repasse diferente do que ele mesmo calculou
+ *                      no mês anterior (ex.: fechou este mês antes do anterior)
+ *   novo_sem_repasse   o mesmo, no modelo novo
+ *   baseline, reajustes, consumo, requerimentos: o movimento do próprio mês
+ *   sem_causa          o que a conta não fecha
+ */
+export const PARTES_DO_SALDO = [
+  'herdado',
+  'repasse_recebido',
+  'legado_sem_repasse',
+  'novo_sem_repasse',
+  'baseline',
+  'reajustes',
+  'consumo',
+  'requerimentos',
+  'sem_causa',
+] as const;
+
+export type ParteDoSaldo = (typeof PARTES_DO_SALDO)[number];
+
+export interface ComposicaoParte {
+  parte: ParteDoSaldo;
+  /** Efeito no saldo do novo em relação ao legado (negativo: o novo tem menos) */
+  valor: number;
+}
+
+/**
+ * Decompõe a diferença de saldo da unidade pela conta do saldo
+ * (baseline + repasse recebido + reajustes − consumo − requerimentos). Só as partes
+ * diferentes de zero. Null quando falta baseline ou repasse recebido num dos lados.
+ */
+export function composicaoDoSaldo(
+  unidade: Unidade,
+  atual: LadosDoMes,
+  anterior: LadosDoMes | null
+): ComposicaoParte[] | null {
+  const l = atual.legado[unidade];
+  const n = atual.novo[unidade];
+  if ([l.baseline, l.repasseAnterior, n.baseline, n.repasseAnterior].some((v) => v === undefined))
+    return null;
+
+  const partes: ComposicaoParte[] = [];
+  const somar = (parte: ParteDoSaldo, valor: number) => {
+    if (valor !== 0) partes.push({ parte, valor });
+  };
+  if (anterior) {
+    const repasseLegado = anterior.legado[unidade].repasse;
+    const repasseNovo = anterior.novo[unidade].repasse;
+    somar('herdado', repasseNovo - repasseLegado);
+    somar('legado_sem_repasse', repasseLegado - l.repasseAnterior!);
+    somar('novo_sem_repasse', n.repasseAnterior! - repasseNovo);
+  } else {
+    somar('repasse_recebido', n.repasseAnterior! - l.repasseAnterior!);
+  }
+  somar('baseline', n.baseline! - l.baseline!);
+  somar('reajustes', n.reajustes - l.reajustes);
+  somar('consumo', l.consumo - n.consumo);
+  somar('requerimentos', l.requerimentos - n.requerimentos);
+  somar('sem_causa', n.saldo - l.saldo - partes.reduce((s, p) => s + p.valor, 0));
+  return partes;
+}
+
+export interface EntradaCompararMes extends LadosDoMes {
   unidades: Unidade[];
   /** Saldo, repasse e excedente só se comparam com 1 banco */
   umBanco: boolean;
   itens: DiferencaItem[];
   /** Reajustes do novo lançados depois do fechamento do legado (entradas − saídas) */
   reajustesDepois?: Record<Unidade, number>;
+  /** Consumo a mais no novo por durações alteradas no Aranda depois do fechamento */
+  consumoAlterado?: Record<Unidade, number>;
   /** Situação da diferença de saldo que vem de um mês anterior (null: nenhuma) */
   herdada: SituacaoMes | null;
+  /** O mês imediatamente anterior, quando também foi comparado */
+  anterior?: LadosDoMes | null;
   /** A área explicou a diferença do mês, e os números ainda são os da justificativa */
   justificada?: boolean;
 }
@@ -462,28 +619,47 @@ export interface EntradaCompararMes {
 export interface ResultadoCompararMes {
   situacao: SituacaoMes;
   diferencas: DiferencaMedida[];
-  /** Situação da diferença de saldo que passa ao mês seguinte (null: saldo em dia) */
+  /** Situação da diferença de saldo do mês (null: saldo em dia) */
   origem: SituacaoMes | null;
+  /**
+   * Situação da diferença que passa ao mês seguinte pelo repasse (null: nada passa).
+   * Fim de período com repasse 00:00 nos dois lados não passa nada, mesmo com saldo diferente.
+   */
+  passa: SituacaoMes | null;
 }
 
 /** A diferença de consumo da unidade é inteiramente explicada pelos itens? */
-function consumoExplicado(unidade: Unidade, diferenca: number, itens: DiferencaItem[]) {
+function consumoExplicado(
+  unidade: Unidade,
+  diferenca: number,
+  itens: DiferencaItem[],
+  alterado: number
+) {
   const fonte = unidade === 'horas' ? 'apontamento' : 'ticket';
   const daUnidade = itens.filter((i) => i.fonte === fonte);
-  const soma = daUnidade.reduce(
-    (s, i) =>
-      unidade === 'horas'
-        ? s + (i.minutosNovo ?? 0) - (i.minutosLegado ?? 0)
-        : s + (i.ticketsNovo ?? 0) - (i.ticketsLegado ?? 0),
-    0
+  // A diferença dos candidatos de duração alterada vem somada (alterado), não item a item
+  const soma = daUnidade
+    .filter((i) => i.motivo !== 'duracao_alterada')
+    .reduce(
+      (s, i) =>
+        unidade === 'horas'
+          ? s + (i.minutosNovo ?? 0) - (i.minutosLegado ?? 0)
+          : s + (i.ticketsNovo ?? 0) - (i.ticketsLegado ?? 0),
+      0
+    );
+  return (
+    daUnidade.length > 0 && daUnidade.every((i) => i.explicado) && soma + alterado === diferenca
   );
-  return daUnidade.length > 0 && daUnidade.every((i) => i.explicado) && soma === diferenca;
 }
+
+const antes = (a?: string, b?: string) => !!a && !!b && Date.parse(a) < Date.parse(b);
 
 export function compararMes(e: EntradaCompararMes): ResultadoCompararMes {
   const diferencas: DiferencaMedida[] = [];
+  const porMedida = new Map<string, SituacaoMes>();
   let base: SituacaoMes = 'igual';
   let saldoDifere = false;
+  let repasseDifere = false;
 
   for (const unidade of e.unidades) {
     for (const medida of MEDIDAS) {
@@ -493,12 +669,18 @@ export function compararMes(e: EntradaCompararMes): ResultadoCompararMes {
       const deSaldo = !MEDIDAS_BASE.includes(medida);
       if (deSaldo && !e.umBanco) continue;
       diferencas.push({ unidade, medida, legado, novo });
-      if (deSaldo) saldoDifere = true;
-      else if (medida === 'consumo' && consumoExplicado(unidade, novo - legado, e.itens))
-        base = pior(base, 'explicada');
-      else if (medida === 'reajustes' && novo - legado === (e.reajustesDepois?.[unidade] ?? 0))
-        base = pior(base, 'explicada');
-      else base = 'divergente';
+      if (deSaldo) {
+        saldoDifere = true;
+        if (medida === 'repasse') repasseDifere = true;
+        continue;
+      }
+      const explicada =
+        (medida === 'consumo' &&
+          consumoExplicado(unidade, novo - legado, e.itens, e.consumoAlterado?.[unidade] ?? 0)) ||
+        (medida === 'reajustes' && novo - legado === (e.reajustesDepois?.[unidade] ?? 0));
+      const s: SituacaoMes = explicada ? 'explicada' : 'divergente';
+      porMedida.set(`${unidade}:${medida}`, s);
+      base = pior(base, s);
     }
   }
 
@@ -506,9 +688,50 @@ export function compararMes(e: EntradaCompararMes): ResultadoCompararMes {
   const explicar = (s: SituacaoMes): SituacaoMes =>
     e.justificada && s === 'divergente' ? 'explicada' : s;
 
-  if (!saldoDifere) return { situacao: explicar(base), diferencas, origem: null };
-  const causa = base !== 'igual' ? pior(base, e.herdada ?? 'igual') : (e.herdada ?? 'divergente');
-  return { situacao: explicar(pior(base, causa)), diferencas, origem: explicar(causa) };
+  if (!saldoDifere) return { situacao: explicar(base), diferencas, origem: null, passa: null };
+
+  const composicoes = e.unidades.map((u) => ({
+    unidade: u,
+    partes: composicaoDoSaldo(u, e, e.anterior ?? null),
+  }));
+  let causa: SituacaoMes;
+  let passa: boolean;
+  if (composicoes.every((c) => c.partes !== null)) {
+    // Cada parte da diferença de saldo com a situação dela
+    const situacaoDaParte = (unidade: Unidade, p: ComposicaoParte): SituacaoMes => {
+      switch (p.parte) {
+        case 'herdado':
+        case 'repasse_recebido':
+          return e.herdada ?? 'divergente';
+        case 'legado_sem_repasse':
+          // O legado fechou este mês antes do anterior: o repasse ainda não existia
+          return antes(e.fechadoEm, e.anterior?.fechadoEm) ? 'explicada' : 'divergente';
+        case 'consumo':
+        case 'requerimentos':
+        case 'reajustes':
+          return porMedida.get(`${unidade}:${p.parte}`) ?? 'divergente';
+        default:
+          return 'divergente';
+      }
+    };
+    const situacoes = composicoes.flatMap((c) =>
+      c.partes!.map((p) => situacaoDaParte(c.unidade, p))
+    );
+    // Saldo igual e repasse ou excedente diferente: regra de saída diferente (parâmetro)
+    causa = situacoes.length > 0 ? pior(...situacoes) : 'divergente';
+    passa = repasseDifere;
+  } else {
+    // Meses sem baseline no snapshot: a diferença de saldo passa adiante enquanto existir
+    causa = base !== 'igual' ? pior(base, e.herdada ?? 'igual') : (e.herdada ?? 'divergente');
+    passa = true;
+  }
+  const origem = explicar(causa);
+  return {
+    situacao: explicar(pior(base, causa)),
+    diferencas,
+    origem,
+    passa: passa ? origem : null,
+  };
 }
 
 /** Os números do mês que a justificativa da área guardou */
@@ -545,6 +768,9 @@ export interface EntradaMesComparacao {
   bancos: number;
   itens: DiferencaItem[];
   reajustesDepois?: Record<Unidade, number>;
+  consumoAlterado?: Record<Unidade, number>;
+  /** fechado_em do fechamento do legado */
+  fechadoEm?: string;
   /** Justificativa da área que ainda vale (justificativaVale) */
   justificada?: boolean;
 }
@@ -569,21 +795,32 @@ export interface ResultadoComparacao {
 const indice = (m: MesAno) => m.ano * 12 + m.mes;
 
 /**
- * Compara os meses em ordem. A diferença de saldo passa de um mês para o outro
- * até o saldo voltar a bater (Modelagem_Fase4.md, 3.3).
+ * Compara os meses em ordem. A diferença de saldo passa de um mês para o outro pelo
+ * repasse, até o repasse voltar a bater (Modelagem_Fase4.md, 3.3): no fim de período
+ * com repasse 00:00 nos dois lados, o mês seguinte começa sem herança.
  */
 export function compararEmpresa(entradas: EntradaMesComparacao[]): ResultadoComparacao {
   const ordenadas = [...entradas].sort((a, b) => indice(a.mes) - indice(b.mes));
   const meses: MesComparado[] = [];
   let herdada: SituacaoMes | null = null;
-  let origemMes: MesAno | null = null;
+  let cadeia: MesAno | null = null;
+  let anterior: EntradaMesComparacao | null = null;
 
   for (const e of ordenadas) {
-    const r = compararMes({ ...e, umBanco: e.bancos <= 1, herdada });
-    if (r.origem === null) origemMes = null;
-    else if (herdada === null) origemMes = e.mes;
-    herdada = r.origem;
-    meses.push({ ...e, ...r, origemSaldo: origemMes });
+    const seguido = anterior && indice(e.mes) - indice(anterior.mes) === 1 ? anterior : null;
+    const r = compararMes({
+      ...e,
+      umBanco: e.bancos <= 1,
+      herdada,
+      anterior: seguido
+        ? { legado: seguido.legado, novo: seguido.novo, fechadoEm: seguido.fechadoEm }
+        : null,
+    });
+    const origemSaldo = r.origem === null ? null : herdada !== null && cadeia ? cadeia : e.mes;
+    herdada = r.passa;
+    cadeia = r.passa !== null ? (origemSaldo ?? e.mes) : null;
+    meses.push({ ...e, ...r, origemSaldo });
+    anterior = e;
   }
 
   const geral = pior(...meses.map((m) => m.situacao));

@@ -35049,7 +35049,38 @@ var comparacaoBancosHoras = {
     ticketsNaoContam: "N\xE3o conta: os bancos deste m\xEAs s\xE3o s\xF3 de horas",
     ticketsNaoContamNota: "\u2014 nos tickets: os bancos do m\xEAs s\xE3o s\xF3 de horas, e o modelo novo n\xE3o conta ticket neles. O legado soma os tickets fechados mesmo sem contrato de tickets; a diferen\xE7a n\xE3o entra na situa\xE7\xE3o.",
     carregando: "Carregando os meses",
-    erro: "N\xE3o foi poss\xEDvel carregar os meses"
+    erro: "N\xE3o foi poss\xEDvel carregar os meses",
+    acima24h: "Tarefa com {{novo}} no Aranda ({{dias}} e {{resto}}). O legado l\xEA s\xF3 as horas e os minutos da dura\xE7\xE3o e ignora o dia: contou {{legado}}, {{perdido}} a menos.",
+    dias: { um: "{{n}} dia", varios: "{{n}} dias" },
+    alteradaEm: "Alterada no Aranda em {{data}}",
+    legadoNaoGuarda: "O legado n\xE3o guarda a dura\xE7\xE3o de cada tarefa",
+    duracaoAlterada: {
+      mais: "O novo conta {{minutos}} a mais nestas tarefas, alteradas no Aranda depois do fechamento do legado ({{data}}). O legado contou a dura\xE7\xE3o de antes da altera\xE7\xE3o, que n\xE3o fica guardada: o hist\xF3rico das tarefas no Aranda mostra qual mudou. Chamados: {{chamados}}.",
+      menos: "O novo conta {{minutos}} a menos nestas tarefas, alteradas no Aranda depois do fechamento do legado ({{data}}). O legado contou a dura\xE7\xE3o de antes da altera\xE7\xE3o, que n\xE3o fica guardada: o hist\xF3rico das tarefas no Aranda mostra qual mudou. Chamados: {{chamados}}."
+    },
+    chamadoAlteradoEm: "{{chamado}} (alterado em {{data}})"
+  },
+  composicao: {
+    titulo: "Por que o saldo difere",
+    resumo: "Saldo {{legado}} no legado e {{novo}} no novo: diferen\xE7a de {{diferenca}}.",
+    recalcular: "Este m\xEAs foi calculado antes da explica\xE7\xE3o do saldo. Recalcule para ver de onde vem a diferen\xE7a.",
+    partes: {
+      herdado: "Herdado de {{mes}}: o repasse de {{mes}} foi {{legado}} no legado e {{novo}} no novo.",
+      herdadoPercentual: "Herdado de {{mes}}: o saldo de {{mes}} diferia em {{saldoAnterior}}, e o repasse de {{percentual}}% trouxe {{valor}} para este m\xEAs ({{legado}} no legado, {{novo}} no novo).",
+      repasse_recebido: "Repasse recebido do m\xEAs anterior: {{legado}} no legado e {{novo}} no novo.",
+      legado_sem_repasse: "O legado recebeu {{recebido}} de repasse, mas {{mes}} repassou {{repassado}} no pr\xF3prio legado.",
+      legadoForaDeOrdem: "O legado fechou {{mesAtual}} em {{fechadoEm}}, antes de fechar {{mes}} em {{anteriorFechadoEm}}: recebeu {{recebido}} de repasse em vez dos {{repassado}} de {{mes}}.",
+      novo_sem_repasse: "O novo recebeu {{recebido}} de repasse, mas {{mes}} repassou {{repassado}} no novo.",
+      baseline: "Baseline: {{legado}} no legado e {{novo}} no novo.",
+      reajustes: "Reajustes do m\xEAs: {{legado}} no legado e {{novo}} no novo.",
+      consumo: "Consumo do m\xEAs: {{legado}} no legado e {{novo}} no novo.",
+      consumoChamados: "Consumo do m\xEAs: {{legado}} no legado e {{novo}} no novo, em {{chamados}}.",
+      requerimentos: "Requerimentos do m\xEAs: {{legado}} no legado e {{novo}} no novo.",
+      sem_causa: "Sem causa identificada na conta do saldo."
+    },
+    chamado: "chamado {{chamado}}",
+    chamadoComTarefas: "chamado {{chamado}} ({{tarefas}})",
+    maisChamados: { um: "mais {{n}} chamado", varios: "mais {{n}} chamados" }
   },
   resumo: {
     identico: "Consumo, saldo e repasse iguais ao legado em todos os meses comparados.",
@@ -35102,6 +35133,7 @@ var comparacaoBancosHoras = {
   },
   colunasItem: {
     chamado: "Chamado",
+    tarefa: "Tarefa",
     data: "Data",
     grupo: "Grupo do Aranda",
     legado: "Legado",
@@ -35111,7 +35143,7 @@ var comparacaoBancosHoras = {
   explicado: "Explicado",
   semExplicacao: "Sem explica\xE7\xE3o",
   motivos: {
-    acima_24h: "Apontamento acima de 24 h: o legado perde os dias inteiros",
+    acima_24h: "Apontamento acima de 24 h: o legado l\xEA s\xF3 as horas e os minutos e ignora os dias",
     fuso: "Fuso de Bras\xEDlia: o legado conta o m\xEAs em UTC",
     depois_do_fechamento: "Lan\xE7ado ou alterado no Aranda depois do fechamento do legado",
     removido_do_aranda: "Saiu do Aranda depois do fechamento do legado",
@@ -35120,6 +35152,7 @@ var comparacaoBancosHoras = {
     codigo_trocado: "C\xF3digo de resolu\xE7\xE3o trocado no Aranda depois do fechamento do legado",
     regra_do_legado: "O legado mudou os c\xF3digos que contam depois de fechar o m\xEAs",
     lancado_depois_do_mes: "Lan\xE7ado no Aranda no m\xEAs seguinte ao da atividade: o legado trata como retroativo",
+    duracao_alterada: "Dura\xE7\xE3o alterada no Aranda depois do fechamento do legado: o legado contou a dura\xE7\xE3o de antes",
     organizacao_fora_do_cadastro: "Organiza\xE7\xE3o que falta no cadastro novo da empresa",
     codigo_sem_regra: "C\xF3digo de resolu\xE7\xE3o que n\xE3o conta nas Regras de contagem",
     fora_do_escopo: "Nenhum banco da empresa recebe este grupo",
@@ -37509,7 +37542,38 @@ var comparacaoBancosHoras2 = {
     ticketsNaoContam: "Not counted: the banks of this month are hours only",
     ticketsNaoContamNota: "\u2014 in tickets: the banks of the month are hours only, and the new model does not count tickets in them. The legacy adds up closed tickets even without a tickets contract; the difference does not affect the status.",
     carregando: "Loading the months",
-    erro: "Could not load the months"
+    erro: "Could not load the months",
+    acima24h: "Task with {{novo}} in Aranda ({{dias}} and {{resto}}). The legacy reads only the hours and minutes of the duration and ignores the day: it counted {{legado}}, {{perdido}} less.",
+    dias: { um: "{{n}} day", varios: "{{n}} days" },
+    alteradaEm: "Changed in Aranda on {{data}}",
+    legadoNaoGuarda: "The legacy does not store the duration of each task",
+    duracaoAlterada: {
+      mais: "The new model counts {{minutos}} more in these tasks, changed in Aranda after the legacy closing ({{data}}). The legacy counted the duration before the change, which is not stored: the task history in Aranda shows which one changed. Tickets: {{chamados}}.",
+      menos: "The new model counts {{minutos}} less in these tasks, changed in Aranda after the legacy closing ({{data}}). The legacy counted the duration before the change, which is not stored: the task history in Aranda shows which one changed. Tickets: {{chamados}}."
+    },
+    chamadoAlteradoEm: "{{chamado}} (changed on {{data}})"
+  },
+  composicao: {
+    titulo: "Why the balance differs",
+    resumo: "Balance {{legado}} in the legacy and {{novo}} in the new model: a difference of {{diferenca}}.",
+    recalcular: "This month was calculated before the balance explanation existed. Recalculate to see where the difference comes from.",
+    partes: {
+      herdado: "Carried from {{mes}}: the carry-over of {{mes}} was {{legado}} in the legacy and {{novo}} in the new model.",
+      herdadoPercentual: "Carried from {{mes}}: the balance of {{mes}} differed by {{saldoAnterior}}, and the {{percentual}}% carry-over brought {{valor}} to this month ({{legado}} in the legacy, {{novo}} in the new model).",
+      repasse_recebido: "Carry-over received from the previous month: {{legado}} in the legacy and {{novo}} in the new model.",
+      legado_sem_repasse: "The legacy received {{recebido}} of carry-over, but {{mes}} carried {{repassado}} in the legacy itself.",
+      legadoForaDeOrdem: "The legacy closed {{mesAtual}} on {{fechadoEm}}, before closing {{mes}} on {{anteriorFechadoEm}}: it received {{recebido}} of carry-over instead of the {{repassado}} from {{mes}}.",
+      novo_sem_repasse: "The new model received {{recebido}} of carry-over, but {{mes}} carried {{repassado}} in the new model.",
+      baseline: "Baseline: {{legado}} in the legacy and {{novo}} in the new model.",
+      reajustes: "Adjustments of the month: {{legado}} in the legacy and {{novo}} in the new model.",
+      consumo: "Usage of the month: {{legado}} in the legacy and {{novo}} in the new model.",
+      consumoChamados: "Usage of the month: {{legado}} in the legacy and {{novo}} in the new model, in {{chamados}}.",
+      requerimentos: "Requests of the month: {{legado}} in the legacy and {{novo}} in the new model.",
+      sem_causa: "No cause identified in the balance calculation."
+    },
+    chamado: "ticket {{chamado}}",
+    chamadoComTarefas: "ticket {{chamado}} ({{tarefas}})",
+    maisChamados: { um: "{{n}} more ticket", varios: "{{n}} more tickets" }
   },
   resumo: {
     identico: "Usage, balance and carry-over equal to the legacy in all compared months.",
@@ -37562,6 +37626,7 @@ var comparacaoBancosHoras2 = {
   },
   colunasItem: {
     chamado: "Ticket",
+    tarefa: "Task",
     data: "Date",
     grupo: "Aranda group",
     legado: "Legacy",
@@ -37571,7 +37636,7 @@ var comparacaoBancosHoras2 = {
   explicado: "Explained",
   semExplicacao: "Unexplained",
   motivos: {
-    acima_24h: "Time entry over 24 h: the legacy loses the whole days",
+    acima_24h: "Time entry over 24 h: the legacy reads only the hours and minutes and ignores the days",
     fuso: "Bras\xEDlia time zone: the legacy counts the month in UTC",
     depois_do_fechamento: "Entered or changed in Aranda after the legacy closing",
     removido_do_aranda: "Removed from Aranda after the legacy closing",
@@ -37580,6 +37645,7 @@ var comparacaoBancosHoras2 = {
     codigo_trocado: "Resolution code changed in Aranda after the legacy closing",
     regra_do_legado: "The legacy changed the codes that count after closing the month",
     lancado_depois_do_mes: "Entered in Aranda in the month after the activity: the legacy treats it as retroactive",
+    duracao_alterada: "Duration changed in Aranda after the legacy closing: the legacy counted the duration before the change",
     organizacao_fora_do_cadastro: "Organization missing in the new company register",
     codigo_sem_regra: "Resolution code that does not count in the Counting rules",
     fora_do_escopo: "No bank of the company receives this group",
@@ -39966,7 +40032,38 @@ var comparacaoBancosHoras3 = {
     ticketsNaoContam: "No cuenta: los bancos de este mes son solo de horas",
     ticketsNaoContamNota: "\u2014 en tickets: los bancos del mes son solo de horas y el modelo nuevo no cuenta tickets en ellos. El legado suma los tickets cerrados aunque no haya contrato de tickets; la diferencia no entra en la situaci\xF3n.",
     carregando: "Cargando los meses",
-    erro: "No fue posible cargar los meses"
+    erro: "No fue posible cargar los meses",
+    acima24h: "Tarea con {{novo}} en Aranda ({{dias}} y {{resto}}). El legado lee solo las horas y los minutos de la duraci\xF3n e ignora el d\xEDa: cont\xF3 {{legado}}, {{perdido}} menos.",
+    dias: { um: "{{n}} d\xEDa", varios: "{{n}} d\xEDas" },
+    alteradaEm: "Modificada en Aranda el {{data}}",
+    legadoNaoGuarda: "El legado no guarda la duraci\xF3n de cada tarea",
+    duracaoAlterada: {
+      mais: "El modelo nuevo cuenta {{minutos}} m\xE1s en estas tareas, modificadas en Aranda despu\xE9s del cierre del legado ({{data}}). El legado cont\xF3 la duraci\xF3n anterior a la modificaci\xF3n, que no queda guardada: el historial de las tareas en Aranda muestra cu\xE1l cambi\xF3. Tickets: {{chamados}}.",
+      menos: "El modelo nuevo cuenta {{minutos}} menos en estas tareas, modificadas en Aranda despu\xE9s del cierre del legado ({{data}}). El legado cont\xF3 la duraci\xF3n anterior a la modificaci\xF3n, que no queda guardada: el historial de las tareas en Aranda muestra cu\xE1l cambi\xF3. Tickets: {{chamados}}."
+    },
+    chamadoAlteradoEm: "{{chamado}} (modificado el {{data}})"
+  },
+  composicao: {
+    titulo: "Por qu\xE9 difiere el saldo",
+    resumo: "Saldo {{legado}} en el legado y {{novo}} en el nuevo: diferencia de {{diferenca}}.",
+    recalcular: "Este mes se calcul\xF3 antes de la explicaci\xF3n del saldo. Recalcule para ver de d\xF3nde viene la diferencia.",
+    partes: {
+      herdado: "Heredado de {{mes}}: el traspaso de {{mes}} fue {{legado}} en el legado y {{novo}} en el nuevo.",
+      herdadoPercentual: "Heredado de {{mes}}: el saldo de {{mes}} difer\xEDa en {{saldoAnterior}}, y el traspaso de {{percentual}}% trajo {{valor}} a este mes ({{legado}} en el legado, {{novo}} en el nuevo).",
+      repasse_recebido: "Traspaso recibido del mes anterior: {{legado}} en el legado y {{novo}} en el nuevo.",
+      legado_sem_repasse: "El legado recibi\xF3 {{recebido}} de traspaso, pero {{mes}} traspas\xF3 {{repassado}} en el propio legado.",
+      legadoForaDeOrdem: "El legado cerr\xF3 {{mesAtual}} el {{fechadoEm}}, antes de cerrar {{mes}} el {{anteriorFechadoEm}}: recibi\xF3 {{recebido}} de traspaso en lugar de los {{repassado}} de {{mes}}.",
+      novo_sem_repasse: "El nuevo recibi\xF3 {{recebido}} de traspaso, pero {{mes}} traspas\xF3 {{repassado}} en el nuevo.",
+      baseline: "Baseline: {{legado}} en el legado y {{novo}} en el nuevo.",
+      reajustes: "Ajustes del mes: {{legado}} en el legado y {{novo}} en el nuevo.",
+      consumo: "Consumo del mes: {{legado}} en el legado y {{novo}} en el nuevo.",
+      consumoChamados: "Consumo del mes: {{legado}} en el legado y {{novo}} en el nuevo, en {{chamados}}.",
+      requerimentos: "Requerimientos del mes: {{legado}} en el legado y {{novo}} en el nuevo.",
+      sem_causa: "Sin causa identificada en el c\xE1lculo del saldo."
+    },
+    chamado: "ticket {{chamado}}",
+    chamadoComTarefas: "ticket {{chamado}} ({{tarefas}})",
+    maisChamados: { um: "{{n}} ticket m\xE1s", varios: "{{n}} tickets m\xE1s" }
   },
   resumo: {
     identico: "Consumo, saldo y traspaso iguales al legado en todos los meses comparados.",
@@ -40019,6 +40116,7 @@ var comparacaoBancosHoras3 = {
   },
   colunasItem: {
     chamado: "Ticket",
+    tarefa: "Tarea",
     data: "Fecha",
     grupo: "Grupo de Aranda",
     legado: "Legado",
@@ -40028,7 +40126,7 @@ var comparacaoBancosHoras3 = {
   explicado: "Explicado",
   semExplicacao: "Sin explicaci\xF3n",
   motivos: {
-    acima_24h: "Registro de m\xE1s de 24 h: el legado pierde los d\xEDas enteros",
+    acima_24h: "Registro de m\xE1s de 24 h: el legado lee solo las horas y los minutos e ignora los d\xEDas",
     fuso: "Huso de Brasilia: el legado cuenta el mes en UTC",
     depois_do_fechamento: "Registrado o modificado en Aranda despu\xE9s del cierre del legado",
     removido_do_aranda: "Sali\xF3 de Aranda despu\xE9s del cierre del legado",
@@ -40037,6 +40135,7 @@ var comparacaoBancosHoras3 = {
     codigo_trocado: "C\xF3digo de resoluci\xF3n cambiado en Aranda despu\xE9s del cierre del legado",
     regra_do_legado: "El legado cambi\xF3 los c\xF3digos que cuentan despu\xE9s de cerrar el mes",
     lancado_depois_do_mes: "Registrado en Aranda en el mes siguiente al de la actividad: el legado lo trata como retroactivo",
+    duracao_alterada: "Duraci\xF3n modificada en Aranda despu\xE9s del cierre del legado: el legado cont\xF3 la duraci\xF3n anterior",
     organizacao_fora_do_cadastro: "Organizaci\xF3n que falta en el registro nuevo de la empresa",
     codigo_sem_regra: "C\xF3digo de resoluci\xF3n que no cuenta en las Reglas de conteo",
     fora_do_escopo: "Ning\xFAn banco de la empresa recibe este grupo",

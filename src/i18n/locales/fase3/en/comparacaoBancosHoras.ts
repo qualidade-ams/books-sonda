@@ -78,6 +78,50 @@ const comparacaoBancosHoras = {
       '— in tickets: the banks of the month are hours only, and the new model does not count tickets in them. The legacy adds up closed tickets even without a tickets contract; the difference does not affect the status.',
     carregando: 'Loading the months',
     erro: 'Could not load the months',
+    acima24h:
+      'Task with {{novo}} in Aranda ({{dias}} and {{resto}}). The legacy reads only the hours and minutes of the duration and ignores the day: it counted {{legado}}, {{perdido}} less.',
+    dias: { um: '{{n}} day', varios: '{{n}} days' },
+    alteradaEm: 'Changed in Aranda on {{data}}',
+    legadoNaoGuarda: 'The legacy does not store the duration of each task',
+    duracaoAlterada: {
+      mais: 'The new model counts {{minutos}} more in these tasks, changed in Aranda after the legacy closing ({{data}}). The legacy counted the duration before the change, which is not stored: the task history in Aranda shows which one changed. Tickets: {{chamados}}.',
+      menos:
+        'The new model counts {{minutos}} less in these tasks, changed in Aranda after the legacy closing ({{data}}). The legacy counted the duration before the change, which is not stored: the task history in Aranda shows which one changed. Tickets: {{chamados}}.',
+    },
+    chamadoAlteradoEm: '{{chamado}} (changed on {{data}})',
+  },
+  composicao: {
+    titulo: 'Why the balance differs',
+    resumo:
+      'Balance {{legado}} in the legacy and {{novo}} in the new model: a difference of {{diferenca}}.',
+    recalcular:
+      'This month was calculated before the balance explanation existed. Recalculate to see where the difference comes from.',
+    partes: {
+      herdado:
+        'Carried from {{mes}}: the carry-over of {{mes}} was {{legado}} in the legacy and {{novo}} in the new model.',
+      herdadoPercentual:
+        'Carried from {{mes}}: the balance of {{mes}} differed by {{saldoAnterior}}, and the {{percentual}}% carry-over brought {{valor}} to this month ({{legado}} in the legacy, {{novo}} in the new model).',
+      repasse_recebido:
+        'Carry-over received from the previous month: {{legado}} in the legacy and {{novo}} in the new model.',
+      legado_sem_repasse:
+        'The legacy received {{recebido}} of carry-over, but {{mes}} carried {{repassado}} in the legacy itself.',
+      legadoForaDeOrdem:
+        'The legacy closed {{mesAtual}} on {{fechadoEm}}, before closing {{mes}} on {{anteriorFechadoEm}}: it received {{recebido}} of carry-over instead of the {{repassado}} from {{mes}}.',
+      novo_sem_repasse:
+        'The new model received {{recebido}} of carry-over, but {{mes}} carried {{repassado}} in the new model.',
+      baseline: 'Baseline: {{legado}} in the legacy and {{novo}} in the new model.',
+      reajustes:
+        'Adjustments of the month: {{legado}} in the legacy and {{novo}} in the new model.',
+      consumo: 'Usage of the month: {{legado}} in the legacy and {{novo}} in the new model.',
+      consumoChamados:
+        'Usage of the month: {{legado}} in the legacy and {{novo}} in the new model, in {{chamados}}.',
+      requerimentos:
+        'Requests of the month: {{legado}} in the legacy and {{novo}} in the new model.',
+      sem_causa: 'No cause identified in the balance calculation.',
+    },
+    chamado: 'ticket {{chamado}}',
+    chamadoComTarefas: 'ticket {{chamado}} ({{tarefas}})',
+    maisChamados: { um: '{{n}} more ticket', varios: '{{n}} more tickets' },
   },
   resumo: {
     identico: 'Usage, balance and carry-over equal to the legacy in all compared months.',
@@ -136,6 +180,7 @@ const comparacaoBancosHoras = {
   },
   colunasItem: {
     chamado: 'Ticket',
+    tarefa: 'Task',
     data: 'Date',
     grupo: 'Aranda group',
     legado: 'Legacy',
@@ -145,7 +190,8 @@ const comparacaoBancosHoras = {
   explicado: 'Explained',
   semExplicacao: 'Unexplained',
   motivos: {
-    acima_24h: 'Time entry over 24 h: the legacy loses the whole days',
+    acima_24h:
+      'Time entry over 24 h: the legacy reads only the hours and minutes and ignores the days',
     fuso: 'Brasília time zone: the legacy counts the month in UTC',
     depois_do_fechamento: 'Entered or changed in Aranda after the legacy closing',
     removido_do_aranda: 'Removed from Aranda after the legacy closing',
@@ -155,6 +201,8 @@ const comparacaoBancosHoras = {
     regra_do_legado: 'The legacy changed the codes that count after closing the month',
     lancado_depois_do_mes:
       'Entered in Aranda in the month after the activity: the legacy treats it as retroactive',
+    duracao_alterada:
+      'Duration changed in Aranda after the legacy closing: the legacy counted the duration before the change',
     organizacao_fora_do_cadastro: 'Organization missing in the new company register',
     codigo_sem_regra: 'Resolution code that does not count in the Counting rules',
     fora_do_escopo: 'No bank of the company receives this group',

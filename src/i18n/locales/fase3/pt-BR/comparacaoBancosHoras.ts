@@ -78,6 +78,46 @@ const comparacaoBancosHoras = {
       '— nos tickets: os bancos do mês são só de horas, e o modelo novo não conta ticket neles. O legado soma os tickets fechados mesmo sem contrato de tickets; a diferença não entra na situação.',
     carregando: 'Carregando os meses',
     erro: 'Não foi possível carregar os meses',
+    acima24h:
+      'Tarefa com {{novo}} no Aranda ({{dias}} e {{resto}}). O legado lê só as horas e os minutos da duração e ignora o dia: contou {{legado}}, {{perdido}} a menos.',
+    dias: { um: '{{n}} dia', varios: '{{n}} dias' },
+    alteradaEm: 'Alterada no Aranda em {{data}}',
+    legadoNaoGuarda: 'O legado não guarda a duração de cada tarefa',
+    duracaoAlterada: {
+      mais: 'O novo conta {{minutos}} a mais nestas tarefas, alteradas no Aranda depois do fechamento do legado ({{data}}). O legado contou a duração de antes da alteração, que não fica guardada: o histórico das tarefas no Aranda mostra qual mudou. Chamados: {{chamados}}.',
+      menos:
+        'O novo conta {{minutos}} a menos nestas tarefas, alteradas no Aranda depois do fechamento do legado ({{data}}). O legado contou a duração de antes da alteração, que não fica guardada: o histórico das tarefas no Aranda mostra qual mudou. Chamados: {{chamados}}.',
+    },
+    chamadoAlteradoEm: '{{chamado}} (alterado em {{data}})',
+  },
+  composicao: {
+    titulo: 'Por que o saldo difere',
+    resumo: 'Saldo {{legado}} no legado e {{novo}} no novo: diferença de {{diferenca}}.',
+    recalcular:
+      'Este mês foi calculado antes da explicação do saldo. Recalcule para ver de onde vem a diferença.',
+    partes: {
+      herdado:
+        'Herdado de {{mes}}: o repasse de {{mes}} foi {{legado}} no legado e {{novo}} no novo.',
+      herdadoPercentual:
+        'Herdado de {{mes}}: o saldo de {{mes}} diferia em {{saldoAnterior}}, e o repasse de {{percentual}}% trouxe {{valor}} para este mês ({{legado}} no legado, {{novo}} no novo).',
+      repasse_recebido:
+        'Repasse recebido do mês anterior: {{legado}} no legado e {{novo}} no novo.',
+      legado_sem_repasse:
+        'O legado recebeu {{recebido}} de repasse, mas {{mes}} repassou {{repassado}} no próprio legado.',
+      legadoForaDeOrdem:
+        'O legado fechou {{mesAtual}} em {{fechadoEm}}, antes de fechar {{mes}} em {{anteriorFechadoEm}}: recebeu {{recebido}} de repasse em vez dos {{repassado}} de {{mes}}.',
+      novo_sem_repasse:
+        'O novo recebeu {{recebido}} de repasse, mas {{mes}} repassou {{repassado}} no novo.',
+      baseline: 'Baseline: {{legado}} no legado e {{novo}} no novo.',
+      reajustes: 'Reajustes do mês: {{legado}} no legado e {{novo}} no novo.',
+      consumo: 'Consumo do mês: {{legado}} no legado e {{novo}} no novo.',
+      consumoChamados: 'Consumo do mês: {{legado}} no legado e {{novo}} no novo, em {{chamados}}.',
+      requerimentos: 'Requerimentos do mês: {{legado}} no legado e {{novo}} no novo.',
+      sem_causa: 'Sem causa identificada na conta do saldo.',
+    },
+    chamado: 'chamado {{chamado}}',
+    chamadoComTarefas: 'chamado {{chamado}} ({{tarefas}})',
+    maisChamados: { um: 'mais {{n}} chamado', varios: 'mais {{n}} chamados' },
   },
   resumo: {
     identico: 'Consumo, saldo e repasse iguais ao legado em todos os meses comparados.',
@@ -135,6 +175,7 @@ const comparacaoBancosHoras = {
   },
   colunasItem: {
     chamado: 'Chamado',
+    tarefa: 'Tarefa',
     data: 'Data',
     grupo: 'Grupo do Aranda',
     legado: 'Legado',
@@ -144,7 +185,7 @@ const comparacaoBancosHoras = {
   explicado: 'Explicado',
   semExplicacao: 'Sem explicação',
   motivos: {
-    acima_24h: 'Apontamento acima de 24 h: o legado perde os dias inteiros',
+    acima_24h: 'Apontamento acima de 24 h: o legado lê só as horas e os minutos e ignora os dias',
     fuso: 'Fuso de Brasília: o legado conta o mês em UTC',
     depois_do_fechamento: 'Lançado ou alterado no Aranda depois do fechamento do legado',
     removido_do_aranda: 'Saiu do Aranda depois do fechamento do legado',
@@ -154,6 +195,8 @@ const comparacaoBancosHoras = {
     regra_do_legado: 'O legado mudou os códigos que contam depois de fechar o mês',
     lancado_depois_do_mes:
       'Lançado no Aranda no mês seguinte ao da atividade: o legado trata como retroativo',
+    duracao_alterada:
+      'Duração alterada no Aranda depois do fechamento do legado: o legado contou a duração de antes',
     organizacao_fora_do_cadastro: 'Organização que falta no cadastro novo da empresa',
     codigo_sem_regra: 'Código de resolução que não conta nas Regras de contagem',
     fora_do_escopo: 'Nenhum banco da empresa recebe este grupo',

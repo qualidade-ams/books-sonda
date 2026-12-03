@@ -50,7 +50,7 @@ const doFechamentoLegado = (f: Linha): FechamentoLegado => ({
 });
 
 const COLUNAS_APONTAMENTO =
-  'id, id_externo, nro_chamado, data_atividade, data_sistema, caso_grupo, org_us_final, cod_resolucao, synced_at, created_at, data_ult_modificacao_geral, tempo_gasto_horas';
+  'id, id_externo, nro_chamado, data_atividade, data_sistema, caso_grupo, org_us_final, cod_resolucao, synced_at, created_at, data_ult_modificacao_geral, data_ult_modificacao_tarefa, tempo_gasto_horas, nro_tarefa';
 const COLUNAS_TICKET =
   'id, nro_solicitacao, data_fechamento, nome_grupo, organizacao, cod_resolucao, synced_at, created_at';
 
@@ -81,6 +81,8 @@ const doApontamento = (a: Linha): ItemDoLegado => ({
   codigoTrocadoEm: null,
   // O legado lê o texto, que perde os dias inteiros acima de 24 h (A3)
   minutosTexto: converterHorasParaMinutos(a.tempo_gasto_horas ?? ''),
+  tarefa: a.nro_tarefa ?? null,
+  modificadoEm: maisRecente(a.data_ult_modificacao_tarefa, a.data_ult_modificacao_geral),
 });
 
 const doTicket = (t: Linha): ItemDoLegado => ({
@@ -96,6 +98,8 @@ const doTicket = (t: Linha): ItemDoLegado => ({
   lancadoEm: null,
   codigoTrocadoEm: null,
   minutosTexto: 0,
+  tarefa: null,
+  modificadoEm: null,
 });
 
 const semIdLegado = (d: ItemDoLegado): DadosItem => ({
@@ -110,6 +114,8 @@ const semIdLegado = (d: ItemDoLegado): DadosItem => ({
   lancadoEm: d.lancadoEm,
   codigoTrocadoEm: d.codigoTrocadoEm,
   minutosTexto: d.minutosTexto,
+  tarefa: d.tarefa,
+  modificadoEm: d.modificadoEm,
 });
 
 export function criarRepositorioSombra(cliente: ClienteSupabase): RepositorioSombra {

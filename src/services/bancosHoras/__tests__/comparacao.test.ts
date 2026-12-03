@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   compararEmpresa,
   compararMes,
+  composicaoDoSaldo,
   diferencasDosItens,
+  duracoesAlteradas,
   justificativaVale,
   medidasDoLegado,
   medidasDoNovo,
@@ -141,6 +143,23 @@ describe('medidasDoLegado', () => {
   it('snapshot vazio (fechamento sem cálculo) vale zero', () => {
     expect(medidasDoLegado({})).toEqual(medidas());
   });
+
+  it('lê a baseline e o repasse recebido do mês anterior, que montam o saldo', () => {
+    const m = medidasDoLegado({
+      baseline_horas: '164:00:00',
+      repasses_mes_anterior_horas: '38:45:00',
+      baseline_tickets: '10.00',
+      repasses_mes_anterior_tickets: '2.00',
+    });
+    expect(m.horas).toMatchObject({ baseline: 9840, repasseAnterior: 2325 });
+    expect(m.tickets).toMatchObject({ baseline: 10, repasseAnterior: 2 });
+  });
+
+  it('snapshot sem baseline (fechamento antigo): baseline e repasse recebido ficam de fora', () => {
+    const m = medidasDoLegado({ consumo_horas: '10:00:00' });
+    expect(m.horas.baseline).toBeUndefined();
+    expect(m.horas.repasseAnterior).toBeUndefined();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -165,8 +184,19 @@ describe('medidasDoNovo', () => {
     ]);
     expect(r.unidades).toEqual(['horas']);
     expect(r.bancos).toBe(1);
+    const comEntrada = (m: MedidasMes): MedidasMes => ({
+      horas: { ...m.horas, baseline: 0, repasseAnterior: 0 },
+      tickets: { ...m.tickets, baseline: 0, repasseAnterior: 0 },
+      valorAFaturar: m.valorAFaturar,
+    });
     expect(r.total).toEqual(
-      medidas({ consumo: 600, requerimentos: 60, reajustes: 30, saldo: -90, repasse: -90 }, {}, 10)
+      comEntrada(
+        medidas(
+          { consumo: 600, requerimentos: 60, reajustes: 30, saldo: -90, repasse: -90 },
+          {},
+          10
+        )
+      )
     );
     expect(r.porBanco).toEqual([{ bancoId: 'padrao', nome: 'padrao', minutos: 600, tickets: 0 }]);
   });
@@ -184,6 +214,14 @@ describe('medidasDoNovo', () => {
 
   it('sem banco no mês: compara as duas unidades', () => {
     expect(medidasDoNovo([]).unidades).toEqual(['horas', 'tickets']);
+  });
+
+  it('soma a baseline e o repasse recebido dos bancos', () => {
+    const r = medidasDoNovo([
+      banco('padrao', { horas: { baseline: 9840, repasseAnterior: 1605 } }),
+      banco('comex', { horas: { baseline: 600, repasseAnterior: 60 } }),
+    ]);
+    expect(r.total.horas).toMatchObject({ baseline: 10440, repasseAnterior: 1665 });
   });
 });
 
@@ -479,6 +517,68 @@ describe('diferencasDosItens', () => {
     );
     expect(r.map((d) => d.chave)).toEqual(['b', 'a', 'legado:1']);
   });
+
+  it('leva o número da tarefa do Aranda para a tela', () => {
+    const [d] = diferencasDosItens(
+      [ap('a', 30)],
+      [ap('a', 1470)],
+      new Map([['a', dados('a', { minutosTexto: 30, tarefa: 'TK-8562175' })]]),
+      contexto
+    );
+    expect(d).toMatchObject({ motivo: 'acima_24h', tarefa: 'TK-8562175' });
+  });
+});
+
+describe('duracoesAlteradas', () => {
+  // O legado contou 03:00 no mês (snapshot); hoje os mesmos itens somam 05:00 no Aranda
+  const ctx = { ...contexto, fechadoEm: '2026-10-05T12:00:00Z' };
+  const lados = [ap('a', 60), ap('b', 120), ap('c', 120)];
+  const comDados = (alterados: string[]) =>
+    new Map(
+      ['a', 'b', 'c'].map((k) => [
+        k,
+        dados(k, {
+          tarefa: `TK-${k}`,
+          modificadoEm: alterados.includes(k) ? '2026-10-13T19:06:00Z' : '2026-09-15T14:00:00Z',
+        }),
+      ])
+    );
+
+  it('o legado contou menos do que os mesmos itens somam hoje: as tarefas alteradas depois do fechamento explicam', () => {
+    const r = duracoesAlteradas(lados, lados, comDados(['b', 'c']), ctx, 180);
+    expect(r.minutos).toBe(120);
+    expect(r.itens).toEqual([
+      expect.objectContaining({
+        chave: 'b',
+        tarefa: 'TK-b',
+        minutosLegado: null,
+        minutosNovo: 120,
+        motivo: 'duracao_alterada',
+        explicado: true,
+        alteradoEm: '2026-10-13T19:06:00Z',
+      }),
+      expect.objectContaining({ chave: 'c', motivo: 'duracao_alterada' }),
+    ]);
+  });
+
+  it('a soma de hoje é a mesma que o legado contou: nada a explicar', () => {
+    expect(duracoesAlteradas(lados, lados, comDados(['b']), ctx, 300)).toEqual({
+      itens: [],
+      minutos: 0,
+    });
+  });
+
+  it('nenhum item alterado depois do fechamento: a diferença fica sem explicação', () => {
+    expect(duracoesAlteradas(lados, lados, comDados([]), ctx, 180)).toEqual({
+      itens: [],
+      minutos: 0,
+    });
+  });
+
+  it('item que já aparece como diferença (só de um lado) não é candidato', () => {
+    const r = duracoesAlteradas(lados, [ap('a', 60), ap('b', 120)], comDados(['c']), ctx, 180);
+    expect(r).toEqual({ itens: [], minutos: 0 });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -641,6 +741,21 @@ describe('compararMes', () => {
     expect(r.situacao).toBe('igual');
   });
 
+  it('consumo a mais em tarefas alteradas no Aranda depois do fechamento: Explicada', () => {
+    const alterada = { ...itemExplicado(60), motivo: 'duracao_alterada' as const };
+    const entrada = {
+      ...base,
+      legado: medidas({ consumo: 4195 }),
+      novo: medidas({ consumo: 4315 }),
+      itens: [alterada, { ...alterada, chave: 'y' }],
+    };
+    expect(compararMes({ ...entrada, consumoAlterado: { horas: 120, tickets: 0 } }).situacao).toBe(
+      'explicada'
+    );
+    // Sem a soma da diferença, os candidatos sozinhos não explicam nada
+    expect(compararMes(entrada).situacao).toBe('divergente');
+  });
+
   it('tickets: a diferença é explicada pelos tickets dos itens', () => {
     const r = compararMes({
       ...base,
@@ -772,5 +887,139 @@ describe('compararEmpresa', () => {
     const r = compararEmpresa([]);
     expect(r.mesesComparados).toBe(0);
     expect(r.situacao).toBe('identico');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Composição do saldo (caso real, trimestre abr–jun/2026, repasse de 50% dentro do período)
+// ---------------------------------------------------------------------------
+
+const BASE = 9840; // 164:00
+const lado = (h: Partial<MedidasMes['horas']>): MedidasMes => medidas({ baseline: BASE, ...h });
+
+const MAR = {
+  legado: lado({ repasseAnterior: 6153, consumo: 4225, reajustes: -240, saldo: 11528 }),
+  novo: lado({ repasseAnterior: 6048, consumo: 4225, reajustes: -240, saldo: 11423 }),
+};
+const ABR = {
+  legado: lado({
+    repasseAnterior: 0,
+    consumo: 4980,
+    requerimentos: 240,
+    reajustes: 30,
+    saldo: 4650,
+    repasse: 2325,
+  }),
+  novo: lado({
+    repasseAnterior: 0,
+    consumo: 6420,
+    requerimentos: 240,
+    reajustes: 30,
+    saldo: 3210,
+    repasse: 1605,
+  }),
+};
+const MAI = {
+  legado: lado({ repasseAnterior: 2325, consumo: 4195, saldo: 7970, repasse: 3985 }),
+  novo: lado({ repasseAnterior: 1605, consumo: 4315, saldo: 7130, repasse: 3565 }),
+};
+// O legado fechou junho antes de abril e maio: junho não recebeu o repasse de maio
+const JUN = {
+  legado: lado({ repasseAnterior: 0, consumo: 7880, saldo: 1960 }),
+  novo: lado({ repasseAnterior: 3565, consumo: 7880, saldo: 5525 }),
+};
+const JUL = {
+  legado: lado({ repasseAnterior: 0, consumo: 4679, saldo: 5161, repasse: 2581 }),
+  novo: lado({ repasseAnterior: 0, consumo: 4679, saldo: 5161, repasse: 2581 }),
+};
+
+describe('composicaoDoSaldo', () => {
+  it('consumo a mais no mês: a diferença de saldo é toda do consumo', () => {
+    expect(composicaoDoSaldo('horas', ABR, MAR)).toEqual([{ parte: 'consumo', valor: -1440 }]);
+  });
+
+  it('saldo herdado pelo repasse do mês anterior mais o consumo do mês', () => {
+    // −14:00 = −12:00 (50% dos −24:00 de abril) −02:00 de consumo em maio
+    expect(composicaoDoSaldo('horas', MAI, ABR)).toEqual([
+      { parte: 'herdado', valor: -720 },
+      { parte: 'consumo', valor: -120 },
+    ]);
+  });
+
+  it('o legado não recebeu o próprio repasse do mês anterior', () => {
+    expect(composicaoDoSaldo('horas', JUN, MAI)).toEqual([
+      { parte: 'herdado', valor: -420 },
+      { parte: 'legado_sem_repasse', valor: 3985 },
+    ]);
+  });
+
+  it('sem o mês anterior: o repasse recebido diferente aparece inteiro', () => {
+    expect(composicaoDoSaldo('horas', MAI, null)).toEqual([
+      { parte: 'repasse_recebido', valor: -720 },
+      { parte: 'consumo', valor: -120 },
+    ]);
+  });
+
+  it('baseline diferente e o que a conta não fecha', () => {
+    const legado = lado({ repasseAnterior: 0, consumo: 600, saldo: BASE - 600 });
+    const novo = medidas({ baseline: BASE - 60, repasseAnterior: 0, consumo: 600, saldo: 0 });
+    expect(composicaoDoSaldo('horas', { legado, novo }, null)).toEqual([
+      { parte: 'baseline', valor: -60 },
+      { parte: 'sem_causa', valor: -(BASE - 600) + 60 },
+    ]);
+  });
+
+  it('fechamento gravado antes da baseline no snapshot: sem composição', () => {
+    expect(composicaoDoSaldo('horas', { legado: medidas(), novo: medidas() }, null)).toBeNull();
+  });
+});
+
+describe('compararEmpresa com a composição do saldo', () => {
+  const acima24h = {
+    ...itemExplicado(1470),
+    minutosLegado: 30,
+    motivo: 'acima_24h' as const,
+  };
+  const alterada = { ...itemExplicado(60), motivo: 'duracao_alterada' as const };
+  const meses = (junFechadoEm: string) => [
+    mes(3, MAR.legado, MAR.novo, { fechadoEm: '2026-07-07T15:14:11Z' }),
+    mes(4, ABR.legado, ABR.novo, { itens: [acima24h], fechadoEm: '2026-07-07T15:14:57Z' }),
+    mes(5, MAI.legado, MAI.novo, {
+      itens: [alterada, { ...alterada, chave: 'y' }],
+      consumoAlterado: { horas: 120, tickets: 0 },
+      fechadoEm: '2026-07-07T15:15:29Z',
+    }),
+    mes(6, JUN.legado, JUN.novo, { fechadoEm: junFechadoEm }),
+    mes(7, JUL.legado, JUL.novo, { fechadoEm: '2026-08-03T00:33:24Z' }),
+  ];
+
+  it('fim de período com repasse igual nos dois lados: a diferença não passa para o mês seguinte', () => {
+    const r = compararEmpresa(meses('2026-07-01T21:04:10Z'));
+    // Março abre a comparação com repasse recebido diferente, sem mês anterior: Divergente.
+    // Abril não herda: o repasse de março foi 00:00 nos dois lados.
+    expect(r.meses.map((m) => m.situacao)).toEqual([
+      'divergente',
+      'explicada',
+      'explicada',
+      'explicada',
+      'igual',
+    ]);
+    expect(r.meses.map((m) => m.origemSaldo)).toEqual([
+      { mes: 3, ano: 2026 },
+      { mes: 4, ano: 2026 },
+      { mes: 4, ano: 2026 },
+      { mes: 4, ano: 2026 },
+      null,
+    ]);
+  });
+
+  it('o legado fechou junho antes de maio: o repasse que faltou no legado está explicado', () => {
+    const r = compararEmpresa(meses('2026-07-01T21:04:10Z'));
+    expect(r.meses[3].situacao).toBe('explicada');
+  });
+
+  it('o legado fechou junho depois de maio e mesmo assim não trouxe o repasse: Divergente', () => {
+    const r = compararEmpresa(meses('2026-07-08T12:00:00Z'));
+    expect(r.meses[3].situacao).toBe('divergente');
   });
 });

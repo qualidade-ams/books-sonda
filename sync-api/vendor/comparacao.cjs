@@ -744,7 +744,8 @@ var MOTIVOS_EXPLICADOS = /* @__PURE__ */ new Set([
   "organizacao_curinga",
   "codigo_trocado",
   "regra_do_legado",
-  "lancado_depois_do_mes"
+  "lancado_depois_do_mes",
+  "duracao_alterada"
 ]);
 var MUDANCAS_CODIGOS_LEGADO = [
   {
@@ -791,6 +792,10 @@ var numero = (v) => v === null || v === void 0 || v === "" ? 0 : Number(v);
 function medidasDoLegado(snapshot) {
   const h = (campo) => minutosDoIntervalo(snapshot[campo]);
   const t = (campo) => numero(snapshot[campo]);
+  const entrada = (ler, sufixo) => `baseline_${sufixo}` in snapshot ? {
+    baseline: ler(`baseline_${sufixo}`),
+    repasseAnterior: ler(`repasses_mes_anterior_${sufixo}`)
+  } : {};
   return {
     horas: {
       consumo: h("consumo_horas"),
@@ -798,7 +803,8 @@ function medidasDoLegado(snapshot) {
       reajustes: h("reajustes_horas"),
       saldo: h("saldo_horas"),
       repasse: h("repasse_horas"),
-      excedente: h("excedentes_horas")
+      excedente: h("excedentes_horas"),
+      ...entrada(h, "horas")
     },
     tickets: {
       consumo: t("consumo_tickets"),
@@ -806,7 +812,8 @@ function medidasDoLegado(snapshot) {
       reajustes: t("reajustes_tickets"),
       saldo: t("saldo_tickets"),
       repasse: t("repasse_tickets"),
-      excedente: t("excedentes_tickets")
+      excedente: t("excedentes_tickets"),
+      ...entrada(t, "tickets")
     },
     valorAFaturar: numero(snapshot.valor_a_faturar)
   };
@@ -827,7 +834,9 @@ var medidasVazias = () => ({
   reajustes: 0,
   saldo: 0,
   repasse: 0,
-  excedente: 0
+  excedente: 0,
+  baseline: 0,
+  repasseAnterior: 0
 });
 function medidasDoNovo(bancos) {
   const total = { horas: medidasVazias(), tickets: medidasVazias(), valorAFaturar: 0 };
@@ -836,6 +845,8 @@ function medidasDoNovo(bancos) {
       const r = b[u];
       if (!r) continue;
       for (const medida of MEDIDAS) total[u][medida] += r[medida];
+      total[u].baseline += r.baseline;
+      total[u].repasseAnterior += r.repasseAnterior;
     }
     total.valorAFaturar += b.valorAFaturar;
   }
@@ -938,33 +949,93 @@ function diferencasDosItens(legado, novo, dados, ctx) {
       ticketsLegado: ticket && l ? l.tickets : null,
       ticketsNovo: ticket && n ? n.tickets : null,
       motivo,
-      explicado: MOTIVOS_EXPLICADOS.has(motivo)
+      explicado: MOTIVOS_EXPLICADOS.has(motivo),
+      tarefa: d?.tarefa ?? null
     });
   }
-  return diferencas.sort((a, b) => {
-    if (a.data !== b.data) {
-      if (a.data === null) return 1;
-      if (b.data === null) return -1;
-      return a.data < b.data ? -1 : 1;
-    }
-    return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0;
-  });
+  return diferencas.sort(porData);
+}
+function porData(a, b) {
+  if (a.data !== b.data) {
+    if (a.data === null) return 1;
+    if (b.data === null) return -1;
+    return a.data < b.data ? -1 : 1;
+  }
+  return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0;
+}
+function duracoesAlteradas(legado, novo, dados, ctx, consumoLegado) {
+  const nenhum = { itens: [], minutos: 0 };
+  const apontamentos = legado.filter((i) => i.fonte === "apontamento");
+  const minutos = apontamentos.reduce((s, i) => s + i.minutos, 0) - consumoLegado;
+  if (minutos === 0 || !ctx.fechadoEm) return nenhum;
+  const doNovo = new Map(novo.map((i) => [i.chave, i]));
+  const itens = [];
+  for (const l of apontamentos) {
+    const n = doNovo.get(l.chave);
+    const d = dados.get(l.chave);
+    if (!n || n.minutos !== l.minutos || !d?.modificadoEm) continue;
+    if (Date.parse(d.modificadoEm) <= Date.parse(ctx.fechadoEm)) continue;
+    itens.push({
+      chave: l.chave,
+      fonte: "apontamento",
+      chamado: d.chamado,
+      data: d.data,
+      grupo: d.grupo,
+      minutosLegado: null,
+      minutosNovo: n.minutos,
+      ticketsLegado: null,
+      ticketsNovo: null,
+      motivo: "duracao_alterada",
+      explicado: true,
+      tarefa: d.tarefa ?? null,
+      alteradoEm: d.modificadoEm
+    });
+  }
+  return itens.length > 0 ? { itens: itens.sort(porData), minutos } : nenhum;
 }
 var PESO = { igual: 0, explicada: 1, divergente: 2 };
 var pior = (...s) => s.reduce((a, b) => PESO[b] > PESO[a] ? b : a, "igual");
-function consumoExplicado(unidade, diferenca, itens) {
+function composicaoDoSaldo(unidade, atual, anterior) {
+  const l = atual.legado[unidade];
+  const n = atual.novo[unidade];
+  if ([l.baseline, l.repasseAnterior, n.baseline, n.repasseAnterior].some((v) => v === void 0))
+    return null;
+  const partes = [];
+  const somar = (parte, valor) => {
+    if (valor !== 0) partes.push({ parte, valor });
+  };
+  if (anterior) {
+    const repasseLegado = anterior.legado[unidade].repasse;
+    const repasseNovo = anterior.novo[unidade].repasse;
+    somar("herdado", repasseNovo - repasseLegado);
+    somar("legado_sem_repasse", repasseLegado - l.repasseAnterior);
+    somar("novo_sem_repasse", n.repasseAnterior - repasseNovo);
+  } else {
+    somar("repasse_recebido", n.repasseAnterior - l.repasseAnterior);
+  }
+  somar("baseline", n.baseline - l.baseline);
+  somar("reajustes", n.reajustes - l.reajustes);
+  somar("consumo", l.consumo - n.consumo);
+  somar("requerimentos", l.requerimentos - n.requerimentos);
+  somar("sem_causa", n.saldo - l.saldo - partes.reduce((s, p) => s + p.valor, 0));
+  return partes;
+}
+function consumoExplicado(unidade, diferenca, itens, alterado) {
   const fonte = unidade === "horas" ? "apontamento" : "ticket";
   const daUnidade = itens.filter((i) => i.fonte === fonte);
-  const soma2 = daUnidade.reduce(
+  const soma2 = daUnidade.filter((i) => i.motivo !== "duracao_alterada").reduce(
     (s, i) => unidade === "horas" ? s + (i.minutosNovo ?? 0) - (i.minutosLegado ?? 0) : s + (i.ticketsNovo ?? 0) - (i.ticketsLegado ?? 0),
     0
   );
-  return daUnidade.length > 0 && daUnidade.every((i) => i.explicado) && soma2 === diferenca;
+  return daUnidade.length > 0 && daUnidade.every((i) => i.explicado) && soma2 + alterado === diferenca;
 }
+var antes = (a, b) => !!a && !!b && Date.parse(a) < Date.parse(b);
 function compararMes(e) {
   const diferencas = [];
+  const porMedida = /* @__PURE__ */ new Map();
   let base = "igual";
   let saldoDifere = false;
+  let repasseDifere = false;
   for (const unidade of e.unidades) {
     for (const medida of MEDIDAS) {
       const legado = e.legado[unidade][medida];
@@ -973,18 +1044,57 @@ function compararMes(e) {
       const deSaldo = !MEDIDAS_BASE.includes(medida);
       if (deSaldo && !e.umBanco) continue;
       diferencas.push({ unidade, medida, legado, novo });
-      if (deSaldo) saldoDifere = true;
-      else if (medida === "consumo" && consumoExplicado(unidade, novo - legado, e.itens))
-        base = pior(base, "explicada");
-      else if (medida === "reajustes" && novo - legado === (e.reajustesDepois?.[unidade] ?? 0))
-        base = pior(base, "explicada");
-      else base = "divergente";
+      if (deSaldo) {
+        saldoDifere = true;
+        if (medida === "repasse") repasseDifere = true;
+        continue;
+      }
+      const explicada = medida === "consumo" && consumoExplicado(unidade, novo - legado, e.itens, e.consumoAlterado?.[unidade] ?? 0) || medida === "reajustes" && novo - legado === (e.reajustesDepois?.[unidade] ?? 0);
+      const s = explicada ? "explicada" : "divergente";
+      porMedida.set(`${unidade}:${medida}`, s);
+      base = pior(base, s);
     }
   }
   const explicar = (s) => e.justificada && s === "divergente" ? "explicada" : s;
-  if (!saldoDifere) return { situacao: explicar(base), diferencas, origem: null };
-  const causa = base !== "igual" ? pior(base, e.herdada ?? "igual") : e.herdada ?? "divergente";
-  return { situacao: explicar(pior(base, causa)), diferencas, origem: explicar(causa) };
+  if (!saldoDifere) return { situacao: explicar(base), diferencas, origem: null, passa: null };
+  const composicoes = e.unidades.map((u) => ({
+    unidade: u,
+    partes: composicaoDoSaldo(u, e, e.anterior ?? null)
+  }));
+  let causa;
+  let passa;
+  if (composicoes.every((c) => c.partes !== null)) {
+    const situacaoDaParte = (unidade, p) => {
+      switch (p.parte) {
+        case "herdado":
+        case "repasse_recebido":
+          return e.herdada ?? "divergente";
+        case "legado_sem_repasse":
+          return antes(e.fechadoEm, e.anterior?.fechadoEm) ? "explicada" : "divergente";
+        case "consumo":
+        case "requerimentos":
+        case "reajustes":
+          return porMedida.get(`${unidade}:${p.parte}`) ?? "divergente";
+        default:
+          return "divergente";
+      }
+    };
+    const situacoes = composicoes.flatMap(
+      (c) => c.partes.map((p) => situacaoDaParte(c.unidade, p))
+    );
+    causa = situacoes.length > 0 ? pior(...situacoes) : "divergente";
+    passa = repasseDifere;
+  } else {
+    causa = base !== "igual" ? pior(base, e.herdada ?? "igual") : e.herdada ?? "divergente";
+    passa = true;
+  }
+  const origem = explicar(causa);
+  return {
+    situacao: explicar(pior(base, causa)),
+    diferencas,
+    origem,
+    passa: passa ? origem : null
+  };
 }
 function justificativaVale(j, legado, novo, unidades) {
   return unidades.every(
@@ -996,13 +1106,21 @@ function compararEmpresa(entradas) {
   const ordenadas = [...entradas].sort((a, b) => indice2(a.mes) - indice2(b.mes));
   const meses = [];
   let herdada = null;
-  let origemMes = null;
+  let cadeia = null;
+  let anterior = null;
   for (const e of ordenadas) {
-    const r = compararMes({ ...e, umBanco: e.bancos <= 1, herdada });
-    if (r.origem === null) origemMes = null;
-    else if (herdada === null) origemMes = e.mes;
-    herdada = r.origem;
-    meses.push({ ...e, ...r, origemSaldo: origemMes });
+    const seguido = anterior && indice2(e.mes) - indice2(anterior.mes) === 1 ? anterior : null;
+    const r = compararMes({
+      ...e,
+      umBanco: e.bancos <= 1,
+      herdada,
+      anterior: seguido ? { legado: seguido.legado, novo: seguido.novo, fechadoEm: seguido.fechadoEm } : null
+    });
+    const origemSaldo = r.origem === null ? null : herdada !== null && cadeia ? cadeia : e.mes;
+    herdada = r.passa;
+    cadeia = r.passa !== null ? origemSaldo ?? e.mes : null;
+    meses.push({ ...e, ...r, origemSaldo });
+    anterior = e;
   }
   const geral = pior(...meses.map((m) => m.situacao));
   const umBanco = ordenadas.every((e) => e.bancos <= 1);
@@ -1054,7 +1172,7 @@ async function fecharEmSombra({ motor, sombra }, empresaId, legado, fecharDesde,
   }
   return fechados;
 }
-async function itensDoMes({ sombra }, motor, empresa, f, bancosDoMes, fechado, contexto) {
+async function itensDoMes({ sombra }, motor, empresa, f, consumoLegado, bancosDoMes, fechado, contexto) {
   const doLegado = await sombra.itensDoLegado(f.apontamentosIds, f.ticketsIds);
   const encontrados = new Set(doLegado.map((d) => `${d.fonte}:${d.idLegado}`));
   const legado = doLegado.map((d) => ({
@@ -1134,14 +1252,17 @@ async function itensDoMes({ sombra }, motor, empresa, f, bancosDoMes, fechado, c
       if (em) dados.set(k, { ...d, codigoTrocadoEm: em });
     }
   }
-  return diferencasDosItens(legado, novo, dados, {
+  const ctx = {
     mes: f.mes,
     fechadoEm: f.fechadoEm,
     nomeLegado: empresa.nomeLegado,
     organizacoesNovas: contexto.organizacoes,
     codigoConta: contexto.codigoConta,
     semBanco
-  });
+  };
+  const diferencas = diferencasDosItens(legado, novo, dados, ctx);
+  const alteradas = duracoesAlteradas(legado, novo, dados, ctx, consumoLegado);
+  return { itens: [...diferencas, ...alteradas.itens], consumoAlterado: alteradas.minutos };
 }
 async function processarEmpresa(deps, empresa, opcoes) {
   const { sombra } = deps;
@@ -1181,15 +1302,17 @@ async function processarEmpresa(deps, empresa, opcoes) {
       (u) => medidasLegado[u].consumo !== novo.total[u].consumo
     );
     const fechado = resultado.bancos.length > 0 && resultado.bancos.every((b) => b.fechado);
-    const itens = consumoDifere ? (await itensDoMes(
+    const doMes = consumoDifere ? await itensDoMes(
       deps,
       motor,
       empresa,
       f,
+      medidasLegado.horas.consumo,
       resultado.bancos.map((b) => b.bancoId),
       fechado,
       { organizacoes, codigoConta }
-    )).filter((i) => novo.unidades.includes(UNIDADE_DA_FONTE[i.fonte])) : [];
+    ) : { itens: [], consumoAlterado: 0 };
+    const itens = doMes.itens.filter((i) => novo.unidades.includes(UNIDADE_DA_FONTE[i.fonte]));
     const reajustesDiferem = novo.unidades.some(
       (u) => medidasLegado[u].reajustes !== novo.total[u].reajustes
     );
@@ -1203,6 +1326,8 @@ async function processarEmpresa(deps, empresa, opcoes) {
       bancos: novo.bancos,
       itens,
       reajustesDepois,
+      consumoAlterado: doMes.consumoAlterado ? { horas: doMes.consumoAlterado, tickets: 0 } : void 0,
+      fechadoEm: f.fechadoEm,
       justificada: !!justificativa && justificativaVale(justificativa, medidasLegado, novo.total, novo.unidades)
     });
   }
@@ -1569,7 +1694,7 @@ var doFechamentoLegado = (f) => ({
   apontamentosIds: f.apontamentos_ids ?? [],
   ticketsIds: f.tickets_ids ?? []
 });
-var COLUNAS_APONTAMENTO = "id, id_externo, nro_chamado, data_atividade, data_sistema, caso_grupo, org_us_final, cod_resolucao, synced_at, created_at, data_ult_modificacao_geral, tempo_gasto_horas";
+var COLUNAS_APONTAMENTO = "id, id_externo, nro_chamado, data_atividade, data_sistema, caso_grupo, org_us_final, cod_resolucao, synced_at, created_at, data_ult_modificacao_geral, data_ult_modificacao_tarefa, tempo_gasto_horas, nro_tarefa";
 var COLUNAS_TICKET = "id, nro_solicitacao, data_fechamento, nome_grupo, organizacao, cod_resolucao, synced_at, created_at";
 function maisRecente(...datas) {
   let escolhida = null;
@@ -1593,7 +1718,9 @@ var doApontamento = (a) => ({
   lancadoEm: a.data_sistema ?? null,
   codigoTrocadoEm: null,
   // O legado lê o texto, que perde os dias inteiros acima de 24 h (A3)
-  minutosTexto: converterHorasParaMinutos(a.tempo_gasto_horas ?? "")
+  minutosTexto: converterHorasParaMinutos(a.tempo_gasto_horas ?? ""),
+  tarefa: a.nro_tarefa ?? null,
+  modificadoEm: maisRecente(a.data_ult_modificacao_tarefa, a.data_ult_modificacao_geral)
 });
 var doTicket = (t) => ({
   chave: t.id,
@@ -1607,7 +1734,9 @@ var doTicket = (t) => ({
   sincronizadoEm: maisRecente(t.synced_at, t.created_at),
   lancadoEm: null,
   codigoTrocadoEm: null,
-  minutosTexto: 0
+  minutosTexto: 0,
+  tarefa: null,
+  modificadoEm: null
 });
 var semIdLegado = (d) => ({
   chave: d.chave,
@@ -1620,7 +1749,9 @@ var semIdLegado = (d) => ({
   sincronizadoEm: d.sincronizadoEm,
   lancadoEm: d.lancadoEm,
   codigoTrocadoEm: d.codigoTrocadoEm,
-  minutosTexto: d.minutosTexto
+  minutosTexto: d.minutosTexto,
+  tarefa: d.tarefa,
+  modificadoEm: d.modificadoEm
 });
 function criarRepositorioSombra(cliente) {
   async function fechamentosVigentes(empresaId, de, ate) {
@@ -1828,9 +1959,9 @@ function periodosDoBanco(banco, ate) {
 // src/services/bancosHoras/retroativos.ts
 var indice7 = (m) => m.ano * 12 + (m.mes - 1);
 var chave2 = (m) => `${m.ano}-${m.mes}`;
-function diferencaDosItens(antes, depois) {
+function diferencaDosItens(antes2, depois) {
   const id = (i) => `${i.tipo}:${i.itemId}`;
-  const doFechamento = new Map(antes.map((i) => [id(i), i]));
+  const doFechamento = new Map(antes2.map((i) => [id(i), i]));
   const agora = new Set(depois.map(id));
   const itens = [];
   for (const d of depois) {
@@ -1840,7 +1971,7 @@ function diferencaDosItens(antes, depois) {
     if (minutos !== 0 || tickets !== 0)
       itens.push({ tipo: d.tipo, item_id: d.itemId, minutos, tickets });
   }
-  for (const a of antes) {
+  for (const a of antes2) {
     if (!agora.has(id(a))) {
       itens.push({
         tipo: a.tipo,
@@ -1887,7 +2018,7 @@ async function detectarRetroativosEmpresa(motor, repo, empresaId, hoje) {
       bancosDoMes
     );
     for (const f of doMes) {
-      const antes = itens.filter((i) => i.fechamentoId === f.id);
+      const antes2 = itens.filter((i) => i.fechamentoId === f.id);
       const depois = (agora.get(f.bancoId) ?? []).map((i) => ({
         tipo: i.fonte,
         itemId: i.itemId,
@@ -1899,11 +2030,11 @@ async function detectarRetroativosEmpresa(motor, repo, empresaId, hoje) {
         ano: mes.ano,
         mes: mes.mes,
         fechamento_id: f.id,
-        consumo_antes_minutos: soma(antes, "minutos"),
+        consumo_antes_minutos: soma(antes2, "minutos"),
         consumo_depois_minutos: soma(depois, "minutos"),
-        consumo_antes_tickets: soma(antes, "tickets"),
+        consumo_antes_tickets: soma(antes2, "tickets"),
         consumo_depois_tickets: soma(depois, "tickets"),
-        itens: diferencaDosItens(antes, depois)
+        itens: diferencaDosItens(antes2, depois)
       });
       enviados++;
     }

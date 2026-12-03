@@ -286,6 +286,40 @@ describe('processarEmpresa', () => {
     expect(r.situacao).toBe('explicada');
   });
 
+  it('duração alterada no Aranda depois do fechamento: a tarefa explica o consumo a mais', async () => {
+    // O legado contou 10:00 em u1; hoje u1 tem 12:00 no Aranda, alterado depois do fechamento
+    const m = motor({ itens: { '1/2026': [item('u1', 720)] } });
+    const s = sombra({
+      legado: [fechamentoLegado(JAN, snapshot(600, 1800, 900), { apontamentosIds: ['EXT1'] })],
+      itensDoLegado: [
+        {
+          ...dados('u1', {
+            minutosTexto: 720,
+            tarefa: 'TK-1',
+            modificadoEm: '2026-02-20T10:00:00Z',
+          }),
+          idLegado: 'EXT1',
+        },
+      ],
+    });
+    const r = await processarEmpresa({ motor: m.repo, sombra: s.repo }, EMPRESA, {
+      hoje: HOJE,
+      fecharDesde: null,
+    });
+
+    const [mes] = s.gravados[0].meses;
+    expect(mes.itens).toEqual([
+      expect.objectContaining({
+        chave: 'u1',
+        tarefa: 'TK-1',
+        motivo: 'duracao_alterada',
+        minutosLegado: null,
+        minutosNovo: 720,
+      }),
+    ]);
+    expect(r.situacao).toBe('explicada');
+  });
+
   it('busca a troca de código dos chamados que estão só de um lado', async () => {
     const m = motor({ itens: { '1/2026': [item('u1', 600), item('u2', 60)] } });
     const s = sombra({

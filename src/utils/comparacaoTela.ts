@@ -2,7 +2,8 @@
  * Regras da tela Comparação Legado x Novo (Fase 4) que não dependem de componente: o grupo
  * dos indicadores, a busca, as unidades do detalhe e as exportações.
  */
-import type { Unidade } from '@/services/bancosHoras/calculo';
+import type { MesAno, Unidade } from '@/services/bancosHoras/calculo';
+import { composicaoDoSaldo, type ParteDoSaldo } from '@/services/bancosHoras/comparacao';
 import { formatarHoras } from '@/components/ds/horas';
 import { rotuloMesLocal } from '@/utils/controleTela';
 import {
@@ -182,6 +183,7 @@ export function exportacaoMesesComparacao(
         colunas: [
           i_(a('colunasMes.mes'), (l) => rotuloMes(l.mes)),
           i_(a('colunasItem.chamado'), (l) => l.item.chamado),
+          i_(a('colunasItem.tarefa'), (l) => l.item.tarefa),
           i_(a('colunasItem.data'), (l) => dataHoraPlanilha(l.item.data)),
           i_(a('colunasItem.grupo'), (l) => l.item.grupo),
           i_(`${a('exportar.colunas.horas')} · ${legado}`, (l) => horas(l.item.minutosLegado)),
@@ -195,5 +197,153 @@ export function exportacaoMesesComparacao(
         ],
       },
     ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Por que o saldo difere
+// ---------------------------------------------------------------------------
+
+const indiceMes = (m: MesAno) => m.ano * 12 + m.mes;
+
+/** Uma parte da diferença de saldo do mês, com o que a tela precisa para explicá-la */
+export interface LinhaSaldo {
+  parte: ParteDoSaldo;
+  /** Efeito no saldo do novo em relação ao legado */
+  valor: number;
+  /** Lados da medida: o repasse do mês anterior (herdado), ou o próprio valor do mês */
+  legado?: number;
+  novo?: number;
+  /** herdado e legado_sem_repasse: o mês de onde vem o repasse */
+  mesAnterior?: MesAno;
+  /** herdado: a diferença de saldo do mês anterior e quanto dela passou */
+  saldoAnterior?: number;
+  percentual?: number | null;
+  /** legado_sem_repasse e novo_sem_repasse: o que o mês recebeu e o que o anterior repassou */
+  recebido?: number;
+  repassado?: number;
+  /** legado_sem_repasse: o legado fechou este mês antes do anterior */
+  foraDeOrdem?: { fechadoEm: string; anteriorFechadoEm: string };
+  /** consumo: os chamados dos itens com diferença, com as tarefas */
+  chamados?: { chamado: string; tarefas: string[] }[];
+}
+
+export interface ExplicacaoSaldo {
+  legado: number;
+  novo: number;
+  diferenca: number;
+  linhas: LinhaSaldo[];
+}
+
+function chamadosDosItens(mes: MesComparacao): { chamado: string; tarefas: string[] }[] {
+  const porChamado = new Map<string, Set<string>>();
+  for (const i of mes.itens) {
+    if (i.fonte !== 'apontamento' || !i.chamado) continue;
+    const tarefas = porChamado.get(i.chamado) ?? new Set<string>();
+    if (i.tarefa) tarefas.add(i.tarefa);
+    porChamado.set(i.chamado, tarefas);
+  }
+  return [...porChamado.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([chamado, tarefas]) => ({ chamado, tarefas: [...tarefas].sort() }));
+}
+
+/**
+ * De onde vem a diferença de saldo de horas do mês (composicaoDoSaldo), com o mês anterior
+ * só quando é o imediatamente anterior. Null se o saldo é igual ou o mês foi gravado sem
+ * a baseline (antes de 12/2026: o Recalcular grava de novo).
+ */
+export function explicacaoDoSaldo(
+  mes: MesComparacao,
+  anterior: MesComparacao | null
+): ExplicacaoSaldo | null {
+  const l = mes.legado.horas;
+  const n = mes.novo.horas;
+  if (l.saldo === n.saldo) return null;
+  const seguido = anterior && indiceMes(mes.mes) - indiceMes(anterior.mes) === 1 ? anterior : null;
+  const partes = composicaoDoSaldo('horas', mes, seguido);
+  if (!partes) return null;
+
+  const linhas = partes.map((p): LinhaSaldo => {
+    switch (p.parte) {
+      case 'herdado': {
+        const saldoAnterior = seguido!.novo.horas.saldo - seguido!.legado.horas.saldo;
+        const percentual = saldoAnterior ? (p.valor / saldoAnterior) * 100 : null;
+        return {
+          ...p,
+          mesAnterior: seguido!.mes,
+          saldoAnterior,
+          percentual:
+            percentual !== null &&
+            Number.isInteger(percentual) &&
+            percentual > 0 &&
+            percentual <= 100
+              ? percentual
+              : null,
+          legado: seguido!.legado.horas.repasse,
+          novo: seguido!.novo.horas.repasse,
+        };
+      }
+      case 'repasse_recebido':
+        return { ...p, legado: l.repasseAnterior, novo: n.repasseAnterior };
+      case 'legado_sem_repasse': {
+        const anteriorFechadoEm = seguido!.fechamentoLegadoEm;
+        const foraDeOrdem =
+          Date.parse(mes.fechamentoLegadoEm) < Date.parse(anteriorFechadoEm)
+            ? { fechadoEm: mes.fechamentoLegadoEm, anteriorFechadoEm }
+            : undefined;
+        return {
+          ...p,
+          mesAnterior: seguido!.mes,
+          recebido: l.repasseAnterior,
+          repassado: seguido!.legado.horas.repasse,
+          ...(foraDeOrdem ? { foraDeOrdem } : {}),
+        };
+      }
+      case 'novo_sem_repasse':
+        return {
+          ...p,
+          mesAnterior: seguido!.mes,
+          recebido: n.repasseAnterior,
+          repassado: seguido!.novo.horas.repasse,
+        };
+      case 'baseline':
+        return { ...p, legado: l.baseline, novo: n.baseline };
+      case 'consumo':
+        return { ...p, legado: l.consumo, novo: n.consumo, chamados: chamadosDosItens(mes) };
+      case 'requerimentos':
+      case 'reajustes':
+        return { ...p, legado: l[p.parte], novo: n[p.parte] };
+      default:
+        return { ...p };
+    }
+  });
+  return { legado: l.saldo, novo: n.saldo, diferenca: n.saldo - l.saldo, linhas };
+}
+
+/**
+ * Consumo que o novo conta a mais em apontamentos alterados no Aranda depois do fechamento
+ * do legado (motivo duracao_alterada): a diferença de consumo menos a dos outros itens.
+ */
+export function duracaoAlteradaDoMes(
+  mes: MesComparacao
+): { minutos: number; chamados: { chamado: string; alteradoEm: string | null }[] } | null {
+  const alteradas = mes.itens.filter((i) => i.motivo === 'duracao_alterada');
+  if (alteradas.length === 0) return null;
+  const outros = mes.itens
+    .filter((i) => i.fonte === 'apontamento' && i.motivo !== 'duracao_alterada')
+    .reduce((s, i) => s + (i.minutosNovo ?? 0) - (i.minutosLegado ?? 0), 0);
+  const porChamado = new Map<string, string | null>();
+  for (const i of alteradas) {
+    const chamado = i.chamado ?? '—';
+    const atual = porChamado.get(chamado) ?? null;
+    const em = i.alteradoEm ?? null;
+    porChamado.set(chamado, !atual || (em && em > atual) ? em : atual);
+  }
+  return {
+    minutos: mes.novo.horas.consumo - mes.legado.horas.consumo - outros,
+    chamados: [...porChamado.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([chamado, alteradoEm]) => ({ chamado, alteradoEm })),
   };
 }
