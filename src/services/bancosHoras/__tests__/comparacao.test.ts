@@ -3,6 +3,7 @@ import {
   compararEmpresa,
   compararMes,
   diferencasDosItens,
+  justificativaVale,
   medidasDoLegado,
   medidasDoNovo,
   minutosDoIntervalo,
@@ -671,6 +672,30 @@ const mes = (
   ...v,
 });
 
+describe('justificativaVale', () => {
+  const legado = medidas({ consumo: 600, saldo: 0 }, { consumo: 3 });
+  const novo = medidas({ consumo: 780, saldo: -180 }, { consumo: 3 }, 500);
+
+  it('vale enquanto os números do mês são os mesmos de quando foi escrita', () => {
+    expect(justificativaVale({ legado, novo }, legado, novo, ['horas'])).toBe(true);
+  });
+
+  it('não vale quando algum número muda nas unidades do mês', () => {
+    const outroNovo = medidas({ consumo: 840, saldo: -240 }, { consumo: 3 }, 500);
+    expect(justificativaVale({ legado, novo }, legado, outroNovo, ['horas'])).toBe(false);
+    const outroLegado = medidas({ consumo: 600, saldo: 0, repasse: 10 }, { consumo: 3 });
+    expect(justificativaVale({ legado, novo }, outroLegado, novo, ['horas'])).toBe(false);
+  });
+
+  it('ignora o que não entra na comparação: unidade que o mês não conta e valor a faturar', () => {
+    const outroNovo = medidas({ consumo: 780, saldo: -180 }, { consumo: 9 }, 999);
+    expect(justificativaVale({ legado, novo }, legado, outroNovo, ['horas'])).toBe(true);
+    expect(justificativaVale({ legado, novo }, legado, outroNovo, ['horas', 'tickets'])).toBe(
+      false
+    );
+  });
+});
+
 describe('compararEmpresa', () => {
   it('1 banco e tudo igual: Idêntico, com as somas de consumo', () => {
     const m = medidas({ consumo: 600 }, { consumo: 2 });
@@ -721,6 +746,26 @@ describe('compararEmpresa', () => {
     ]);
     expect(r.meses.map((x) => x.mes.mes)).toEqual([7, 8]);
     expect(r.situacao).toBe('explicada');
+  });
+
+  it('mês divergente com justificativa da área: Explicada, e o saldo dos seguintes herda', () => {
+    const r = compararEmpresa([
+      mes(7, medidas({ consumo: 600, saldo: 0 }), medidas({ consumo: 780, saldo: -180 }), {
+        itens: [{ ...itemExplicado(180), motivo: 'sem_motivo', explicado: false }],
+        justificada: true,
+      }),
+      mes(8, medidas({ consumo: 600, saldo: 0 }), medidas({ consumo: 600, saldo: -180 })),
+    ]);
+    expect(r.meses.map((x) => x.situacao)).toEqual(['explicada', 'explicada']);
+    expect(r.meses[1].origemSaldo).toEqual({ mes: 7, ano: 2026 });
+    expect(r.situacao).toBe('explicada');
+  });
+
+  it('justificativa em mês sem diferença não muda nada', () => {
+    const m = medidas({ consumo: 600 });
+    const r = compararEmpresa([mes(7, m, m, { justificada: true })]);
+    expect(r.meses[0].situacao).toBe('igual');
+    expect(r.situacao).toBe('identico');
   });
 
   it('sem meses: nada a comparar', () => {

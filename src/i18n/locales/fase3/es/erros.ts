@@ -139,6 +139,7 @@ const erros = {
     // Comparación Legado x Nuevo (Fase 4)
     carregarAComparacao: 'No fue posible cargar la comparación: {{detalhe}}',
     validarAComparacao: 'No fue posible validar la comparación: {{detalhe}}',
+    justificarOMes: 'No fue posible justificar el mes: {{detalhe}}',
     // Liberación por empresa (Fase 5)
     carregarATransicaoDaEmpresa: 'No fue posible cargar la transición de la empresa: {{detalhe}}',
     carregarAsEmpresasDoBook: 'No fue posible cargar las empresas del Book: {{detalhe}}',

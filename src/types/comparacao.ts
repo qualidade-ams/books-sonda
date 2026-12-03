@@ -73,6 +73,17 @@ export interface MesComparacao {
   itens: DiferencaItem[];
   itensTotal: number;
   fechamentoLegadoEm: string;
+  /** Explicação da área para a diferença do mês (nula: o mês não foi justificado) */
+  justificativa: JustificativaMes | null;
+}
+
+export interface JustificativaMes {
+  texto: string;
+  /** Nome de quem justificou; nulo quando o nome não pôde ser lido */
+  por: string | null;
+  em: string;
+  /** Os números do mês ainda são os de quando foi escrita: o mês conta como Explicada */
+  vale: boolean;
 }
 
 /** Grupo dos indicadores da tela: liberada vale mais que validada, e esta mais que a situação */

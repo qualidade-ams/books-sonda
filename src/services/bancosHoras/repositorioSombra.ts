@@ -182,6 +182,7 @@ export function criarRepositorioSombra(cliente: ClienteSupabase): RepositorioSom
 
     async fechamentosNovos(empresaId, de, ate) {
       return (await fechamentosVigentes(empresaId, de, ate)).map((f) => ({
+        bancoId: f.banco_id,
         mes: { mes: f.mes, ano: f.ano },
         fechadoEm: f.fechado_em,
       }));
@@ -324,6 +325,21 @@ export function criarRepositorioSombra(cliente: ClienteSupabase): RepositorioSom
         total.tickets += sinal * (r.tickets ?? 0);
       }
       return total;
+    },
+
+    async justificativas(empresaId) {
+      const linhas = await consultar(
+        cliente
+          .from('bancos_horas_comparacao_justificativas')
+          .select('ano, mes, legado, novo')
+          .eq('empresa_id', empresaId),
+        'justificativas da comparação'
+      );
+      return linhas.map((j) => ({
+        mes: { mes: j.mes, ano: j.ano },
+        legado: j.legado,
+        novo: j.novo,
+      }));
     },
 
     async gravar(payload) {

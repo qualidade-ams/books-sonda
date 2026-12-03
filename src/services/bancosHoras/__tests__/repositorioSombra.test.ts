@@ -206,6 +206,18 @@ function cenario() {
           synced_at: '2026-01-20T11:00:00+00:00',
         },
       ],
+      bancos_horas_comparacao_justificativas: [
+        {
+          id: 'j1',
+          empresa_id: 'e1',
+          ano: 2026,
+          mes: 1,
+          texto: 'Banco Comex criado depois do fechamento',
+          legado: { horas: { consumo: 600 } },
+          novo: { horas: { consumo: 780 } },
+        },
+        { id: 'j2', empresa_id: 'e2', ano: 2026, mes: 1, texto: 'x', legado: {}, novo: {} },
+      ],
     },
     {
       bancos_horas_gravar_comparacao: () => null,
@@ -250,8 +262,15 @@ describe('criarRepositorioSombra', () => {
   it('fechamentos vigentes do modelo novo, um por banco', async () => {
     const repo = criarRepositorioSombra(cenario());
     expect(await repo.fechamentosNovos('e1', JAN, JAN)).toEqual([
-      { mes: JAN, fechadoEm: '2026-02-06T00:00:00+00:00' },
-      { mes: JAN, fechadoEm: '2026-02-07T00:00:00+00:00' },
+      { bancoId: 'b1', mes: JAN, fechadoEm: '2026-02-06T00:00:00+00:00' },
+      { bancoId: 'b2', mes: JAN, fechadoEm: '2026-02-07T00:00:00+00:00' },
+    ]);
+  });
+
+  it('justificativas da área para a empresa, com os números de quando foram escritas', async () => {
+    const repo = criarRepositorioSombra(cenario());
+    expect(await repo.justificativas('e1')).toEqual([
+      { mes: JAN, legado: { horas: { consumo: 600 } }, novo: { horas: { consumo: 780 } } },
     ]);
   });
 

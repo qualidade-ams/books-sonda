@@ -116,6 +116,37 @@ export function useComparacao({ intervaloRecalculoMs = 10_000 } = {}) {
       }),
   });
 
+  // Explicação da área para o mês divergente; texto nulo remove. A situação do mês e da
+  // empresa vem da rotina: depois de gravar, pede o recálculo da empresa
+  const justificar = useMutation({
+    mutationFn: ({
+      empresaId,
+      mes,
+      texto,
+    }: {
+      empresaId: string;
+      mes: MesAno;
+      texto: string | null;
+    }) => comparacaoService.justificar(empresaId, mes, texto),
+    onSuccess: (_r, { empresaId, texto }) => {
+      toast({
+        title: t(
+          texto === null
+            ? 'avisos.comparacao.justificativaRemovida'
+            : 'avisos.comparacao.justificada'
+        ),
+      });
+      queryClient.invalidateQueries({ queryKey: [...CHAVE, 'meses', empresaId] });
+      recalcular.mutate(empresaId);
+    },
+    onError: (err: Error) =>
+      toast({
+        title: t('avisos.comparacao.erroJustificar'),
+        description: textoDoErro(err, t),
+        variant: 'destructive',
+      }),
+  });
+
   // Fase 5: a lista e os meses mudam (grupo, validação desfeita na volta), e o Controle
   // passa a ver o modelo novo da empresa
   const aposTrocarModelo = () => {
@@ -173,6 +204,7 @@ export function useComparacao({ intervaloRecalculoMs = 10_000 } = {}) {
     /** Tentar de novo depois de erro ao carregar */
     recarregar: query.refetch,
     validar: validar.mutateAsync,
+    justificar: justificar.mutateAsync,
     recalcular: recalcular.mutateAsync,
     /** Empresa com recálculo em andamento no sync-api */
     recalculando: recalculo?.empresaId ?? null,
@@ -180,7 +212,12 @@ export function useComparacao({ intervaloRecalculoMs = 10_000 } = {}) {
     voltar: voltar.mutateAsync,
     enviarSaldoParcialTeste: enviarSaldoParcialTeste.mutateAsync,
     enviandoSaldoParcialTeste: enviarSaldoParcialTeste.isPending,
-    isSalvando: validar.isPending || recalcular.isPending || liberar.isPending || voltar.isPending,
+    isSalvando:
+      validar.isPending ||
+      justificar.isPending ||
+      recalcular.isPending ||
+      liberar.isPending ||
+      voltar.isPending,
   };
 }
 

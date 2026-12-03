@@ -455,6 +455,8 @@ export interface EntradaCompararMes {
   reajustesDepois?: Record<Unidade, number>;
   /** Situação da diferença de saldo que vem de um mês anterior (null: nenhuma) */
   herdada: SituacaoMes | null;
+  /** A área explicou a diferença do mês, e os números ainda são os da justificativa */
+  justificada?: boolean;
 }
 
 export interface ResultadoCompararMes {
@@ -500,9 +502,35 @@ export function compararMes(e: EntradaCompararMes): ResultadoCompararMes {
     }
   }
 
-  if (!saldoDifere) return { situacao: base, diferencas, origem: null };
+  // A justificativa da área explica o que sobrou sem motivo, inclusive o saldo herdado
+  const explicar = (s: SituacaoMes): SituacaoMes =>
+    e.justificada && s === 'divergente' ? 'explicada' : s;
+
+  if (!saldoDifere) return { situacao: explicar(base), diferencas, origem: null };
   const causa = base !== 'igual' ? pior(base, e.herdada ?? 'igual') : (e.herdada ?? 'divergente');
-  return { situacao: pior(base, causa), diferencas, origem: causa };
+  return { situacao: explicar(pior(base, causa)), diferencas, origem: explicar(causa) };
+}
+
+/** Os números do mês que a justificativa da área guardou */
+export interface NumerosJustificados {
+  legado: MedidasMes;
+  novo: MedidasMes;
+}
+
+/**
+ * A justificativa vale enquanto os números comparados do mês (as medidas das unidades
+ * que o mês conta) são os mesmos de quando foi escrita. Se a diferença mudar, o mês
+ * volta a Divergente até a área explicar de novo. O valor a faturar é só informativo.
+ */
+export function justificativaVale(
+  j: NumerosJustificados,
+  legado: MedidasMes,
+  novo: MedidasMes,
+  unidades: Unidade[]
+): boolean {
+  return unidades.every((u) =>
+    MEDIDAS.every((m) => j.legado?.[u]?.[m] === legado[u][m] && j.novo?.[u]?.[m] === novo[u][m])
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -517,6 +545,8 @@ export interface EntradaMesComparacao {
   bancos: number;
   itens: DiferencaItem[];
   reajustesDepois?: Record<Unidade, number>;
+  /** Justificativa da área que ainda vale (justificativaVale) */
+  justificada?: boolean;
 }
 
 export interface MesComparado extends EntradaMesComparacao, ResultadoCompararMes {
