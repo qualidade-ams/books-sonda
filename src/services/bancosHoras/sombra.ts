@@ -18,6 +18,7 @@ import { calcularEmpresaMes } from './motorBancosHoras';
 import {
   compararEmpresa,
   diferencasDosItens,
+  duracoesAlteradas,
   justificativaVale,
   medidasDoLegado,
   medidasDoNovo,
@@ -211,19 +212,23 @@ async function fecharEmSombra(
   return fechados;
 }
 
-/** Itens dos dois lados de um mês com consumo diferente, com o motivo de cada diferença */
+/**
+ * Itens dos dois lados de um mês com consumo diferente, com o motivo de cada diferença,
+ * e o consumo que o novo conta a mais por durações alteradas no Aranda depois do fechamento
+ */
 async function itensDoMes(
   { sombra }: DependenciasSombra,
   motor: RepositorioFechamento,
   empresa: EmpresaSombra,
   f: FechamentoLegado,
+  consumoLegado: number,
   bancosDoMes: string[],
   fechado: boolean,
   contexto: {
     organizacoes: string[];
     codigoConta: (c: string | null, fonte: 'apontamento' | 'ticket') => boolean;
   }
-): Promise<DiferencaItem[]> {
+): Promise<{ itens: DiferencaItem[]; consumoAlterado: number }> {
   // Lado legado: os ids guardados no fechamento, com a duração que o legado lê
   const doLegado = await sombra.itensDoLegado(f.apontamentosIds, f.ticketsIds);
   const encontrados = new Set(doLegado.map((d) => `${d.fonte}:${d.idLegado}`));
@@ -316,14 +321,17 @@ async function itensDoMes(
     }
   }
 
-  return diferencasDosItens(legado, novo, dados, {
+  const ctx = {
     mes: f.mes,
     fechadoEm: f.fechadoEm,
     nomeLegado: empresa.nomeLegado,
     organizacoesNovas: contexto.organizacoes,
     codigoConta: contexto.codigoConta,
     semBanco,
-  });
+  };
+  const diferencas = diferencasDosItens(legado, novo, dados, ctx);
+  const alteradas = duracoesAlteradas(legado, novo, dados, ctx, consumoLegado);
+  return { itens: [...diferencas, ...alteradas.itens], consumoAlterado: alteradas.minutos };
 }
 
 // ---------------------------------------------------------------------------
@@ -381,19 +389,19 @@ export async function processarEmpresa(
       (u) => medidasLegado[u].consumo !== novo.total[u].consumo
     );
     const fechado = resultado.bancos.length > 0 && resultado.bancos.every((b) => b.fechado);
-    const itens = consumoDifere
-      ? (
-          await itensDoMes(
-            deps,
-            motor,
-            empresa,
-            f,
-            resultado.bancos.map((b) => b.bancoId),
-            fechado,
-            { organizacoes, codigoConta }
-          )
-        ).filter((i) => novo.unidades.includes(UNIDADE_DA_FONTE[i.fonte]))
-      : [];
+    const doMes = consumoDifere
+      ? await itensDoMes(
+          deps,
+          motor,
+          empresa,
+          f,
+          medidasLegado.horas.consumo,
+          resultado.bancos.map((b) => b.bancoId),
+          fechado,
+          { organizacoes, codigoConta }
+        )
+      : { itens: [], consumoAlterado: 0 };
+    const itens = doMes.itens.filter((i) => novo.unidades.includes(UNIDADE_DA_FONTE[i.fonte]));
     const reajustesDiferem = novo.unidades.some(
       (u) => medidasLegado[u].reajustes !== novo.total[u].reajustes
     );
@@ -410,6 +418,10 @@ export async function processarEmpresa(
       bancos: novo.bancos,
       itens,
       reajustesDepois,
+      consumoAlterado: doMes.consumoAlterado
+        ? { horas: doMes.consumoAlterado, tickets: 0 }
+        : undefined,
+      fechadoEm: f.fechadoEm,
       justificada:
         !!justificativa &&
         justificativaVale(justificativa, medidasLegado, novo.total, novo.unidades),

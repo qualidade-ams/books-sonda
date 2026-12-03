@@ -97,6 +97,8 @@ function cenario() {
           data_ult_modificacao_geral: '2026-01-15T13:10:00+00:00',
           data_sistema: '2026-02-02T12:00:00+00:00',
           tempo_gasto_horas: '01:30',
+          nro_tarefa: 'TK-1',
+          data_ult_modificacao_tarefa: '2026-01-15T13:20:00+00:00',
           tempo_gasto_minutos: 1530,
         },
         {
@@ -307,6 +309,9 @@ describe('criarRepositorioSombra', () => {
         lancadoEm: '2026-02-02T12:00:00+00:00',
         codigoTrocadoEm: null,
         minutosTexto: 90,
+        tarefa: 'TK-1',
+        // A alteração mais recente no Aranda, da tarefa ou do chamado
+        modificadoEm: '2026-01-15T13:20:00+00:00',
       },
       {
         chave: 't1',
@@ -321,6 +326,8 @@ describe('criarRepositorioSombra', () => {
         lancadoEm: null,
         codigoTrocadoEm: null,
         minutosTexto: 0,
+        tarefa: null,
+        modificadoEm: null,
       },
     ]);
   });

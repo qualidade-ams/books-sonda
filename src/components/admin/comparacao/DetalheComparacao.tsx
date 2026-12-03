@@ -23,6 +23,11 @@ import { Button } from '@/components/ds/Button';
 import { ConfirmDialog } from '@/components/ds/ConfirmDialog';
 import { MenuExportar } from '@/components/ds/MenuExportar';
 import { BookDeTeste } from '@/components/admin/comparacao/BookDeTeste';
+import {
+  ComposicaoSaldo,
+  DetalheDoMotivo,
+  NotaDuracaoAlterada,
+} from '@/components/admin/comparacao/ExplicacoesComparacao';
 import { useLancamentosParaLegado, useMesesComparacao } from '@/hooks/useComparacao';
 import { formatarDataHora } from '@/hooks/useUltimaAlteracao';
 import { rotuloMesLocal } from '@/utils/controleTela';
@@ -145,7 +150,9 @@ export function DetalheComparacao({
   const comHoras = unidades.includes('horas');
   const comTickets = unidades.includes('tickets');
   const umBanco = empresa.bancosAtivos <= 1;
-  const mes = meses.find((m) => chave(m) === mesAberto);
+  const indiceAberto = meses.findIndex((m) => chave(m) === mesAberto);
+  const mes = indiceAberto >= 0 ? meses[indiceAberto] : undefined;
+  const mesAnterior = indiceAberto > 0 ? meses[indiceAberto - 1] : null;
   const divergentes = meses.filter((m) => m.situacao === 'divergente').length;
   const rotulo = (m: MesComparacao) => rotuloMesLocal(m.mes, i18n.language);
   const liberacao = empresa.liberacao;
@@ -289,7 +296,16 @@ export function DetalheComparacao({
       id: 'chamado',
       cabecalho: a('colunasItem.chamado'),
       mobile: 'titulo',
-      celula: (i) => <span className="font-medium">{i.chamado ?? '—'}</span>,
+      celula: (i) => (
+        <div className="flex flex-col">
+          <span className="font-medium">{i.chamado ?? '—'}</span>
+          {i.tarefa && (
+            <span className="font-ds-mono text-xs text-ds-fg-muted">
+              {a('colunasItem.tarefa')} {i.tarefa}
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       id: 'data',
@@ -310,7 +326,14 @@ export function DetalheComparacao({
       id: 'legado',
       cabecalho: a('colunasItem.legado'),
       alinhar: 'direita',
-      celula: (i) => quantidade(i.minutosLegado, i.ticketsLegado),
+      celula: (i) =>
+        i.motivo === 'duracao_alterada' ? (
+          <span className="text-ds-fg-muted" title={a('detalhe.legadoNaoGuarda')}>
+            ?
+          </span>
+        ) : (
+          quantidade(i.minutosLegado, i.ticketsLegado)
+        ),
     },
     {
       id: 'novo',
@@ -327,6 +350,7 @@ export function DetalheComparacao({
             {i.explicado ? a('explicado') : a('semExplicacao')}
           </StatusBadge>
           <span className="text-[13px] text-ds-fg-secondary">{a(`motivos.${i.motivo}`)}</span>
+          <DetalheDoMotivo item={i} />
         </div>
       ),
     },
@@ -533,10 +557,12 @@ export function DetalheComparacao({
                 )}
               </div>
             )}
+            {umBanco && comHoras && <ComposicaoSaldo mes={mes} anterior={mesAnterior} />}
             {mes.itens.length === 0 ? (
               <p className="text-sm text-ds-fg-secondary">{a('detalhe.semItens')}</p>
             ) : (
               <>
+                <NotaDuracaoAlterada mes={mes} />
                 {mes.itensTotal > mes.itens.length && (
                   <p className="text-sm text-ds-fg-secondary">
                     {a('detalhe.mostrando', { n: mes.itens.length, total: mes.itensTotal })}
