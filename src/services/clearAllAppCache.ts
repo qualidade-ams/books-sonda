@@ -130,9 +130,10 @@ export function clearAllAppCache(
       }
     }
 
-    // 6. sessionStorage — limpar chaves de cache, preservando a sessão do Supabase
-    //    O Supabase usa sessionStorage para armazenar o token (chaves começam com "sb-").
-    //    No logout, limpa tudo. Fora do logout, preserva as chaves do Supabase.
+    // 6. sessionStorage — limpar chaves de cache
+    //    O token do Supabase fica no localStorage (sessaoNavegador.ts) e sai no signOut;
+    //    as chaves "sb-" daqui são preservadas por segurança para sessões antigas.
+    //    No logout, limpa tudo.
     if (isLogout) {
       sessionStorage.clear();
     } else {
