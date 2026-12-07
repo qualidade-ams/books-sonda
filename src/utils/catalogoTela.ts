@@ -56,13 +56,14 @@ export function bancosDoProduto(usos: UsoEmBanco[], produtoId: string) {
     .map((u) => ({ ...u, produtoInteiro: u.moduloId === null }));
 }
 
-/** O módulo é usado pelo banco que o marcou e por quem marcou o produto inteiro */
+/**
+ * O módulo é usado pelo banco que o marcou e por quem marcou o produto inteiro. Sem a marca
+ * "produto inteiro": marcar o produto deixa todos os módulos marcados no escopo do banco.
+ */
 export const usosDoModulo = (usos: UsoEmBanco[], modulo: Modulo) =>
-  usos
-    .filter(
-      (u) => u.produtoId === modulo.produtoId && (u.moduloId === null || u.moduloId === modulo.id)
-    )
-    .map((u) => ({ ...u, produtoInteiro: u.moduloId === null }));
+  usos.filter(
+    (u) => u.produtoId === modulo.produtoId && (u.moduloId === null || u.moduloId === modulo.id)
+  );
 
 export function totaisCatalogo(catalogo: Catalogo, mapeamentos: MapeamentoGrupo[]) {
   const modulosAtivos = catalogo.modulos.filter((m) => m.ativo);

@@ -191,11 +191,16 @@ describe('bancos que usam', () => {
   });
 
   it('o módulo é usado pelo banco dele e por quem marcou o produto inteiro', () => {
-    expect(usosDoModulo(USOS, CATALOGO.modulos[1])).toEqual([
-      { ...USOS[0], produtoInteiro: true },
-      { ...USOS[1], produtoInteiro: false },
-    ]);
-    expect(usosDoModulo(USOS, CATALOGO.modulos[0]).map((u) => u.produtoInteiro)).toEqual([true]);
+    expect(usosDoModulo(USOS, CATALOGO.modulos[1])).toEqual([USOS[0], USOS[1]]);
+  });
+
+  it('no módulo, o banco que marcou o produto inteiro não leva a marca "produto inteiro"', () => {
+    // marcar o produto deixa todos os módulos marcados no escopo: para o módulo, é selecionado
+    expect(
+      usosDoModulo(USOS, CATALOGO.modulos[0]).map(
+        (u) => (u as { produtoInteiro?: boolean }).produtoInteiro
+      )
+    ).toEqual([undefined]);
   });
 });
 
