@@ -1,12 +1,13 @@
 -- =====================================================================
--- Teste das migrations 20261203000001 a 20261203000004 (carga do COMPLY)
+-- Teste das migrations 20261203000001 a 20261203000004 (carga do COMPLY) e
+-- 20261209000001 (diagramas das páginas de relacionamento)
 --
 -- Árvore própria "Comply - Escopo do Produto", separada da Sustentação:
--- 36 grupos (contando a raiz) e 220 processos publicados na 1.0, 213 com o
--- fluxo BPMN do ARPO. As raias não têm cargo, toda conexão liga nós que
+-- 36 grupos (contando a raiz) e 224 processos publicados na 1.0, todos com o
+-- diagrama do ARPO. As raias não têm cargo, toda conexão liga nós que
 -- existem no próprio fluxo e todo link aponta para um processo que existe.
 --
--- Rodar depois das quatro partes. Um único bloco DO. Se todas as
+-- Rodar depois das quatro partes e da correção. Um único bloco DO. Se todas as
 -- verificações passarem, termina com o ERRO proposital "TESTE OK — tudo
 -- revertido". Qualquer outra mensagem diz qual verificação falhou.
 -- =====================================================================
@@ -39,13 +40,36 @@ BEGIN
     SELECT p.* FROM processos p WHERE p.grupo_id IN (SELECT id FROM t_comply_grupos);
 
   SELECT count(*) INTO v_n FROM t_comply;
-  IF v_n <> 220 THEN RAISE EXCEPTION 'COMPLY com % processos (esperado 220)', v_n; END IF;
+  IF v_n <> 224 THEN RAISE EXCEPTION 'COMPLY com % processos (esperado 224)', v_n; END IF;
 
   SELECT count(*) INTO v_n FROM t_comply WHERE status <> 'publicado' OR versao <> '1.0';
   IF v_n > 0 THEN RAISE EXCEPTION '% processos do COMPLY fora de publicado 1.0', v_n; END IF;
 
   SELECT count(*) INTO v_n FROM t_comply WHERE jsonb_array_length(fluxo -> 'nodes') > 0;
-  IF v_n <> 213 THEN RAISE EXCEPTION 'COMPLY com % fluxos desenhados (esperado 213)', v_n; END IF;
+  IF v_n <> 224 THEN RAISE EXCEPTION 'COMPLY com % fluxos desenhados (esperado 224)', v_n; END IF;
+
+  -- Páginas de relacionamento: os 7 Treinamentos têm o diagrama, o retrato da 1.0 acompanha,
+  -- e cada uma das 4 pastas que eram vazias tem um processo com o próprio nome
+  SELECT count(*) INTO v_n FROM t_comply
+   WHERE nome LIKE 'Treinamento APP&D%' AND jsonb_array_length(fluxo -> 'nodes') >= 2;
+  IF v_n <> 7 THEN RAISE EXCEPTION '% Treinamentos com diagrama (esperado 7)', v_n; END IF;
+
+  SELECT count(*) INTO v_n
+    FROM t_comply p JOIN processos_versoes v ON v.processo_id = p.id AND v.versao = '1.0'
+   WHERE p.nome LIKE 'Treinamento APP&D%' AND v.conteudo -> 'fluxo' IS DISTINCT FROM p.fluxo;
+  IF v_n > 0 THEN RAISE EXCEPTION '% Treinamentos com retrato da 1.0 diferente do fluxo', v_n; END IF;
+
+  SELECT count(*) INTO v_n
+    FROM processos_grupos g
+   WHERE g.nome IN ('Conciliação de Impostos', 'Framework', 'Relatórios Dinâmicos', 'Relatórios Gerenciais')
+     AND g.id IN (SELECT id FROM t_comply_grupos)
+     AND (SELECT count(*) FROM processos p WHERE p.grupo_id = g.id AND p.nome = g.nome) = 1;
+  IF v_n <> 4 THEN RAISE EXCEPTION '% pastas de relacionamento com o processo do próprio nome (esperado 4)', v_n; END IF;
+
+  SELECT * INTO v_r FROM t_comply WHERE nome = 'Relatórios Gerenciais';
+  IF (SELECT count(*) FROM jsonb_array_elements(v_r.fluxo -> 'edges')) <> 17 THEN
+    RAISE EXCEPTION 'Relatórios Gerenciais sem as 17 ligações para os relatórios';
+  END IF;
 
   -- Retrato e observação da versão 1.0
   SELECT count(*) INTO v_n
