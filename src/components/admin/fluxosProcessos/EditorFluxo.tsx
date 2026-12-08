@@ -64,7 +64,6 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import type {
-  AnexoEtapa,
   CargoProcesso,
   DadosNo,
   DocumentacaoEtapa,
@@ -274,8 +273,6 @@ interface EditorFluxoProps {
   onFluxoChange: (atualizar: (fluxo: FluxoProcesso) => FluxoProcesso) => void;
   onAlterarProcesso: (campos: Partial<Processo>) => void;
   onAbrirProcesso: (id: string) => void;
-  onEnviarAnexo?: (arquivo: File) => Promise<AnexoEtapa>;
-  onAbrirAnexo?: (anexo: AnexoEtapa) => void;
   /** Recebe a função que gera o PNG do diagrama inteiro enquanto o editor está na tela */
   capturaRef?: MutableRefObject<(() => Promise<string>) | null>;
 }
@@ -289,8 +286,6 @@ function Canvas({
   onFluxoChange,
   onAlterarProcesso,
   onAbrirProcesso,
-  onEnviarAnexo,
-  onAbrirAnexo,
   capturaRef,
 }: EditorFluxoProps) {
   const { screenToFlowPosition, fitView, getNodes } = useReactFlow();
@@ -835,8 +830,6 @@ function Canvas({
                 onExcluirSelecionado={excluirSelecionado}
                 onAlterarProcesso={onAlterarProcesso}
                 onAbrirProcesso={onAbrirProcesso}
-                onEnviarAnexo={onEnviarAnexo}
-                onAbrirAnexo={onAbrirAnexo}
               />
             </ScrollArea>
           )}

@@ -159,8 +159,6 @@ export default function FluxosProcessos() {
     isSalvando,
     mudarStatus,
     isMudandoStatus,
-    enviarAnexo,
-    abrirAnexo,
   } = useFluxosProcessos();
 
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
@@ -518,8 +516,6 @@ export default function FluxosProcessos() {
                 onFluxoChange={rascunho.alterarFluxo}
                 onAlterarProcesso={rascunho.alterarDados}
                 onAbrirProcesso={selecionar}
-                onEnviarAnexo={(arquivo) => enviarAnexo(processo.id, arquivo)}
-                onAbrirAnexo={(anexo) => anexo.caminho && abrirAnexo(anexo.caminho)}
                 capturaRef={capturaRef}
               />
             </TabsContent>
