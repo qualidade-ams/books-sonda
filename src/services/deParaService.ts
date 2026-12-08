@@ -218,7 +218,8 @@ export class DeParaService {
 
   /**
    * Tira só este lugar; do último módulo do produto, o grupo fica no produto inteiro. Sem
-   * lugar na solução, o grupo volta ao "A classificar" dela (migration 20261103000003)
+   * lugar em nenhuma solução, o grupo volta ao "A classificar" da solução de onde saiu
+   * (migration 20261207000001)
    */
   async desvincular(ids: string[], destino: DestinoGrupo): Promise<void> {
     const { error } = await this.cliente.rpc('grupos_aranda_desvincular', {

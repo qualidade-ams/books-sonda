@@ -1,5 +1,6 @@
 -- =====================================================================
--- Teste da migration 20261103000003_grupo_volta_ao_a_classificar
+-- Teste da migration 20261103000003_grupo_volta_ao_a_classificar (caso 5 ajustado
+-- para a 20261207000001: com lugar em outra solução, não volta)
 -- (tirar o último lugar do grupo numa solução devolve o grupo ao
 -- "A classificar" dela). Ajustado para a migration 20261103000005: sem o
 -- grupo de serviço da solução, desvincular só pela solução é recusado.
@@ -83,15 +84,15 @@ BEGIN
     RAISE EXCEPTION '4. Sem o módulo, o grupo deveria ficar só no produto P1';
   END IF;
 
-  -- 5. A volta é por solução: o lugar em S2 não impede a volta ao "A classificar" de S1
+  -- 5. Ajustado para a 20261207000001: o lugar em S2 impede a volta ao "A classificar"
+  --    de S1 (antes a volta era por solução)
   PERFORM grupos_aranda_vincular(ARRAY[v_g], NULL, NULL, NULL, true);
   PERFORM grupos_aranda_vincular(ARRAY[v_g], NULL, v_p1, NULL);
   PERFORM grupos_aranda_vincular(ARRAY[v_g], NULL, v_p3, NULL);
   PERFORM grupos_aranda_desvincular(ARRAY[v_g], NULL, v_p1, NULL);
-  IF NOT EXISTS (SELECT 1 FROM grupos_aranda_vinculos WHERE grupo_id = v_g AND produto_id = v_ac1)
-     OR NOT EXISTS (SELECT 1 FROM grupos_aranda_vinculos WHERE grupo_id = v_g AND produto_id = v_p3)
-     OR EXISTS (SELECT 1 FROM grupos_aranda_vinculos WHERE grupo_id = v_g AND produto_id = v_ac2) THEN
-    RAISE EXCEPTION '5. Deveria ficar em P3 e no "A classificar" de S1, sem o de S2';
+  IF EXISTS (SELECT 1 FROM grupos_aranda_vinculos WHERE grupo_id = v_g AND produto_id IN (v_ac1, v_ac2))
+     OR NOT EXISTS (SELECT 1 FROM grupos_aranda_vinculos WHERE grupo_id = v_g AND produto_id = v_p3) THEN
+    RAISE EXCEPTION '5. Deveria ficar só em P3, sem nenhum "A classificar"';
   END IF;
 
   -- 6. Desvinculado do próprio "A classificar", o grupo sai de vez (não se aplica)
