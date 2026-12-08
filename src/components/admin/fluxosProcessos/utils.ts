@@ -111,15 +111,6 @@ export function cargosComPapel(no: NoFluxo, papel: PapelRaci): string[] {
     .map(([cargoId]) => cargoId);
 }
 
-/** Valida a linha RACI de uma tarefa: exatamente um Aprovador e ao menos um Responsável. */
-export function validarRaci(no: NoFluxo): string | null {
-  const aprovadores = cargosComPapel(no, 'A').length;
-  if (cargosComPapel(no, 'R').length === 0) return 'Sem Responsável';
-  if (aprovadores === 0) return 'Sem Aprovador';
-  if (aprovadores > 1) return 'Mais de um Aprovador';
-  return null;
-}
-
 /** Decisão (exclusiva ou inclusiva) que é etapa do procedimento: gateway sem nome é só junção. */
 export const ehDecisao = (no: NoFluxo): boolean =>
   (no.type === 'decisao' || no.type === 'inclusivo') && !!no.data.rotulo?.trim();

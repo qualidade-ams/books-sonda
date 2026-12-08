@@ -1,10 +1,10 @@
 // Nós customizados do editor de fluxo (notação BPMN simplificada) com as cores do design system.
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { Handle, NodeResizer, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
-import { AlertTriangle, ArrowRight, Circle, Paperclip, Play, Plus, X } from 'lucide-react';
+import { ArrowRight, Circle, Play, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { NoFluxo, PosicaoRotulo } from '@/types/fluxosProcessos';
-import { DISTANCIA_PROXIMO, TAMANHO_TAREFA, validarRaci } from './utils';
+import { DISTANCIA_PROXIMO, TAMANHO_TAREFA } from './utils';
 
 export const ContextoSomenteLeitura = createContext(false);
 /** Cria o próximo passo a partir da alça de um nó (null quando a criação não está disponível). */
@@ -285,9 +285,6 @@ function NoInclusivo({ id, data, selected }: NodeProps<NoFluxo>) {
 }
 
 function NoTarefa({ id, data, selected }: NodeProps<NoFluxo>) {
-  const anexos = data.doc?.anexos.length ?? 0;
-  const pendenciaRaci = validarRaci({ data } as NoFluxo);
-
   return (
     <div
       className={cn(
@@ -298,24 +295,6 @@ function NoTarefa({ id, data, selected }: NodeProps<NoFluxo>) {
       <p className="text-center text-xs font-medium leading-snug text-gray-900 dark:text-white">
         {data.rotulo}
       </p>
-      {(anexos > 0 || pendenciaRaci) && (
-        <div className="absolute -bottom-2.5 right-2 flex gap-1">
-          {anexos > 0 && (
-            <span className="flex items-center gap-0.5 rounded-full border border-gray-200 bg-white px-1.5 text-[10px] text-gray-600">
-              <Paperclip className="h-2.5 w-2.5" />
-              {anexos}
-            </span>
-          )}
-          {pendenciaRaci && (
-            <span
-              title={pendenciaRaci}
-              className="flex items-center rounded-full border border-red-200 bg-red-50 px-1 text-[10px] text-red-600"
-            >
-              <AlertTriangle className="h-2.5 w-2.5" />
-            </span>
-          )}
-        </div>
-      )}
       <Alcas id={id} />
     </div>
   );

@@ -1,6 +1,6 @@
 // Painel lateral do editor: documenta o processo (nada selecionado), a etapa ou a conexão selecionada.
-import { useRef, useState, type ReactNode } from 'react';
-import { ExternalLink, FileText, Info, Loader2, Paperclip, Trash2, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ExternalLink, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,17 +15,15 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import type {
-  AnexoEtapa,
   ArestaFluxo,
   CargoProcesso,
   DadosNo,
   DocumentacaoEtapa,
   NoFluxo,
-  PapelRaci,
   Processo,
   TipoNo,
 } from '@/types/fluxosProcessos';
-import { CLASSE_PAPEL, PAPEIS_RACI, ROTULO_TIPO, validarRaci } from './utils';
+import { ROTULO_TIPO } from './utils';
 
 const FOCO = 'focus:ring-sonda-blue focus:border-sonda-blue';
 
@@ -95,157 +93,6 @@ function ListaEditavel({
   );
 }
 
-function EditorRaci({
-  cargos,
-  raci,
-  onChange,
-  disabled,
-}: {
-  cargos: CargoProcesso[];
-  raci: Record<string, PapelRaci>;
-  onChange: (raci: Record<string, PapelRaci>) => void;
-  disabled: boolean;
-}) {
-  const alternar = (cargoId: string, papel: PapelRaci) => {
-    const proximo = { ...raci };
-    if (proximo[cargoId] === papel) delete proximo[cargoId];
-    else proximo[cargoId] = papel;
-    onChange(proximo);
-  };
-
-  return (
-    <div className="divide-y divide-gray-100 rounded-lg border border-gray-200">
-      {cargos.map((cargo) => (
-        <div key={cargo.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
-          <span className="truncate text-sm text-gray-700">{cargo.nome}</span>
-          <div className="flex shrink-0 gap-1">
-            {PAPEIS_RACI.map(({ papel, rotulo }) => {
-              const ativo = raci[cargo.id] === papel;
-              return (
-                <button
-                  key={papel}
-                  type="button"
-                  title={rotulo}
-                  disabled={disabled}
-                  onClick={() => alternar(cargo.id, papel)}
-                  className={cn(
-                    'h-6 w-6 rounded border text-xs font-semibold transition-colors disabled:cursor-not-allowed',
-                    ativo
-                      ? CLASSE_PAPEL[papel]
-                      : 'border-gray-200 text-gray-300 hover:border-gray-300 hover:text-gray-500'
-                  )}
-                >
-                  {papel}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Anexos da etapa: o arquivo vai para o Storage na hora e a etapa guarda o caminho. Remover tira
- * o anexo da etapa, mas o arquivo fica (versões publicadas apontam para ele).
- */
-export function Anexos({
-  doc,
-  onChange,
-  disabled,
-  onEnviarAnexo,
-  onAbrirAnexo,
-}: {
-  doc: DocumentacaoEtapa;
-  onChange: (anexos: DocumentacaoEtapa['anexos']) => void;
-  disabled: boolean;
-  onEnviarAnexo?: (arquivo: File) => Promise<AnexoEtapa>;
-  onAbrirAnexo?: (anexo: AnexoEtapa) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-
-  const enviar = async (arquivo: File) => {
-    if (!onEnviarAnexo) return;
-    setErro(null);
-    setEnviando(true);
-    try {
-      const anexo = await onEnviarAnexo(arquivo);
-      onChange([...doc.anexos, anexo]);
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não foi possível enviar o anexo.');
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  return (
-    <div className="space-y-2">
-      {doc.anexos.map((anexo) => (
-        <div
-          key={anexo.id}
-          className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2"
-        >
-          <FileText className="h-4 w-4 shrink-0 text-sonda-blue" />
-          <button
-            type="button"
-            className="min-w-0 flex-1 text-left disabled:cursor-default"
-            disabled={!anexo.caminho || !onAbrirAnexo}
-            onClick={() => onAbrirAnexo?.(anexo)}
-          >
-            <p className="truncate text-sm font-medium text-gray-900 hover:text-sonda-blue">
-              {anexo.nome}
-            </p>
-            <p className="text-xs text-gray-500">{anexo.tamanho}</p>
-          </button>
-          {!disabled && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0"
-              title="Remover anexo"
-              onClick={() => onChange(doc.anexos.filter((a) => a.id !== anexo.id))}
-            >
-              <Trash2 className="h-3.5 w-3.5 text-red-500" />
-            </Button>
-          )}
-        </div>
-      ))}
-      {erro && <p className="text-sm text-red-500">{erro}</p>}
-      {!disabled && (
-        <>
-          <input
-            ref={inputRef}
-            type="file"
-            className="hidden"
-            onChange={(e) => {
-              const arquivo = e.target.files?.[0];
-              e.target.value = '';
-              if (arquivo) void enviar(arquivo);
-            }}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full"
-            disabled={enviando || !onEnviarAnexo}
-            onClick={() => inputRef.current?.click()}
-          >
-            {enviando ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Paperclip className="h-4 w-4 mr-2" />
-            )}
-            {enviando ? 'Enviando…' : 'Anexar arquivo'}
-          </Button>
-        </>
-      )}
-    </div>
-  );
-}
-
 interface PainelPropriedadesProps {
   processo: Processo;
   processos: Processo[];
@@ -259,8 +106,6 @@ interface PainelPropriedadesProps {
   onExcluirSelecionado: () => void;
   onAlterarProcesso: (campos: Partial<Processo>) => void;
   onAbrirProcesso: (id: string) => void;
-  onEnviarAnexo?: (arquivo: File) => Promise<AnexoEtapa>;
-  onAbrirAnexo?: (anexo: AnexoEtapa) => void;
 }
 
 export function PainelPropriedades(props: PainelPropriedadesProps) {
@@ -346,12 +191,9 @@ function PainelEtapa({
   onAlterarDoc,
   onExcluirSelecionado,
   onAbrirProcesso,
-  onEnviarAnexo,
-  onAbrirAnexo,
 }: PainelPropriedadesProps & { no: NoFluxo }) {
   const tipo = no.type as TipoNo;
   const doc = no.data.doc;
-  const pendencia = tipo === 'tarefa' ? validarRaci(no) : null;
 
   return (
     <div className="space-y-6 p-4">
@@ -450,70 +292,6 @@ function PainelEtapa({
             className={FOCO}
           />
         </div>
-      )}
-
-      {tipo === 'tarefa' && doc && (
-        <>
-          <Secao titulo="Responsabilidades (RACI)">
-            {pendencia && (
-              <p className="flex items-center gap-1 text-sm text-red-500">
-                <Info className="h-3.5 w-3.5" />
-                {pendencia}
-              </p>
-            )}
-            <EditorRaci
-              cargos={cargos}
-              raci={doc.raci}
-              disabled={somenteLeitura}
-              onChange={(raci) => onAlterarDoc(no.id, { raci })}
-            />
-          </Secao>
-
-          <div className="space-y-2">
-            <Label>Prazo / SLA</Label>
-            <Input
-              value={doc.prazo}
-              disabled={somenteLeitura}
-              onChange={(e) => onAlterarDoc(no.id, { prazo: e.target.value })}
-              placeholder="Ex.: 2 dias úteis"
-              className={FOCO}
-            />
-          </div>
-
-          <Secao titulo="Entradas">
-            <ListaEditavel
-              itens={doc.entradas}
-              disabled={somenteLeitura}
-              placeholder="Adicionar entrada e Enter"
-              onChange={(entradas) => onAlterarDoc(no.id, { entradas })}
-            />
-          </Secao>
-          <Secao titulo="Saídas">
-            <ListaEditavel
-              itens={doc.saidas}
-              disabled={somenteLeitura}
-              placeholder="Adicionar saída e Enter"
-              onChange={(saidas) => onAlterarDoc(no.id, { saidas })}
-            />
-          </Secao>
-          <Secao titulo="Sistemas utilizados">
-            <ListaEditavel
-              itens={doc.sistemas}
-              disabled={somenteLeitura}
-              placeholder="Adicionar sistema e Enter"
-              onChange={(sistemas) => onAlterarDoc(no.id, { sistemas })}
-            />
-          </Secao>
-          <Secao titulo="Anexos">
-            <Anexos
-              doc={doc}
-              disabled={somenteLeitura}
-              onChange={(anexos) => onAlterarDoc(no.id, { anexos })}
-              onEnviarAnexo={onEnviarAnexo}
-              onAbrirAnexo={onAbrirAnexo}
-            />
-          </Secao>
-        </>
       )}
     </div>
   );
