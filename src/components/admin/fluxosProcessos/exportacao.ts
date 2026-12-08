@@ -1,76 +1,14 @@
-// Exportação do processo: diagrama (PNG), procedimento (PDF) e matriz RACI (Excel).
-// O conteúdo segue as abas Procedimento e Matriz RACI.
+// Exportação do processo: diagrama (PNG e PDF) e procedimento (PDF), este seguindo a aba Procedimento.
 import { getNodesBounds, getViewportForBounds, type Node } from '@xyflow/react';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import type { CargoProcesso, FluxoProcesso, PapelRaci, Processo } from '@/types/fluxosProcessos';
-import {
-  BADGE_STATUS,
-  PAPEIS_RACI,
-  cargosComPapel,
-  ehDecisao,
-  nomeCargo,
-  ordenarEtapas,
-  validarRaci,
-} from './utils';
+import { BADGE_STATUS, cargosComPapel, ehDecisao, nomeCargo, ordenarEtapas } from './utils';
 
 const NAO_INFORMADO = 'Não informado';
 
 const tituloProcesso = (p: Processo) => [p.codigo, p.nome].filter(Boolean).join(' ');
-
-/** Cargos usados no processo (raias, papéis RACI e dono), na ordem do cadastro; nenhum = todos */
-export function cargosDaMatriz(
-  fluxo: FluxoProcesso,
-  cargos: CargoProcesso[],
-  donoCargoId: string
-): CargoProcesso[] {
-  const usados = new Set<string>();
-  if (donoCargoId) usados.add(donoCargoId);
-  fluxo.nodes.forEach((n) => {
-    if (n.type === 'raia' && n.data.cargoId) usados.add(n.data.cargoId);
-    Object.keys(n.data.doc?.raci ?? {}).forEach((c) => usados.add(c));
-  });
-  const filtrados = cargos.filter((c) => usados.has(c.id));
-  return filtrados.length ? filtrados : cargos;
-}
-
-export function tabelaMatrizRaci(fluxo: FluxoProcesso, colunas: CargoProcesso[]) {
-  const tarefas = ordenarEtapas(fluxo.nodes, fluxo.edges).filter((n) => n.type === 'tarefa');
-  return {
-    cabecalho: ['#', 'Etapa', ...colunas.map((c) => c.nome), 'Pendência'],
-    linhas: tarefas.map((t, i) => [
-      String(i + 1),
-      t.data.rotulo,
-      ...colunas.map((c) => t.data.doc?.raci[c.id] ?? ''),
-      validarRaci(t) ?? '',
-    ]),
-  };
-}
-
-export function planilhaMatrizRaci(
-  processo: Processo,
-  fluxo: FluxoProcesso,
-  cargos: CargoProcesso[]
-): XLSX.WorkBook {
-  const colunas = cargosDaMatriz(fluxo, cargos, processo.donoCargoId);
-  const { cabecalho, linhas } = tabelaMatrizRaci(fluxo, colunas);
-  const legenda = PAPEIS_RACI.map((p) => `${p.papel} = ${p.rotulo}`).join(', ');
-
-  const folha = XLSX.utils.aoa_to_sheet([
-    [`${tituloProcesso(processo)} — v${processo.versao} (${BADGE_STATUS[processo.status].rotulo})`],
-    [legenda],
-    [],
-    cabecalho,
-    ...linhas,
-  ]);
-  folha['!cols'] = [{ wch: 4 }, { wch: 50 }, ...colunas.map(() => ({ wch: 14 })), { wch: 22 }];
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, folha, 'Matriz RACI');
-  return wb;
-}
 
 export interface EtapaProcedimento {
   numero: string;
@@ -231,7 +169,7 @@ export function documentoProcedimento(
   return pdf;
 }
 
-/** Processo_2.2_Atendimento_de_Solicitacao_v1.0_RACI.xlsx */
+/** Processo_2.2_Atendimento_de_Solicitacao_v1.0_Fluxo.png */
 export function nomeArquivoProcesso(processo: Processo, sufixo: string, extensao: string): string {
   const base = tituloProcesso(processo)
     .normalize('NFD')
@@ -239,6 +177,82 @@ export function nomeArquivoProcesso(processo: Processo, sufixo: string, extensao
     .replace(/[^A-Za-z0-9.]+/g, '_')
     .replace(/^_+|_+$/g, '');
   return `Processo_${base}_v${processo.versao}_${sufixo}.${extensao}`;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const PROPRIEDADES_SVG = [
+  'stroke',
+  'stroke-width',
+  'stroke-dasharray',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-opacity',
+  'fill',
+  'fill-opacity',
+  'opacity',
+  'font-size',
+  'font-weight',
+  'font-family',
+];
+
+/** Área do diagrama nas coordenadas do fluxo */
+export interface AreaDiagrama {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * O html2canvas desenha cada <svg> como uma imagem à parte: sem o CSS da página (cor e espessura
+ * das linhas), sem as pontas de seta (o React Flow as define em outro <svg>) e só dentro da caixa
+ * do próprio <svg>, que nas conexões não tem tamanho. Grava os estilos nos elementos, copia as
+ * pontas de seta para cada <svg> que as usa e, com a área, faz cada <svg> de conexão cobri-la.
+ */
+export function prepararSvgsParaCaptura(raiz: HTMLElement, area?: AreaDiagrama) {
+  // Nome da raia: o html2canvas não desenha writing-mode vertical; vira texto horizontal girado
+  raiz.querySelectorAll<HTMLElement>('[data-rotulo-vertical]').forEach((rotulo) => {
+    rotulo.style.writingMode = 'horizontal-tb';
+    rotulo.style.transform = 'rotate(-90deg)';
+    rotulo.style.whiteSpace = 'nowrap';
+  });
+
+  const janela = raiz.ownerDocument.defaultView ?? window;
+  raiz.querySelectorAll('svg *').forEach((el) => {
+    const calculado = janela.getComputedStyle(el);
+    PROPRIEDADES_SVG.forEach((p) => {
+      const valor = calculado.getPropertyValue(p);
+      if (valor) el.setAttribute(p, valor);
+    });
+  });
+
+  const marcadores = Array.from(raiz.querySelectorAll('marker'));
+  raiz.querySelectorAll('svg').forEach((svg) => {
+    const ids = new Set<string>();
+    svg.querySelectorAll('[marker-end], [marker-start]').forEach((el) =>
+      ['marker-end', 'marker-start'].forEach((atributo) => {
+        const id = el.getAttribute(atributo)?.match(/#([^'")]+)/)?.[1];
+        if (id) ids.add(id);
+      })
+    );
+    const faltando = marcadores.filter((m) => ids.has(m.id) && !svg.contains(m));
+    if (!faltando.length) return;
+    const defs = raiz.ownerDocument.createElementNS(SVG_NS, 'defs');
+    faltando.forEach((m) => defs.appendChild(m.cloneNode(true)));
+    svg.insertBefore(defs, svg.firstChild);
+  });
+
+  if (!area) return;
+  raiz.querySelectorAll<SVGSVGElement>('.react-flow__edges svg').forEach((svg) => {
+    if (svg.classList.contains('react-flow__marker')) return;
+    svg.setAttribute('viewBox', `${area.x} ${area.y} ${area.width} ${area.height}`);
+    svg.setAttribute('width', String(area.width));
+    svg.setAttribute('height', String(area.height));
+    svg.style.left = `${area.x}px`;
+    svg.style.top = `${area.y}px`;
+    svg.style.width = `${area.width}px`;
+    svg.style.height = `${area.height}px`;
+  });
 }
 
 /**
@@ -266,6 +280,12 @@ export async function capturarDiagrama(container: HTMLElement, nodes: Node[]): P
       clone.style.width = `${largura}px`;
       clone.style.height = `${altura}px`;
       clone.style.transform = `translate(${enquadramento.x}px, ${enquadramento.y}px) scale(${enquadramento.zoom})`;
+      prepararSvgsParaCaptura(clone, {
+        x: limites.x - margem,
+        y: limites.y - margem,
+        width: limites.width + margem * 2,
+        height: limites.height + margem * 2,
+      });
     },
   };
   const canvas = await html2canvas(
@@ -273,6 +293,53 @@ export async function capturarDiagrama(container: HTMLElement, nodes: Node[]): P
     opcoes as unknown as Parameters<typeof html2canvas>[1]
   );
   return canvas.toDataURL('image/png');
+}
+
+/**
+ * PDF de uma página com o diagrama: título do processo no alto e a imagem inteira, em tamanho real
+ * (a captura sai em escala 2). A página cresce com o diagrama, no mínimo A4, deitada quando ele é
+ * mais largo que alto, e respeita o limite de tamanho de página do PDF.
+ */
+export function documentoDiagrama(processo: Processo, imagem: string): jsPDF {
+  const PT_POR_PX = 0.75;
+  const ESCALA_CAPTURA = 2;
+  const LIMITE_PAGINA = 14400;
+  const margem = 36;
+  const cabecalho = 34;
+
+  const { width, height } = new jsPDF().getImageProperties(imagem);
+  let largura = (width / ESCALA_CAPTURA) * PT_POR_PX;
+  let altura = (height / ESCALA_CAPTURA) * PT_POR_PX;
+  const reducao = Math.min(
+    1,
+    (LIMITE_PAGINA - margem * 2) / largura,
+    (LIMITE_PAGINA - margem * 2 - cabecalho) / altura
+  );
+  largura *= reducao;
+  altura *= reducao;
+
+  const deitada = largura >= altura;
+  const [minLargura, minAltura] = deitada ? [842, 595] : [595, 842];
+  const paginaLargura = Math.max(minLargura, largura + margem * 2);
+  const paginaAltura = Math.max(minAltura, altura + margem * 2 + cabecalho);
+  const pdf = new jsPDF({
+    orientation: deitada ? 'landscape' : 'portrait',
+    unit: 'pt',
+    format: [paginaLargura, paginaAltura],
+  });
+
+  pdf.setFontSize(14);
+  pdf.setTextColor(...AZUL_SONDA);
+  pdf.text(tituloProcesso(processo), margem, margem);
+  pdf.setFontSize(9);
+  pdf.setTextColor(90, 90, 90);
+  pdf.text(
+    `Versão ${processo.versao} — ${BADGE_STATUS[processo.status].rotulo}`,
+    margem,
+    margem + 14
+  );
+  pdf.addImage(imagem, 'PNG', (paginaLargura - largura) / 2, margem + cabecalho, largura, altura);
+  return pdf;
 }
 
 export function baixarDataUrl(dataUrl: string, nomeArquivo: string) {

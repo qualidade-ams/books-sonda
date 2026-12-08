@@ -1,4 +1,4 @@
-// Fluxos de Processos: desenho BPMN, mapa mental, matriz RACI, procedimento e versões de cada processo.
+// Fluxos de Processos: desenho BPMN, mapa mental, procedimento e versões de cada processo.
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -13,11 +13,9 @@ import {
   Save,
   Search,
   Send,
-  Sheet,
   Undo2,
   Workflow,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import AdminLayout from '@/components/admin/LayoutAdmin';
 import {
   ArvoreProcessos,
@@ -27,12 +25,11 @@ import {
 import { EditorFluxo } from '@/components/admin/fluxosProcessos/EditorFluxo';
 import {
   baixarDataUrl,
+  documentoDiagrama,
   documentoProcedimento,
   nomeArquivoProcesso,
-  planilhaMatrizRaci,
 } from '@/components/admin/fluxosProcessos/exportacao';
 import { gerarMapaMental, MapaMental } from '@/components/admin/fluxosProcessos/MapaMental';
-import { MatrizRaci } from '@/components/admin/fluxosProcessos/MatrizRaci';
 import { Procedimento } from '@/components/admin/fluxosProcessos/Procedimento';
 import { BADGE_STATUS, formatarData, nomeCargo } from '@/components/admin/fluxosProcessos/utils';
 import {
@@ -240,24 +237,23 @@ export default function FluxosProcessos() {
     }
   };
 
-  const exportar = async (formato: 'png' | 'pdf' | 'xlsx') => {
+  const exportar = async (formato: 'png' | 'pdf-diagrama' | 'pdf-procedimento') => {
     if (!processo) return;
     setExportando(true);
     try {
-      if (formato === 'png') {
-        if (aba !== 'fluxo') setAba('fluxo');
-        const capturar = await aguardarCaptura(capturaRef);
-        if (!capturar) throw new Error('Abra a aba Fluxo e tente de novo.');
-        baixarDataUrl(await capturar(), nomeArquivoProcesso(processo, 'Fluxo', 'png'));
-      } else if (formato === 'pdf') {
+      if (formato === 'pdf-procedimento') {
         documentoProcedimento(processo, fluxo, cargos).save(
           nomeArquivoProcesso(processo, 'Procedimento', 'pdf')
         );
       } else {
-        XLSX.writeFile(
-          planilhaMatrizRaci(processo, fluxo, cargos),
-          nomeArquivoProcesso(processo, 'RACI', 'xlsx')
-        );
+        // O diagrama é capturado da aba Fluxo, tanto para o PNG quanto para o PDF
+        if (aba !== 'fluxo') setAba('fluxo');
+        const capturar = await aguardarCaptura(capturaRef);
+        if (!capturar) throw new Error('Abra a aba Fluxo e tente de novo.');
+        const imagem = await capturar();
+        if (formato === 'png') baixarDataUrl(imagem, nomeArquivoProcesso(processo, 'Fluxo', 'png'));
+        else
+          documentoDiagrama(processo, imagem).save(nomeArquivoProcesso(processo, 'Fluxo', 'pdf'));
       }
     } catch (e) {
       toast({
@@ -478,13 +474,16 @@ export default function FluxosProcessos() {
                     <Image className="h-4 w-4 mr-2" />
                     Diagrama (PNG)
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => exportar('pdf')}>
+                  <DropdownMenuItem
+                    disabled={fluxo.nodes.length === 0}
+                    onClick={() => exportar('pdf-diagrama')}
+                  >
+                    <FileText className="h-4 w-4 mr-2" />
+                    Diagrama (PDF)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => exportar('pdf-procedimento')}>
                     <FileText className="h-4 w-4 mr-2" />
                     Procedimento (PDF)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => exportar('xlsx')}>
-                    <Sheet className="h-4 w-4 mr-2" />
-                    Matriz RACI (Excel)
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -500,9 +499,6 @@ export default function FluxosProcessos() {
               </TabsTrigger>
               <TabsTrigger value="mapa" className={CLASSE_ABA}>
                 Mapa mental
-              </TabsTrigger>
-              <TabsTrigger value="raci" className={CLASSE_ABA}>
-                Matriz RACI
               </TabsTrigger>
               <TabsTrigger value="procedimento" className={CLASSE_ABA}>
                 Procedimento
@@ -540,27 +536,6 @@ export default function FluxosProcessos() {
               ) : (
                 <Skeleton className="h-[680px] w-full" />
               )}
-            </TabsContent>
-
-            <TabsContent value="raci" className="mt-4">
-              <MatrizRaci
-                fluxo={fluxo}
-                cargos={cargos}
-                donoCargoId={processo.donoCargoId}
-                somenteLeitura={somenteLeitura}
-                onAlterar={(noId, cargoId, papel) =>
-                  rascunho.alterarFluxo((f) => ({
-                    ...f,
-                    nodes: f.nodes.map((n) => {
-                      if (n.id !== noId || !n.data.doc) return n;
-                      const raci = { ...n.data.doc.raci };
-                      if (papel) raci[cargoId] = papel;
-                      else delete raci[cargoId];
-                      return { ...n, data: { ...n.data, doc: { ...n.data.doc, raci } } };
-                    }),
-                  }))
-                }
-              />
             </TabsContent>
 
             <TabsContent value="procedimento" className="mt-4">

@@ -338,7 +338,10 @@ function NoRaia({ data, selected }: NodeProps<NoFluxo>) {
         )}
       >
         <div className="flex w-10 shrink-0 items-center justify-center border-r border-gray-300 bg-blue-50 dark:border-gray-700 dark:bg-gray-800">
-          <span className="rotate-180 whitespace-nowrap text-sm font-semibold text-sonda-blue [writing-mode:vertical-rl]">
+          <span
+            data-rotulo-vertical
+            className="rotate-180 whitespace-nowrap text-sm font-semibold text-sonda-blue [writing-mode:vertical-rl]"
+          >
             {data.rotulo}
           </span>
         </div>

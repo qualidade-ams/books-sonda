@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import * as XLSX from 'xlsx';
 import type { CargoProcesso, FluxoProcesso, NoFluxo, Processo } from '@/types/fluxosProcessos';
 import {
-  cargosDaMatriz,
   conteudoProcedimento,
+  documentoDiagrama,
   documentoProcedimento,
   nomeArquivoProcesso,
-  planilhaMatrizRaci,
-  tabelaMatrizRaci,
+  prepararSvgsParaCaptura,
 } from '../exportacao';
+
+/** PNG de 4 x 2 pixels (mais largo que alto) */
+const PNG_4X2 =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAEElEQVR4nGNQTX4NRwzIHACQoguZjCXr8AAAAABJRU5ErkJggg==';
 
 const CARGOS: CargoProcesso[] = [
   { id: 'c-analista', nome: 'Analista' },
@@ -75,60 +77,6 @@ const PROCESSO: Processo = {
   atualizadoEm: '2026-12-01T10:00:00+00:00',
   atualizadoPor: null,
 };
-
-describe('cargosDaMatriz', () => {
-  it('só os cargos usados no processo (raias, RACI e dono), na ordem do cadastro', () => {
-    expect(cargosDaMatriz(FLUXO, CARGOS, 'c-gerente').map((c) => c.id)).toEqual([
-      'c-analista',
-      'c-cliente',
-      'c-coord',
-      'c-gerente',
-    ]);
-    expect(cargosDaMatriz(FLUXO, CARGOS, '').map((c) => c.id)).toEqual([
-      'c-analista',
-      'c-cliente',
-      'c-coord',
-    ]);
-  });
-
-  it('processo sem nenhum cargo usado mostra todos', () => {
-    expect(cargosDaMatriz({ nodes: [], edges: [] }, CARGOS, '')).toEqual(CARGOS);
-  });
-});
-
-describe('tabelaMatrizRaci', () => {
-  it('uma linha por tarefa na ordem do fluxo, com o papel de cada cargo e a pendência', () => {
-    const t = tabelaMatrizRaci(FLUXO, CARGOS.slice(0, 3));
-    expect(t.cabecalho).toEqual(['#', 'Etapa', 'Analista', 'Cliente', 'Coordenador', 'Pendência']);
-    expect(t.linhas).toEqual([
-      ['1', 'Avaliar o chamado', 'R', 'I', 'A', ''],
-      ['2', 'Pedir evidência', '', '', '', 'Sem Responsável'],
-    ]);
-  });
-});
-
-describe('planilhaMatrizRaci', () => {
-  it('aba Matriz RACI com título, legenda e a tabela', () => {
-    const wb = planilhaMatrizRaci(PROCESSO, FLUXO, CARGOS);
-    expect(wb.SheetNames).toEqual(['Matriz RACI']);
-    const linhas = XLSX.utils.sheet_to_json<string[]>(wb.Sheets['Matriz RACI'], { header: 1 });
-    expect(linhas[0]).toEqual(['2.2 Atendimento de Solicitação — v1.0 (Publicado)']);
-    expect(linhas).toContainEqual([
-      '#',
-      'Etapa',
-      'Analista',
-      'Cliente',
-      'Coordenador',
-      'Gerente',
-      'Pendência',
-    ]);
-    // Gerente (dono) sem papel e sem pendência
-    expect(linhas).toContainEqual(['1', 'Avaliar o chamado', 'R', 'I', 'A', '', '']);
-    expect(linhas.flat()).toContain(
-      'R = Responsável, A = Aprovador, C = Consultado, I = Informado'
-    );
-  });
-});
 
 describe('conteudoProcedimento', () => {
   it('cabeçalho, campos e etapas numeradas como na aba Procedimento', () => {
@@ -228,8 +176,8 @@ describe('documentoProcedimento', () => {
 
 describe('nomeArquivoProcesso', () => {
   it('código, nome sem acentos, versão e sufixo', () => {
-    expect(nomeArquivoProcesso(PROCESSO, 'RACI', 'xlsx')).toBe(
-      'Processo_2.2_Atendimento_de_Solicitacao_v1.0_RACI.xlsx'
+    expect(nomeArquivoProcesso(PROCESSO, 'Diagrama', 'pdf')).toBe(
+      'Processo_2.2_Atendimento_de_Solicitacao_v1.0_Diagrama.pdf'
     );
     expect(
       nomeArquivoProcesso(
@@ -238,5 +186,83 @@ describe('nomeArquivoProcesso', () => {
         'png'
       )
     ).toBe('Processo_Renovacao_Prorrogacao_v1.0_Fluxo.png');
+  });
+});
+
+describe('prepararSvgsParaCaptura', () => {
+  // O html2canvas desenha cada <svg> sozinho: sem o CSS da página e sem as pontas de seta,
+  // que o React Flow define em outro <svg>. Por isso as conexões sumiam do PNG.
+  const montar = () => {
+    document.body.innerHTML = `
+      <div id="raiz">
+        <svg class="react-flow__marker"><defs>
+          <marker id="seta"><polyline points="0,0 5,5" style="stroke: rgb(107, 114, 128); fill: rgb(107, 114, 128)"></polyline></marker>
+        </defs></svg>
+        <svg class="conexao"><g>
+          <path class="react-flow__edge-path" d="M0 0 L10 0" marker-end="url('#seta')"
+            style="stroke: rgb(107, 114, 128); stroke-width: 1.5px; fill: none"></path>
+        </g></svg>
+        <svg class="sem-seta"><path d="M0 0 L1 1" style="stroke: red"></path></svg>
+      </div>`;
+    return document.getElementById('raiz') as HTMLElement;
+  };
+
+  it('copia a ponta de seta para o <svg> da conexão que a usa', () => {
+    prepararSvgsParaCaptura(montar());
+    expect(document.querySelector('svg.conexao marker#seta')).not.toBeNull();
+    expect(document.querySelector('svg.sem-seta marker')).toBeNull();
+  });
+
+  it('grava cor, espessura e preenchimento da linha no próprio elemento', () => {
+    prepararSvgsParaCaptura(montar());
+    const linha = document.querySelector('svg.conexao path') as SVGPathElement;
+    expect(linha.getAttribute('stroke')).toBe('rgb(107, 114, 128)');
+    expect(linha.getAttribute('stroke-width')).toBe('1.5px');
+    expect(linha.getAttribute('fill')).toBe('none');
+    const ponta = document.querySelector('svg.conexao marker polyline') as SVGElement;
+    expect(ponta.getAttribute('fill')).toBe('rgb(107, 114, 128)');
+  });
+});
+
+describe('documentoDiagrama', () => {
+  it('uma página com a imagem do diagrama, deitada quando o diagrama é mais largo', () => {
+    const pdf = documentoDiagrama(PROCESSO, PNG_4X2);
+    expect(pdf.getNumberOfPages()).toBe(1);
+    expect(pdf.internal.pageSize.getWidth()).toBeGreaterThan(pdf.internal.pageSize.getHeight());
+    expect(pdf.output()).toContain('/Subtype /Image');
+  });
+});
+
+describe('prepararSvgsParaCaptura — enquadramento', () => {
+  it('cada <svg> de conexão passa a cobrir a área do diagrama, nas coordenadas do fluxo', () => {
+    document.body.innerHTML = `
+      <div id="raiz"><div class="react-flow__edges">
+        <svg class="react-flow__marker"><defs></defs></svg>
+        <svg class="conexao"><path d="M-5 -15 L80 20"></path></svg>
+      </div></div>`;
+    prepararSvgsParaCaptura(document.getElementById('raiz') as HTMLElement, {
+      x: -10,
+      y: -20,
+      width: 100,
+      height: 50,
+    });
+    const svg = document.querySelector('svg.conexao') as SVGSVGElement;
+    expect(svg.getAttribute('viewBox')).toBe('-10 -20 100 50');
+    expect(svg.getAttribute('width')).toBe('100');
+    expect(svg.getAttribute('height')).toBe('50');
+    expect(svg.style.left).toBe('-10px');
+    expect(svg.style.top).toBe('-20px');
+    expect(document.querySelector('svg.react-flow__marker')?.getAttribute('viewBox')).toBeNull();
+  });
+});
+
+describe('prepararSvgsParaCaptura — nome da raia', () => {
+  it('troca o texto vertical (que o html2canvas não desenha) por texto horizontal girado', () => {
+    document.body.innerHTML = `
+      <div id="raiz"><span data-rotulo-vertical style="writing-mode: vertical-rl">Analista</span></div>`;
+    prepararSvgsParaCaptura(document.getElementById('raiz') as HTMLElement);
+    const rotulo = document.querySelector('[data-rotulo-vertical]') as HTMLElement;
+    expect(rotulo.style.writingMode).toBe('horizontal-tb');
+    expect(rotulo.style.transform).toBe('rotate(-90deg)');
   });
 });
