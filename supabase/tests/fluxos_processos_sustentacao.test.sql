@@ -8,6 +8,9 @@
 -- e o 1.3 em rascunho 1.1, não são tocados). O 2.7 ganha a etapa "Entender a
 -- demanda", que no ARPO estava escondida atrás de "Avaliar as evidencias".
 --
+-- Desde a migration 20261211000001, as pastas Coordenador, Diretor e Gerente
+-- têm um processo cada (árvore de atribuições): 76 processos, 75 desenhados.
+--
 -- Um único bloco DO. Se todas as verificações passarem, termina com o ERRO
 -- proposital "TESTE OK — tudo revertido". Qualquer outra mensagem diz qual
 -- verificação falhou.
@@ -28,10 +31,10 @@ BEGIN
     SELECT p.* FROM processos p WHERE p.grupo_id IN (SELECT id FROM t_sust_grupos);
 
   SELECT count(*) INTO v_n FROM t_sust;
-  IF v_n <> 73 THEN RAISE EXCEPTION 'Sustentação com % processos (esperado 73)', v_n; END IF;
+  IF v_n <> 76 THEN RAISE EXCEPTION 'Sustentação com % processos (esperado 76: 73 da carga + Coordenador, Diretor e Gerente)', v_n; END IF;
 
   SELECT count(*) INTO v_n FROM t_sust WHERE jsonb_array_length(fluxo -> 'nodes') > 0;
-  IF v_n <> 72 THEN RAISE EXCEPTION 'Sustentação com % fluxos desenhados (esperado 72)', v_n; END IF;
+  IF v_n <> 75 THEN RAISE EXCEPTION 'Sustentação com % fluxos desenhados (esperado 75)', v_n; END IF;
 
   IF EXISTS (SELECT 1 FROM t_sust WHERE nome = 'PPTO' AND jsonb_array_length(fluxo -> 'nodes') > 0) THEN
     RAISE EXCEPTION 'PPTO não tem diagrama no ARPO e deveria continuar vazio';
