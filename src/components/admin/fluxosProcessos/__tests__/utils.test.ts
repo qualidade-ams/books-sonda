@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { FluxoProcesso, NoFluxo } from '@/types/fluxosProcessos';
-import { fluxoParaGravar, mesmoFluxo, ordenarEtapas } from '../utils';
+import { BADGE_STATUS, fluxoParaGravar, mesmoFluxo, ordenarEtapas } from '../utils';
 
 const base: FluxoProcesso = {
   nodes: [
@@ -75,5 +75,13 @@ describe('ordenarEtapas', () => {
       liga('t2', 'f1'),
     ];
     expect(ordenarEtapas(nodes, edges).map((n) => n.id)).toEqual(['o1', 't1', 't2']);
+  });
+});
+
+describe('BADGE_STATUS', () => {
+  it('usa os tons do design system novo para cada status', () => {
+    expect(BADGE_STATUS.publicado).toMatchObject({ rotulo: 'Publicado', tom: 'success' });
+    expect(BADGE_STATUS.em_revisao).toMatchObject({ rotulo: 'Em revisão', tom: 'warning' });
+    expect(BADGE_STATUS.rascunho).toMatchObject({ rotulo: 'Rascunho', tom: 'neutral' });
   });
 });

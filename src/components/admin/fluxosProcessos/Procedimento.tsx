@@ -1,16 +1,22 @@
 // Procedimento documentado: leitura sequencial do processo gerada a partir do fluxo e da documentação.
 import { GitBranch, ListOrdered } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { EmptyState } from '@/components/ui/empty-state';
+import { EmptyState } from '@/components/ds/EmptyState';
+import { StatusBadge } from '@/components/ds/StatusBadge';
 import type { CargoProcesso, FluxoProcesso, NoFluxo, Processo } from '@/types/fluxosProcessos';
 import { cargosComPapel, ehDecisao, nomeCargo, ordenarEtapas } from './utils';
+
+/** Bloco das telas novas: superfície com borda e a sombra leve */
+const bloco =
+  'rounded-xl border border-ds-border bg-ds-bg-surface shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)]';
 
 function Campo({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div>
-      <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{rotulo}</dt>
-      <dd className="mt-1 text-sm text-gray-900 dark:text-gray-100">
-        {valor || <span className="text-gray-400">Não informado</span>}
+      <dt className="text-xs font-bold uppercase tracking-[0.06em] text-ds-fg-secondary">
+        {rotulo}
+      </dt>
+      <dd className="mt-1 text-sm text-ds-fg">
+        {valor || <span className="text-ds-fg-muted">Não informado</span>}
       </dd>
     </div>
   );
@@ -20,12 +26,10 @@ function Lista({ rotulo, itens }: { rotulo: string; itens: string[] }) {
   if (!itens.length) return null;
   return (
     <div>
-      <p className="text-xs font-medium text-gray-500">{rotulo}</p>
+      <p className="text-xs font-medium text-ds-fg-muted">{rotulo}</p>
       <div className="mt-1 flex flex-wrap gap-1">
         {itens.map((i) => (
-          <Badge key={i} variant="outline" className="text-xs font-normal">
-            {i}
-          </Badge>
+          <StatusBadge key={i}>{i}</StatusBadge>
         ))}
       </div>
     </div>
@@ -45,11 +49,11 @@ function Etapa({
 
   if (ehDecisao(etapa)) {
     return (
-      <div className="flex gap-3 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3">
-        <GitBranch className="mt-0.5 h-4 w-4 shrink-0 text-yellow-700" />
+      <div className="flex gap-3 rounded-lg border border-ds-warning-border bg-ds-warning-bg px-4 py-3">
+        <GitBranch className="mt-0.5 h-4 w-4 shrink-0 text-ds-warning-fg" aria-hidden />
         <div>
-          <p className="text-sm font-medium text-gray-900">Decisão: {etapa.data.rotulo}</p>
-          {doc?.descricao && <p className="mt-1 text-sm text-gray-600">{doc.descricao}</p>}
+          <p className="text-sm font-medium text-ds-fg">Decisão: {etapa.data.rotulo}</p>
+          {doc?.descricao && <p className="mt-1 text-sm text-ds-fg-secondary">{doc.descricao}</p>}
         </div>
       </div>
     );
@@ -61,21 +65,17 @@ function Etapa({
       .join(', ') || '—';
 
   return (
-    <div className="rounded-lg border border-gray-200 p-4 shadow-sm">
+    <div className={`${bloco} p-4`}>
       <div className="flex items-start gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sonda-blue text-sm font-semibold text-white">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ds-accent text-sm font-semibold tabular-nums text-ds-fg-on-accent">
           {numero}
         </span>
         <div className="flex-1 space-y-3">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <h4 className="text-lg font-medium text-gray-900 dark:text-white">
-              {etapa.data.rotulo}
-            </h4>
-            {doc?.prazo && (
-              <Badge className="bg-blue-100 text-blue-800 text-xs">Prazo: {doc.prazo}</Badge>
-            )}
+            <h4 className="text-base font-medium text-ds-fg">{etapa.data.rotulo}</h4>
+            {doc?.prazo && <StatusBadge tom="info">Prazo: {doc.prazo}</StatusBadge>}
           </div>
-          {doc?.descricao && <p className="text-sm text-gray-600">{doc.descricao}</p>}
+          {doc?.descricao && <p className="text-sm text-ds-fg-secondary">{doc.descricao}</p>}
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
             {(
               [
@@ -86,8 +86,8 @@ function Etapa({
               ] as const
             ).map(([rotulo, papel]) => (
               <div key={papel}>
-                <dt className="text-xs text-gray-500">{rotulo}</dt>
-                <dd className="font-medium text-gray-900">{papeis(papel)}</dd>
+                <dt className="text-xs text-ds-fg-muted">{rotulo}</dt>
+                <dd className="font-medium text-ds-fg">{papeis(papel)}</dd>
               </div>
             ))}
           </dl>
@@ -115,19 +115,19 @@ export function Procedimento({
   let numero = 0;
 
   return (
-    <div className="space-y-8">
-      <dl className="grid grid-cols-1 gap-4 rounded-lg bg-gray-50 p-4 md:grid-cols-2 dark:bg-gray-800">
+    <div className="space-y-6">
+      <dl className={`${bloco} grid grid-cols-1 gap-4 p-4 md:grid-cols-2 md:p-5`}>
         <Campo rotulo="Objetivo" valor={processo.objetivo} />
         <Campo rotulo="Escopo" valor={processo.escopo} />
         <Campo rotulo="Gatilho" valor={processo.gatilho} />
         <Campo rotulo="Dono do processo" valor={nomeCargo(cargos, processo.donoCargoId)} />
         {processo.regras.length > 0 && (
           <div className="md:col-span-2">
-            <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <dt className="text-xs font-bold uppercase tracking-[0.06em] text-ds-fg-secondary">
               Regras de negócio
             </dt>
             <dd>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-gray-900 dark:text-gray-100">
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-ds-fg">
                 {processo.regras.map((r) => (
                   <li key={r}>{r}</li>
                 ))}
@@ -138,13 +138,15 @@ export function Procedimento({
       </dl>
 
       <div className="space-y-3">
-        <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Etapas</h3>
+        <h3 className="font-ds-title text-lg font-semibold tracking-tight text-ds-fg">Etapas</h3>
         {etapas.length === 0 ? (
-          <EmptyState
-            icon={<ListOrdered className="h-12 w-12 text-gray-400" />}
-            title="Sem etapas documentadas"
-            description="Desenhe o fluxo na aba Fluxo para gerar o procedimento."
-          />
+          <div className={bloco}>
+            <EmptyState
+              icone={<ListOrdered />}
+              titulo="Sem etapas documentadas"
+              descricao="Desenhe o fluxo na aba Fluxo para gerar o procedimento."
+            />
+          </div>
         ) : (
           etapas.map((etapa) => (
             <Etapa

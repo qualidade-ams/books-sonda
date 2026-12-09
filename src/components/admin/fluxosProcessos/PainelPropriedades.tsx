@@ -1,18 +1,10 @@
 // Painel lateral do editor: documenta o processo (nada selecionado), a etapa ou a conexão selecionada.
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ExternalLink, Trash2, X } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ds/Button';
+import { Rotulo } from '@/components/ds/Formulario';
+import { Select } from '@/components/ds/Select';
+import { areaTexto, campo } from '@/components/ds/estilos';
 import { cn } from '@/lib/utils';
 import type {
   ArestaFluxo,
@@ -25,13 +17,24 @@ import type {
 } from '@/types/fluxosProcessos';
 import { ROTULO_TIPO } from './utils';
 
-const FOCO = 'focus:ring-sonda-blue focus:border-sonda-blue';
-
 function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{titulo}</h4>
+      <h4 className="text-xs font-bold uppercase tracking-[0.06em] text-ds-fg-secondary">
+        {titulo}
+      </h4>
       {children}
+    </div>
+  );
+}
+
+/** Campo com rótulo ligado ao controle (o id vem do useId) */
+function Campo({ rotulo, children }: { rotulo: string; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return (
+    <div>
+      <Rotulo htmlFor={id}>{rotulo}</Rotulo>
+      {children(id)}
     </div>
   );
 }
@@ -60,10 +63,9 @@ function ListaEditavel({
       {itens.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {itens.map((item) => (
-            <Badge
+            <span
               key={item}
-              variant="outline"
-              className="gap-1 bg-white text-xs font-normal text-gray-700"
+              className="inline-flex items-center gap-1 rounded-full border border-ds-border bg-ds-bg-subtle px-2.5 py-0.5 text-xs text-ds-fg-secondary"
             >
               {item}
               {!disabled && (
@@ -71,22 +73,24 @@ function ListaEditavel({
                   type="button"
                   onClick={() => onChange(itens.filter((i) => i !== item))}
                   aria-label={`Remover ${item}`}
+                  className="rounded-full text-ds-fg-muted hover:text-ds-danger-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
                 >
-                  <X className="h-3 w-3 text-gray-400 hover:text-red-500" />
+                  <X className="h-3 w-3" />
                 </button>
               )}
-            </Badge>
+            </span>
           ))}
         </div>
       )}
       {!disabled && (
-        <Input
+        <input
           value={novo}
           onChange={(e) => setNovo(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), adicionar())}
           onBlur={adicionar}
           placeholder={placeholder}
-          className={cn('h-8 text-sm', FOCO)}
+          aria-label={placeholder}
+          className={campo}
         />
       )}
     </div>
@@ -119,21 +123,24 @@ export function PainelPropriedades(props: PainelPropriedadesProps) {
           onExcluir={somenteLeitura ? undefined : props.onExcluirSelecionado}
         />
         <div className="space-y-2">
-          <Label>Rótulo da conexão</Label>
-          <Input
-            value={String(arestaSelecionada.label ?? '')}
-            disabled={somenteLeitura}
-            onChange={(e) => props.onAlterarAresta(arestaSelecionada.id, e.target.value)}
-            placeholder="Ex.: Sim, Não, Aprovado"
-            className={FOCO}
-          />
+          <Campo rotulo="Rótulo da conexão">
+            {(id) => (
+              <input
+                id={id}
+                value={String(arestaSelecionada.label ?? '')}
+                disabled={somenteLeitura}
+                onChange={(e) => props.onAlterarAresta(arestaSelecionada.id, e.target.value)}
+                placeholder="Ex.: Sim, Não, Aprovado"
+                className={campo}
+              />
+            )}
+          </Campo>
           {!somenteLeitura && (
             <div className="flex gap-2">
               {['Sim', 'Não'].map((r) => (
                 <Button
                   key={r}
-                  variant="outline"
-                  size="sm"
+                  tamanho="sm"
                   onClick={() => props.onAlterarAresta(arestaSelecionada.id, r)}
                 >
                   {r}
@@ -163,18 +170,18 @@ function Cabecalho({
   return (
     <div className="flex items-start justify-between gap-2">
       <div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white">{titulo}</h3>
-        {subtitulo && <p className="text-xs text-gray-500">{subtitulo}</p>}
+        <h3 className="font-ds-title text-lg font-semibold tracking-tight text-ds-fg">{titulo}</h3>
+        {subtitulo && <p className="text-xs text-ds-fg-muted">{subtitulo}</p>}
       </div>
       {onExcluir && (
         <Button
-          variant="outline"
-          size="sm"
-          className="h-8 w-8 p-0"
+          tamanho="sm"
+          className="w-8 px-0 text-ds-danger-fg"
           title="Excluir (Delete)"
+          aria-label="Excluir (Delete)"
           onClick={onExcluir}
         >
-          <Trash2 className="h-4 w-4 text-red-500" />
+          <Trash2 />
         </Button>
       )}
     </div>
@@ -194,6 +201,7 @@ function PainelEtapa({
 }: PainelPropriedadesProps & { no: NoFluxo }) {
   const tipo = no.type as TipoNo;
   const doc = no.data.doc;
+  const ehDecisao = tipo === 'decisao' || tipo === 'inclusivo';
 
   return (
     <div className="space-y-6 p-4">
@@ -205,71 +213,80 @@ function PainelEtapa({
 
       {tipo === 'raia' ? (
         <div className="space-y-2">
-          <Label>Cargo da raia</Label>
-          <Select
-            value={no.data.cargoId}
-            disabled={somenteLeitura}
-            onValueChange={(cargoId) =>
-              onAlterarNo(no.id, { cargoId, rotulo: cargos.find((c) => c.id === cargoId)?.nome })
-            }
-          >
-            <SelectTrigger className={FOCO}>
-              <SelectValue placeholder="Selecione o cargo" />
-            </SelectTrigger>
-            <SelectContent>
-              {cargos.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.nome}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-gray-500">Arraste as bordas da raia para redimensioná-la.</p>
+          <Campo rotulo="Cargo da raia">
+            {(id) => (
+              <Select
+                id={id}
+                className="w-full"
+                value={no.data.cargoId ?? ''}
+                disabled={somenteLeitura}
+                onChange={(e) =>
+                  onAlterarNo(no.id, {
+                    cargoId: e.target.value,
+                    rotulo: cargos.find((c) => c.id === e.target.value)?.nome,
+                  })
+                }
+              >
+                <option value="">Selecione o cargo</option>
+                {cargos.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Campo>
+          <p className="text-xs text-ds-fg-muted">
+            Arraste as bordas da raia para redimensioná-la.
+          </p>
         </div>
       ) : (
-        <div className="space-y-2">
-          <Label>
-            {tipo === 'decisao' || tipo === 'inclusivo' ? 'Pergunta da decisão' : 'Nome'}
-          </Label>
-          <Textarea
-            rows={2}
-            value={no.data.rotulo}
-            disabled={somenteLeitura}
-            onChange={(e) => onAlterarNo(no.id, { rotulo: e.target.value })}
-            className={cn('resize-none', FOCO)}
-          />
-        </div>
+        <Campo rotulo={ehDecisao ? 'Pergunta da decisão' : 'Nome'}>
+          {(id) => (
+            <textarea
+              id={id}
+              rows={2}
+              value={no.data.rotulo}
+              disabled={somenteLeitura}
+              onChange={(e) => onAlterarNo(no.id, { rotulo: e.target.value })}
+              className={cn(
+                areaTexto,
+                'resize-none disabled:bg-ds-bg-subtle disabled:text-ds-fg-secondary'
+              )}
+            />
+          )}
+        </Campo>
       )}
 
       {tipo === 'link' && (
         <div className="space-y-2">
-          <Label>Processo vinculado</Label>
-          <Select
-            value={no.data.processoVinculadoId}
-            disabled={somenteLeitura}
-            onValueChange={(id) => onAlterarNo(no.id, { processoVinculadoId: id })}
-          >
-            <SelectTrigger className={FOCO}>
-              <SelectValue placeholder="Selecione o processo" />
-            </SelectTrigger>
-            <SelectContent>
-              {processos
-                .filter((p) => p.id !== processo.id)
-                .map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.codigo} {p.nome}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+          <Campo rotulo="Processo vinculado">
+            {(id) => (
+              <Select
+                id={id}
+                className="w-full"
+                value={no.data.processoVinculadoId ?? ''}
+                disabled={somenteLeitura}
+                onChange={(e) => onAlterarNo(no.id, { processoVinculadoId: e.target.value })}
+              >
+                <option value="">Selecione o processo</option>
+                {processos
+                  .filter((p) => p.id !== processo.id)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {[p.codigo, p.nome].filter(Boolean).join(' ')}
+                    </option>
+                  ))}
+              </Select>
+            )}
+          </Campo>
           {no.data.processoVinculadoId && (
             <Button
-              variant="outline"
-              size="sm"
-              className="w-full border-sonda-blue text-sonda-blue hover:bg-sonda-light-blue/10"
+              variante="fantasma"
+              className="w-full"
               onClick={() => onAbrirProcesso(no.data.processoVinculadoId!)}
             >
-              <ExternalLink className="h-4 w-4 mr-2" />
+              <ExternalLink />
               Abrir processo vinculado
             </Button>
           )}
@@ -277,21 +294,21 @@ function PainelEtapa({
       )}
 
       {doc && tipo !== 'raia' && (
-        <div className="space-y-2">
-          <Label>
-            {tipo === 'decisao' || tipo === 'inclusivo' ? 'Critério de decisão' : 'Descrição'}
-          </Label>
-          <Textarea
-            rows={4}
-            value={doc.descricao}
-            disabled={somenteLeitura}
-            onChange={(e) => onAlterarDoc(no.id, { descricao: e.target.value })}
-            placeholder={
-              tipo === 'tarefa' ? 'Como a etapa deve ser executada…' : 'Detalhes adicionais…'
-            }
-            className={FOCO}
-          />
-        </div>
+        <Campo rotulo={ehDecisao ? 'Critério de decisão' : 'Descrição'}>
+          {(id) => (
+            <textarea
+              id={id}
+              rows={4}
+              value={doc.descricao}
+              disabled={somenteLeitura}
+              onChange={(e) => onAlterarDoc(no.id, { descricao: e.target.value })}
+              placeholder={
+                tipo === 'tarefa' ? 'Como a etapa deve ser executada…' : 'Detalhes adicionais…'
+              }
+              className={cn(areaTexto, 'disabled:bg-ds-bg-subtle disabled:text-ds-fg-secondary')}
+            />
+          )}
+        </Campo>
       )}
     </div>
   );
@@ -306,31 +323,32 @@ function PainelProcesso({
   return (
     <div className="space-y-6 p-4">
       <div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white">
+        <h3 className="font-ds-title text-lg font-semibold tracking-tight text-ds-fg">
           Documentação do processo
         </h3>
-        <p className="text-xs text-gray-500">Selecione uma etapa no diagrama para documentá-la.</p>
+        <p className="text-xs text-ds-fg-muted">
+          Selecione uma etapa no diagrama para documentá-la.
+        </p>
       </div>
 
-      <div className="space-y-2">
-        <Label>Dono do processo</Label>
-        <Select
-          value={processo.donoCargoId}
-          disabled={somenteLeitura}
-          onValueChange={(donoCargoId) => onAlterarProcesso({ donoCargoId })}
-        >
-          <SelectTrigger className={FOCO}>
-            <SelectValue placeholder="Selecione o cargo" />
-          </SelectTrigger>
-          <SelectContent>
+      <Campo rotulo="Dono do processo">
+        {(id) => (
+          <Select
+            id={id}
+            className="w-full"
+            value={processo.donoCargoId ?? ''}
+            disabled={somenteLeitura}
+            onChange={(e) => onAlterarProcesso({ donoCargoId: e.target.value })}
+          >
+            <option value="">Selecione o cargo</option>
             {cargos.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
+              <option key={c.id} value={c.id}>
                 {c.nome}
-              </SelectItem>
+              </option>
             ))}
-          </SelectContent>
-        </Select>
-      </div>
+          </Select>
+        )}
+      </Campo>
 
       {(
         [
@@ -338,18 +356,20 @@ function PainelProcesso({
           ['escopo', 'Escopo', 'O que está dentro e fora do processo…'],
           ['gatilho', 'Gatilho (quando começa)', 'Evento que inicia o processo…'],
         ] as const
-      ).map(([campo, rotulo, placeholder]) => (
-        <div key={campo} className="space-y-2">
-          <Label>{rotulo}</Label>
-          <Textarea
-            rows={3}
-            value={processo[campo]}
-            disabled={somenteLeitura}
-            onChange={(e) => onAlterarProcesso({ [campo]: e.target.value })}
-            placeholder={placeholder}
-            className={FOCO}
-          />
-        </div>
+      ).map(([chave, rotulo, placeholder]) => (
+        <Campo key={chave} rotulo={rotulo}>
+          {(id) => (
+            <textarea
+              id={id}
+              rows={3}
+              value={processo[chave]}
+              disabled={somenteLeitura}
+              onChange={(e) => onAlterarProcesso({ [chave]: e.target.value })}
+              placeholder={placeholder}
+              className={cn(areaTexto, 'disabled:bg-ds-bg-subtle disabled:text-ds-fg-secondary')}
+            />
+          )}
+        </Campo>
       ))}
 
       <Secao titulo="Regras de negócio">

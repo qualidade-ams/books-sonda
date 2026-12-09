@@ -59,9 +59,8 @@ import {
   Undo2,
   Workflow,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ds/Button';
+import { EmptyState } from '@/components/ds/EmptyState';
 import { cn } from '@/lib/utils';
 import type {
   CargoProcesso,
@@ -121,10 +120,10 @@ function BotaoFerramenta({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'flex h-8 w-8 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+        'flex h-8 w-8 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-40',
         ativo
-          ? 'bg-sonda-blue text-white'
-          : 'text-gray-600 hover:bg-blue-50 hover:text-sonda-blue disabled:hover:bg-transparent disabled:hover:text-gray-600 dark:text-gray-300'
+          ? 'bg-ds-accent text-ds-fg-on-accent'
+          : 'text-ds-fg-secondary hover:bg-ds-accent-subtle hover:text-ds-fg-accent disabled:hover:bg-transparent disabled:hover:text-ds-fg-secondary'
       )}
     >
       <Icone className="h-4 w-4" />
@@ -168,7 +167,7 @@ function BotaoAlinhamento({
       aria-label={rotulo}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-7 w-7 items-center justify-center rounded-md text-gray-600 hover:bg-blue-50 hover:text-sonda-blue disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-600 dark:text-gray-300"
+      className="flex h-7 w-7 items-center justify-center rounded-md text-ds-fg-secondary hover:bg-ds-accent-subtle hover:text-ds-fg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ds-fg-secondary"
     >
       <Icone className="h-4 w-4" />
     </button>
@@ -207,8 +206,8 @@ function BotaoElemento({
       }}
       onClick={onClick}
       className={cn(
-        'flex h-8 w-8 cursor-grab items-center justify-center rounded-md transition-colors hover:bg-blue-50 hover:text-sonda-blue active:cursor-grabbing',
-        ativo ? 'bg-blue-50 text-sonda-blue' : 'text-gray-600 dark:text-gray-300'
+        'flex h-8 w-8 cursor-grab items-center justify-center rounded-md transition-colors hover:bg-ds-accent-subtle hover:text-ds-fg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus active:cursor-grabbing',
+        ativo ? 'bg-ds-accent-subtle text-ds-fg-accent' : 'text-ds-fg-secondary'
       )}
     >
       <Icone className="h-4 w-4" />
@@ -247,20 +246,20 @@ const TAMANHO: Partial<Record<TipoNo, { w: number; h: number }>> = {
 };
 
 const COR_MINIMAPA: Record<string, string> = {
-  raia: '#eff6ff',
-  tarefa: '#2563eb',
+  raia: '#e0f8fb',
+  tarefa: '#006f7d',
   decisao: '#f59e0b',
   paralelo: '#f59e0b',
   inclusivo: '#f59e0b',
   inicio: '#10b981',
   fim: '#ef4444',
-  link: '#60a5fa',
-  intermediario: '#60a5fa',
+  link: '#00d4e8',
+  intermediario: '#00d4e8',
 };
 
 const VARIAVEIS_ARESTA = {
   '--xy-edge-stroke': '#6b7280',
-  '--xy-edge-stroke-selected': '#2563eb',
+  '--xy-edge-stroke-selected': '#006f7d',
   '--xy-edge-stroke-width': '1.5',
 } as CSSProperties;
 
@@ -302,7 +301,8 @@ function Canvas({
   const [guias, setGuias] = useState<Guia[]>([]);
   // Seta = clique/arrasto seleciona (Espaço segurado move o canvas); Mão = arrasto move o canvas.
   const [modo, setModo] = useState<'seta' | 'mao'>('seta');
-  const [minimapaAberto, setMinimapaAberto] = useState(true);
+  // Minimapa começa minimizado (pedido de 08/12/2026)
+  const [minimapaAberto, setMinimapaAberto] = useState(false);
   // Painel de propriedades fechado por padrão: abre pelo botão ou com duplo clique num elemento.
   const [painelAberto, setPainelAberto] = useState(false);
   const emRedimensionamento = useRef(false);
@@ -514,10 +514,10 @@ function Canvas({
       <ContextoCriarProximo.Provider value={somenteLeitura ? null : criarProximo}>
         <div
           className={cn(
-            'flex overflow-hidden bg-white dark:bg-gray-900',
+            'flex overflow-hidden bg-ds-bg-raised',
             telaCheia
               ? 'fixed inset-0 z-50'
-              : 'h-[680px] rounded-lg border border-gray-200 dark:border-gray-700'
+              : 'h-[680px] rounded-xl border border-ds-border shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)]'
           )}
         >
           <div
@@ -584,10 +584,20 @@ function Canvas({
               minZoom={0.2}
               fitView
               fitViewOptions={{ padding: 0.15 }}
+              proOptions={{ hideAttribution: true }}
               style={VARIAVEIS_ARESTA}
             >
-              <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="#d1d5db" />
-              <Controls showInteractive={false} position="bottom-left" />
+              <Background
+                variant={BackgroundVariant.Dots}
+                gap={16}
+                size={1}
+                color="var(--ds-border)"
+              />
+              <Controls
+                showInteractive={false}
+                position="bottom-left"
+                className="!overflow-hidden !rounded-lg !border !border-ds-border !shadow-[var(--ds-shadow-sm)] [&_button]:!border-ds-border [&_button]:!bg-ds-bg-raised [&_button]:!fill-ds-fg-secondary [&_button:hover]:!bg-ds-accent-subtle"
+              />
               {minimapaAberto ? (
                 <>
                   <MiniMap
@@ -596,7 +606,7 @@ function Canvas({
                     position="bottom-right"
                     style={{ width: 200, height: 150 }}
                     nodeColor={(n: Node) => COR_MINIMAPA[n.type ?? ''] ?? '#9ca3af'}
-                    className="!rounded-lg !border !border-gray-200"
+                    className="!rounded-lg !border !border-ds-border !bg-ds-bg-raised"
                   />
                   {/* Botão no canto superior direito do minimapa (200×150, margem 15px do painel). */}
                   <Panel position="bottom-right" className="!z-[6] !mb-[137px] !mr-[19px]">
@@ -605,7 +615,7 @@ function Canvas({
                       onClick={() => setMinimapaAberto(false)}
                       title="Minimizar minimapa"
                       aria-label="Minimizar minimapa"
-                      className="flex h-6 w-6 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-500 shadow-sm hover:bg-blue-50 hover:text-sonda-blue"
+                      className="flex h-6 w-6 items-center justify-center rounded-md border border-ds-border bg-ds-bg-raised text-ds-fg-muted shadow-[var(--ds-shadow-sm)] hover:bg-ds-accent-subtle hover:text-ds-fg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
                     >
                       <ChevronDown className="h-4 w-4" />
                     </button>
@@ -617,7 +627,8 @@ function Canvas({
                     type="button"
                     onClick={() => setMinimapaAberto(true)}
                     title="Mostrar minimapa"
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2 text-xs font-medium text-gray-600 shadow-sm hover:bg-blue-50 hover:text-sonda-blue dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                    aria-label="Mostrar minimapa"
+                    className="flex h-8 items-center gap-1.5 rounded-lg border border-ds-border bg-ds-bg-raised px-2.5 text-xs font-medium text-ds-fg-secondary shadow-[var(--ds-shadow-sm)] hover:bg-ds-accent-subtle hover:text-ds-fg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
                   >
                     <Map className="h-4 w-4" />
                     Minimapa
@@ -627,7 +638,7 @@ function Canvas({
 
               {somenteLeitura && (
                 <Panel position="top-left">
-                  <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-600 shadow-sm">
+                  <div className="flex items-center gap-2 rounded-lg border border-ds-border bg-ds-bg-raised px-3 py-2 text-xs text-ds-fg-secondary shadow-[var(--ds-shadow-sm)]">
                     <Lock className="h-3.5 w-3.5" />
                     Versão publicada — somente leitura. Use “Nova versão” para editar.
                   </div>
@@ -636,11 +647,11 @@ function Canvas({
 
               {!somenteLeitura && selecionados.length >= 2 && (
                 <Panel position="top-center">
-                  <div className="flex items-center gap-0.5 rounded-lg border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                    <span className="px-2 text-xs font-medium text-gray-500">
+                  <div className="flex items-center gap-0.5 rounded-lg border border-ds-border bg-ds-bg-raised p-1 shadow-[var(--ds-shadow-sm)]">
+                    <span className="px-2 text-xs font-medium text-ds-fg-muted">
                       {selecionados.length} selecionados
                     </span>
-                    <span className="mx-0.5 h-5 w-px bg-gray-200 dark:bg-gray-700" />
+                    <span className="mx-0.5 h-5 w-px bg-ds-border" />
                     {BOTOES_ALINHAR.map(({ modo, rotulo, icone }) => (
                       <BotaoAlinhamento
                         key={modo}
@@ -649,7 +660,7 @@ function Canvas({
                         onClick={() => mudar((f) => ({ ...f, nodes: alinharNos(f.nodes, modo) }))}
                       />
                     ))}
-                    <span className="mx-0.5 h-5 w-px bg-gray-200 dark:bg-gray-700" />
+                    <span className="mx-0.5 h-5 w-px bg-ds-border" />
                     {BOTOES_DISTRIBUIR.map(({ eixo, rotulo, icone }) => (
                       <BotaoAlinhamento
                         key={eixo}
@@ -669,7 +680,7 @@ function Canvas({
                 {guias.map((g, i) => (
                   <div
                     key={i}
-                    className="pointer-events-none absolute bg-sonda-light-blue"
+                    className="pointer-events-none absolute bg-ds-accent"
                     style={
                       g.eixo === 'x'
                         ? { left: g.posicao, top: g.inicio, width: 1, height: g.fim - g.inicio }
@@ -681,7 +692,7 @@ function Canvas({
 
               {!somenteLeitura && (
                 <Panel position="bottom-center">
-                  <div className="flex items-center gap-0.5 rounded-lg border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                  <div className="flex items-center gap-0.5 rounded-lg border border-ds-border bg-ds-bg-raised p-1 shadow-[var(--ds-shadow-sm)]">
                     <BotaoFerramenta
                       rotulo="Selecionar (V) — segure Espaço para mover o canvas"
                       icone={MousePointer2}
@@ -694,7 +705,7 @@ function Canvas({
                       ativo={modo === 'mao'}
                       onClick={() => setModo('mao')}
                     />
-                    <span className="mx-0.5 h-5 w-px bg-gray-200 dark:bg-gray-700" />
+                    <span className="mx-0.5 h-5 w-px bg-ds-border" />
                     {PALETA.map(({ tipo, rotulo, icone }) => {
                       // Com algo selecionado, o clique troca o tipo; arrastar sempre adiciona.
                       const trocando = selecionados.length > 0 && tipo !== 'raia';
@@ -710,7 +721,7 @@ function Canvas({
                         />
                       );
                     })}
-                    <span className="mx-0.5 h-5 w-px bg-gray-200 dark:bg-gray-700" />
+                    <span className="mx-0.5 h-5 w-px bg-ds-border" />
                     <BotaoFerramenta
                       rotulo="Desfazer (Ctrl+Z)"
                       icone={Undo2}
@@ -729,36 +740,26 @@ function Canvas({
 
               <Panel position="top-right" className="flex gap-2">
                 <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-white"
+                  tamanho="sm"
+                  className="bg-ds-bg-raised shadow-[var(--ds-shadow-sm)]"
                   onClick={() => setPainelAberto((v) => !v)}
                   title={painelAberto ? 'Ocultar propriedades' : 'Mostrar propriedades'}
                 >
-                  {painelAberto ? (
-                    <PanelRightClose className="h-4 w-4 mr-2" />
-                  ) : (
-                    <PanelRightOpen className="h-4 w-4 mr-2" />
-                  )}
+                  {painelAberto ? <PanelRightClose /> : <PanelRightOpen />}
                   Propriedades
                   {!painelAberto && (noSelecionado || arestaSelecionada) && (
                     <span
-                      className="ml-2 h-2 w-2 rounded-full bg-sonda-blue"
+                      className="h-2 w-2 rounded-full bg-ds-accent"
                       title="Há um elemento selecionado"
                     />
                   )}
                 </Button>
                 <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-white"
+                  tamanho="sm"
+                  className="bg-ds-bg-raised shadow-[var(--ds-shadow-sm)]"
                   onClick={() => setTelaCheia((v) => !v)}
                 >
-                  {telaCheia ? (
-                    <Minimize2 className="h-4 w-4 mr-2" />
-                  ) : (
-                    <Maximize2 className="h-4 w-4 mr-2" />
-                  )}
+                  {telaCheia ? <Minimize2 /> : <Maximize2 />}
                   {telaCheia ? 'Sair da tela cheia' : 'Tela cheia'}
                 </Button>
               </Panel>
@@ -766,19 +767,19 @@ function Canvas({
 
             {vazio && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="pointer-events-auto rounded-lg border border-dashed border-gray-300 bg-white/90">
+                <div className="pointer-events-auto rounded-xl border border-dashed border-ds-border-strong bg-ds-bg-raised/90">
                   <EmptyState
-                    icon={<Workflow className="h-12 w-12 text-gray-400" />}
-                    title="Fluxo ainda não desenhado"
-                    description={
+                    icone={<Workflow />}
+                    titulo="Fluxo ainda não desenhado"
+                    descricao={
                       somenteLeitura
                         ? 'Crie uma nova versão do processo para desenhar o fluxo.'
                         : 'Arraste elementos da barra inferior para o canvas ou comece pelo evento de início.'
                     }
-                    action={
+                    acao={
                       !somenteLeitura && (
                         <Button
-                          className="bg-sonda-blue hover:bg-sonda-dark-blue"
+                          variante="primario"
                           onClick={() =>
                             mudar(() => ({
                               nodes: [
@@ -796,7 +797,7 @@ function Canvas({
                             }))
                           }
                         >
-                          <PlayCircle className="h-4 w-4 mr-2" />
+                          <PlayCircle />
                           Começar o fluxo
                         </Button>
                       )
@@ -808,7 +809,7 @@ function Canvas({
           </div>
 
           {painelAberto && (
-            <ScrollArea className="w-[340px] shrink-0 border-l border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+            <div className="w-[340px] shrink-0 overflow-y-auto border-l border-ds-border bg-ds-bg-surface">
               <PainelPropriedades
                 processo={processo}
                 processos={processos}
@@ -831,7 +832,7 @@ function Canvas({
                 onAlterarProcesso={onAlterarProcesso}
                 onAbrirProcesso={onAbrirProcesso}
               />
-            </ScrollArea>
+            </div>
           )}
         </div>
       </ContextoCriarProximo.Provider>

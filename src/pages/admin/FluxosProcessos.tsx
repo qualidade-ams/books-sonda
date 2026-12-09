@@ -1,7 +1,8 @@
 // Fluxos de Processos: desenho BPMN, mapa mental, procedimento e versões de cada processo.
+// Design System v2 (pedido de 08/12/2026): faixa do topo, indicadores, árvore à esquerda e o
+// processo à direita, como nas telas novas.
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   CheckCircle2,
   ChevronRight,
   CopyPlus,
@@ -32,19 +33,18 @@ import {
 import { gerarMapaMental, MapaMental } from '@/components/admin/fluxosProcessos/MapaMental';
 import { Procedimento } from '@/components/admin/fluxosProcessos/Procedimento';
 import { BADGE_STATUS, formatarData, nomeCargo } from '@/components/admin/fluxosProcessos/utils';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ds/Button';
+import { Callout } from '@/components/ds/Callout';
+import { ConfirmDialog } from '@/components/ds/ConfirmDialog';
+import { DsPage } from '@/components/ds/DsPage';
+import { EmptyState } from '@/components/ds/EmptyState';
+import { FaixaPagina } from '@/components/ds/FaixaPagina';
+import { Indicador, Rotulo, TituloFaixa } from '@/components/ds/Formulario';
+import { SegmentedTabs } from '@/components/ds/SegmentedTabs';
+import { Select } from '@/components/ds/Select';
+import { StatusBadge } from '@/components/ds/StatusBadge';
+import { atraso } from '@/components/ds/Visual';
+import { botaoPrimarioTopo, campo, itemMenu } from '@/components/ds/estilos';
 import {
   Dialog,
   DialogContent,
@@ -59,27 +59,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAtualizarAoAbrir } from '@/hooks/useAtualizarAoAbrir';
 import {
   CHAVE_FLUXOS_PROCESSOS,
@@ -92,45 +71,18 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import type { AcaoStatusProcesso, NoMapa, StatusProcesso } from '@/types/fluxosProcessos';
 
-const FOCO = 'focus:ring-sonda-blue focus:border-sonda-blue';
-const CLASSE_ABA =
-  'data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm text-gray-500 font-medium';
 const NOVO_VAZIO = { codigo: '', nome: '', grupoId: '', donoCargoId: '' };
 
-function CardEstatistica({
-  titulo,
-  valor,
-  icone: Icone,
-  cor,
-}: {
-  titulo: string;
-  valor: number;
-  icone: typeof Workflow;
-  cor: string;
-}) {
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className={cn('text-xs lg:text-sm font-medium', cor)}>
-          <div className="flex items-center gap-2">
-            <Icone className="h-4 w-4" />
-            {titulo}
-          </div>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0">
-        <div
-          className={cn(
-            'text-xl lg:text-2xl font-bold',
-            cor === 'text-gray-600 dark:text-gray-400' ? 'text-gray-900 dark:text-white' : cor
-          )}
-        >
-          {valor}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+const ABAS = [
+  { valor: 'fluxo', rotulo: 'Fluxo' },
+  { valor: 'mapa', rotulo: 'Mapa mental' },
+  { valor: 'procedimento', rotulo: 'Procedimento' },
+  { valor: 'versoes', rotulo: 'Versões' },
+];
+
+/** Bloco branco sobre o fundo da página, com a sombra das telas novas */
+const bloco =
+  'rounded-xl border border-ds-border bg-ds-bg-surface shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)]';
 
 /** Espera alguns quadros até o editor (aba Fluxo) registrar a captura */
 async function aguardarCaptura(ref: { current: (() => Promise<string>) | null }) {
@@ -138,6 +90,10 @@ async function aguardarCaptura(ref: { current: (() => Promise<string>) | null })
     await new Promise((r) => requestAnimationFrame(() => r(null)));
   }
   return ref.current;
+}
+
+function Esqueleto({ className }: { className?: string }) {
+  return <div className={cn('animate-pulse rounded-md bg-ds-bg-subtle', className)} />;
 }
 
 export default function FluxosProcessos() {
@@ -289,6 +245,7 @@ export default function FluxosProcessos() {
 
   const contar = (s: StatusProcesso) => processos.filter((p) => p.status === s).length;
   const ocupado = isSalvando || isMudandoStatus;
+  const semGrupos = gruposFolha(grupos).length === 0;
 
   const botoesStatus = () => {
     if (!processo || !podeEditar) return null;
@@ -297,553 +254,493 @@ export default function FluxosProcessos() {
     if (processo.status === 'rascunho') {
       return (
         <Button
-          size="sm"
-          className="bg-sonda-blue hover:bg-sonda-dark-blue"
+          variante="primario"
           disabled={bloqueado}
           title={dica}
           onClick={() => executarAcao('enviar_revisao')}
         >
-          <Send className="h-4 w-4 mr-2" />
-          Enviar para revisão
+          <Send /> Enviar para revisão
         </Button>
       );
     }
     if (processo.status === 'em_revisao') {
       return (
         <>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={bloqueado}
-            title={dica}
-            onClick={() => executarAcao('devolver')}
-          >
-            <RotateCcw className="h-4 w-4 mr-2" />
-            Devolver
+          <Button disabled={bloqueado} title={dica} onClick={() => executarAcao('devolver')}>
+            <RotateCcw /> Devolver
           </Button>
           <Button
-            size="sm"
-            className="bg-sonda-blue hover:bg-sonda-dark-blue"
+            variante="primario"
             disabled={bloqueado}
             title={dica}
             onClick={() => executarAcao('publicar')}
           >
-            <CheckCircle2 className="h-4 w-4 mr-2" />
-            Aprovar e publicar
+            <CheckCircle2 /> Aprovar e publicar
           </Button>
         </>
       );
     }
     return (
-      <Button
-        size="sm"
-        className="bg-sonda-blue hover:bg-sonda-dark-blue"
-        disabled={ocupado}
-        onClick={() => executarAcao('nova_versao')}
-      >
-        <CopyPlus className="h-4 w-4 mr-2" />
-        Nova versão
+      <Button variante="primario" disabled={ocupado} onClick={() => executarAcao('nova_versao')}>
+        <CopyPlus /> Nova versão
       </Button>
     );
   };
 
+  const menuExportar = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button disabled={exportando}>
+          {exportando ? <Loader2 className="animate-spin" /> : <Download />}
+          Exportar
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        data-ds="v2"
+        align="end"
+        className="min-w-52 border-ds-border bg-ds-bg-raised p-1 font-ds-sans text-ds-fg"
+      >
+        <DropdownMenuItem
+          className={itemMenu}
+          disabled={fluxo.nodes.length === 0}
+          onSelect={() => exportar('png')}
+        >
+          <Image className="h-4 w-4" aria-hidden /> Diagrama (PNG)
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className={itemMenu}
+          disabled={fluxo.nodes.length === 0}
+          onSelect={() => exportar('pdf-diagrama')}
+        >
+          <FileText className="h-4 w-4" aria-hidden /> Diagrama (PDF)
+        </DropdownMenuItem>
+        <DropdownMenuItem className={itemMenu} onSelect={() => exportar('pdf-procedimento')}>
+          <FileText className="h-4 w-4" aria-hidden /> Procedimento (PDF)
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   const painelProcesso = () => {
     if (erroDetalhe) {
       return (
-        <Card>
-          <CardContent>
-            <EmptyState
-              icon={<AlertTriangle className="h-12 w-12 text-red-500" />}
-              title="Erro ao carregar o processo"
-              description={erroDetalhe.message}
-              action={
-                <Button variant="outline" onClick={recarregar}>
-                  Tentar novamente
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
+        <div className={cn(bloco, 'space-y-3 p-4')}>
+          <Callout tom="danger" titulo="Erro ao carregar o processo">
+            {erroDetalhe.message}
+          </Callout>
+          <Button onClick={recarregar}>Tentar novamente</Button>
+        </div>
       );
     }
 
     if (!processo || carregandoDetalhe) {
       if (!selecionadoId) {
         return (
-          <Card>
-            <CardContent>
-              <EmptyState
-                icon={<Workflow className="h-12 w-12 text-gray-400" />}
-                title="Selecione um processo"
-                description="Escolha um processo na árvore ao lado para ver o fluxo e a documentação."
-              />
-            </CardContent>
-          </Card>
+          <div className={bloco}>
+            <EmptyState
+              icone={<Workflow />}
+              titulo="Selecione um processo"
+              descricao="Escolha um processo na árvore ao lado para ver o fluxo e a documentação."
+            />
+          </div>
         );
       }
       return (
-        <Card>
-          <CardContent className="space-y-4 pt-6">
-            <Skeleton className="h-8 w-1/3" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-[560px] w-full" />
-          </CardContent>
-        </Card>
+        <div
+          className={cn(bloco, 'space-y-4 p-5')}
+          role="status"
+          aria-label="Carregando o processo"
+        >
+          <Esqueleto className="h-8 w-1/3" />
+          <Esqueleto className="h-4 w-1/2" />
+          <Esqueleto className="h-[560px] w-full" />
+        </div>
       );
     }
 
+    const status = BADGE_STATUS[processo.status];
     return (
-      <Card className="min-w-0">
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-1 text-xs text-gray-500">
-            {(caminhoDoGrupo(grupos, processo.grupoId) ?? []).map((nome, i) => (
-              <span key={`${i}-${nome}`} className="flex items-center gap-1">
-                {i > 0 && <ChevronRight className="h-3 w-3" />}
-                {nome}
-              </span>
-            ))}
-          </div>
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">
-                  {[processo.codigo, processo.nome].filter(Boolean).join(' ')}
-                </h2>
-                <Badge className={BADGE_STATUS[processo.status].classe}>
-                  {BADGE_STATUS[processo.status].rotulo}
-                </Badge>
-                <Badge variant="outline">v{processo.versao}</Badge>
-                {rascunho.alterado && (
-                  <Badge className="bg-orange-100 text-orange-800">Alterações não salvas</Badge>
-                )}
-              </div>
-              <p className="text-sm text-gray-500">
-                Dono:{' '}
-                <span className="font-medium text-gray-700">
-                  {nomeCargo(cargos, processo.donoCargoId)}
-                </span>{' '}
-                · Atualizado em {formatarData(processo.atualizadoEm)}
-                {processo.atualizadoPor && <> por {processo.atualizadoPor}</>}
-              </p>
+      <section aria-labelledby="titulo-processo" className="min-w-0 space-y-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 space-y-1">
+            <nav
+              aria-label="Caminho do processo"
+              className="flex flex-wrap items-center gap-1 text-xs text-ds-fg-muted"
+            >
+              {(caminhoDoGrupo(grupos, processo.grupoId) ?? []).map((nome, i) => (
+                <span key={`${i}-${nome}`} className="flex items-center gap-1">
+                  {i > 0 && <ChevronRight className="h-3 w-3" aria-hidden />}
+                  {nome}
+                </span>
+              ))}
+            </nav>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                key={processo.id}
+                id="titulo-processo"
+                className="ds-surgir font-ds-title text-xl font-semibold tracking-tight text-ds-fg"
+              >
+                {[processo.codigo, processo.nome].filter(Boolean).join(' ')}
+              </h2>
+              <StatusBadge tom={status.tom}>{status.rotulo}</StatusBadge>
+              <StatusBadge>v{processo.versao}</StatusBadge>
+              {rascunho.alterado && <StatusBadge tom="warning">Alterações não salvas</StatusBadge>}
             </div>
-            <div className="flex flex-wrap gap-2">
-              {podeEditar && rascunho.alterado && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={ocupado}
-                    onClick={rascunho.descartar}
-                  >
-                    <Undo2 className="h-4 w-4 mr-2" />
-                    Descartar
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="bg-sonda-blue hover:bg-sonda-dark-blue"
-                    disabled={ocupado}
-                    onClick={salvarAlteracoes}
-                  >
-                    {isSalvando ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Save className="h-4 w-4 mr-2" />
-                    )}
-                    Salvar
-                  </Button>
-                </>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" disabled={exportando}>
-                    {exportando ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Download className="h-4 w-4 mr-2" />
-                    )}
-                    Exportar
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    disabled={fluxo.nodes.length === 0}
-                    onClick={() => exportar('png')}
-                  >
-                    <Image className="h-4 w-4 mr-2" />
-                    Diagrama (PNG)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={fluxo.nodes.length === 0}
-                    onClick={() => exportar('pdf-diagrama')}
-                  >
-                    <FileText className="h-4 w-4 mr-2" />
-                    Diagrama (PDF)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => exportar('pdf-procedimento')}>
-                    <FileText className="h-4 w-4 mr-2" />
-                    Procedimento (PDF)
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {botoesStatus()}
-            </div>
+            <p className="text-xs text-ds-fg-muted">
+              Dono:{' '}
+              <span className="font-medium text-ds-fg-secondary">
+                {nomeCargo(cargos, processo.donoCargoId)}
+              </span>{' '}
+              · Atualizado em {formatarData(processo.atualizadoEm)}
+              {processo.atualizadoPor && <> por {processo.atualizadoPor}</>}
+            </p>
           </div>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <Tabs value={aba} onValueChange={setAba} className="w-full">
-            <TabsList className="bg-gray-100 p-1 rounded-lg">
-              <TabsTrigger value="fluxo" className={CLASSE_ABA}>
-                Fluxo
-              </TabsTrigger>
-              <TabsTrigger value="mapa" className={CLASSE_ABA}>
-                Mapa mental
-              </TabsTrigger>
-              <TabsTrigger value="procedimento" className={CLASSE_ABA}>
-                Procedimento
-              </TabsTrigger>
-              <TabsTrigger value="versoes" className={CLASSE_ABA}>
-                Versões
-              </TabsTrigger>
-            </TabsList>
+          <div className="flex flex-wrap gap-2">
+            {podeEditar && rascunho.alterado && (
+              <>
+                <Button disabled={ocupado} onClick={rascunho.descartar}>
+                  <Undo2 /> Descartar
+                </Button>
+                <Button variante="primario" disabled={ocupado} onClick={salvarAlteracoes}>
+                  {isSalvando ? <Loader2 className="animate-spin" /> : <Save />}
+                  Salvar
+                </Button>
+              </>
+            )}
+            {menuExportar}
+            {botoesStatus()}
+          </div>
+        </div>
 
-            <TabsContent value="fluxo" className="mt-4">
-              <EditorFluxo
-                processo={processo}
-                processos={processos}
-                cargos={cargos}
-                fluxo={fluxo}
+        <SegmentedTabs rotulo="Seções do processo" itens={ABAS} valor={aba} onChange={setAba} />
+
+        <div key={`${processo.id}-${aba}`} className="ds-surgir">
+          {aba === 'fluxo' && (
+            <EditorFluxo
+              processo={processo}
+              processos={processos}
+              cargos={cargos}
+              fluxo={fluxo}
+              somenteLeitura={somenteLeitura}
+              onFluxoChange={rascunho.alterarFluxo}
+              onAlterarProcesso={rascunho.alterarDados}
+              onAbrirProcesso={selecionar}
+              capturaRef={capturaRef}
+            />
+          )}
+
+          {aba === 'mapa' &&
+            (mapaExibido ? (
+              <MapaMental
+                key={processo.id}
+                arvore={mapaExibido}
                 somenteLeitura={somenteLeitura}
-                onFluxoChange={rascunho.alterarFluxo}
-                onAlterarProcesso={rascunho.alterarDados}
-                onAbrirProcesso={selecionar}
-                capturaRef={capturaRef}
+                onChange={rascunho.alterarMapa}
+                onRegerar={() => rascunho.alterarMapa(gerarMapaMental(processo, fluxo, cargos))}
               />
-            </TabsContent>
+            ) : (
+              <Esqueleto className="h-[680px] w-full rounded-xl" />
+            ))}
 
-            <TabsContent value="mapa" className="mt-4">
-              {mapaExibido ? (
-                <MapaMental
-                  key={processo.id}
-                  arvore={mapaExibido}
-                  somenteLeitura={somenteLeitura}
-                  onChange={rascunho.alterarMapa}
-                  onRegerar={() => rascunho.alterarMapa(gerarMapaMental(processo, fluxo, cargos))}
-                />
-              ) : (
-                <Skeleton className="h-[680px] w-full" />
-              )}
-            </TabsContent>
+          {aba === 'procedimento' && (
+            <Procedimento processo={processo} fluxo={fluxo} cargos={cargos} />
+          )}
 
-            <TabsContent value="procedimento" className="mt-4">
-              <Procedimento processo={processo} fluxo={fluxo} cargos={cargos} />
-            </TabsContent>
-
-            <TabsContent value="versoes" className="mt-4">
-              <div className="overflow-x-auto rounded-lg border border-gray-200">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gray-50">
-                      <TableHead className="font-semibold text-gray-700">Versão</TableHead>
-                      <TableHead className="font-semibold text-gray-700 text-center">
-                        Status
-                      </TableHead>
-                      <TableHead className="font-semibold text-gray-700">Autor</TableHead>
-                      <TableHead className="font-semibold text-gray-700">Data</TableHead>
-                      <TableHead className="font-semibold text-gray-700">Observação</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {[...(detalhe?.versoes ?? [])].reverse().map((v) => (
-                      <TableRow key={v.versao} className="hover:bg-gray-50">
-                        <TableCell>
-                          <span className="font-mono text-sm font-semibold">v{v.versao}</span>
-                          {v.versao === processo.versao && (
-                            <Badge className="ml-2 bg-blue-100 text-blue-800 text-xs">Atual</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Badge className={cn(BADGE_STATUS[v.status].classe, 'text-xs')}>
-                            {BADGE_STATUS[v.status].rotulo}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm">{v.autor}</TableCell>
-                        <TableCell className="text-sm">{formatarData(v.data)}</TableCell>
-                        <TableCell className="text-sm text-gray-600">{v.observacao}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
+          {aba === 'versoes' && (
+            <div className={cn(bloco, 'overflow-x-auto')}>
+              <table className="w-full text-sm">
+                <caption className="sr-only">Versões do processo</caption>
+                <thead>
+                  <tr className="border-b border-ds-border text-left text-xs font-medium text-ds-fg-muted">
+                    <th className="px-4 py-3 font-medium">Versão</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">Autor</th>
+                    <th className="px-4 py-3 font-medium">Data</th>
+                    <th className="px-4 py-3 font-medium">Observação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...(detalhe?.versoes ?? [])].reverse().map((v) => (
+                    <tr
+                      key={v.versao}
+                      className="border-b border-ds-border last:border-b-0 hover:bg-ds-bg-subtle"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <span className="font-ds-mono font-semibold">v{v.versao}</span>
+                        {v.versao === processo.versao && (
+                          <StatusBadge tom="novo" className="ml-2">
+                            Atual
+                          </StatusBadge>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge tom={BADGE_STATUS[v.status].tom}>
+                          {BADGE_STATUS[v.status].rotulo}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-4 py-3">{v.autor}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{formatarData(v.data)}</td>
+                      <td className="px-4 py-3 text-ds-fg-secondary">{v.observacao}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
     );
   };
 
   const conteudo = () => {
     if (isLoading) {
       return (
-        <div className="grid grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)] gap-4">
-          <Card>
-            <CardContent className="space-y-3 pt-6">
-              {Array.from({ length: 10 }).map((_, i) => (
-                <Skeleton key={i} className="h-4" style={{ width: `${60 + ((i * 13) % 40)}%` }} />
-              ))}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="space-y-4 pt-6">
-              <Skeleton className="h-8 w-1/3" />
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-[560px] w-full" />
-            </CardContent>
-          </Card>
+        <div
+          className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[300px_minmax(0,1fr)]"
+          role="status"
+          aria-label="Carregando os processos"
+        >
+          <div className={cn(bloco, 'space-y-3 p-4')}>
+            {Array.from({ length: 10 }).map((_, i) => (
+              <Esqueleto key={i} className="h-4" />
+            ))}
+          </div>
+          <div className={cn(bloco, 'space-y-4 p-5')}>
+            <Esqueleto className="h-8 w-1/3" />
+            <Esqueleto className="h-4 w-1/2" />
+            <Esqueleto className="h-[560px] w-full" />
+          </div>
         </div>
       );
     }
 
     if (error) {
       return (
-        <Card>
-          <CardContent>
-            <EmptyState
-              icon={<AlertTriangle className="h-12 w-12 text-red-500" />}
-              title="Erro ao carregar os processos"
-              description="Não foi possível buscar os fluxos de processos. Tente novamente."
-              action={
-                <Button variant="outline" onClick={recarregar}>
-                  Tentar novamente
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
+        <div className={cn(bloco, 'mt-6 space-y-3 p-4')}>
+          <Callout tom="danger" titulo="Erro ao carregar os processos">
+            Não foi possível buscar os fluxos de processos. Tente novamente.
+          </Callout>
+          <Button onClick={recarregar}>Tentar novamente</Button>
+        </div>
       );
     }
 
     if (processos.length === 0) {
       return (
-        <Card>
-          <CardContent>
-            <EmptyState
-              icon={<Workflow className="h-12 w-12 text-gray-400" />}
-              title="Nenhum processo mapeado"
-              description="Cadastre o primeiro processo para começar a desenhar o fluxo e documentar as responsabilidades."
-              action={
-                podeEditar && gruposFolha(grupos).length > 0 ? (
-                  <Button className="bg-sonda-blue hover:bg-sonda-dark-blue" onClick={abrirNovo}>
-                    <Workflow className="h-4 w-4 mr-2" />
-                    Novo Processo
-                  </Button>
-                ) : undefined
-              }
-            />
-          </CardContent>
-        </Card>
+        <div className={cn(bloco, 'mt-6')}>
+          <EmptyState
+            icone={<Workflow />}
+            titulo="Nenhum processo mapeado"
+            descricao="Cadastre o primeiro processo para começar a desenhar o fluxo e documentar as responsabilidades."
+            acao={
+              podeEditar && !semGrupos ? (
+                <Button variante="primario" onClick={abrirNovo}>
+                  <Workflow /> Novo processo
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
       );
     }
 
     return (
-      <div className="grid grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)] gap-4">
-        <Card className="h-fit">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sonda-blue">Processos</CardTitle>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <Input
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <section
+          aria-labelledby="titulo-arvore"
+          className={cn(bloco, 'ds-surgir h-fit overflow-hidden')}
+          style={atraso(240)}
+        >
+          <header className="space-y-3 border-b border-ds-border px-4 py-4">
+            <h2
+              id="titulo-arvore"
+              className="text-xs font-bold uppercase tracking-[0.06em] text-ds-fg"
+            >
+              Processos <span className="font-normal text-ds-fg-muted">· {processos.length}</span>
+            </h2>
+            <label className="relative block">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ds-fg-muted"
+                aria-hidden
+              />
+              <input
+                type="search"
+                aria-label="Buscar processo"
+                placeholder="Buscar processo"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar processo"
-                className={cn('pl-9', FOCO)}
+                className={cn(campo, 'pl-9')}
               />
-            </div>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <ScrollArea className="h-[720px] pr-2">
-              <ArvoreProcessos
-                grupos={grupos}
-                processos={processos}
-                selecionadoId={selecionadoId}
-                busca={busca}
-                onSelecionar={selecionar}
-              />
-            </ScrollArea>
-          </CardContent>
-        </Card>
+            </label>
+          </header>
+          <div className="max-h-[720px] overflow-y-auto p-2">
+            <ArvoreProcessos
+              grupos={grupos}
+              processos={processos}
+              selecionadoId={selecionadoId}
+              busca={busca}
+              onSelecionar={selecionar}
+            />
+          </div>
+        </section>
 
         {painelProcesso()}
       </div>
     );
   };
 
+  const erroNovo = tentouCriar && (!novo.nome.trim() || !novo.codigo.trim());
+
   return (
     <AdminLayout>
-      <div className="min-h-screen bg-bg-secondary">
-        <div className="px-6 py-6 space-y-8">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-                Fluxos de Processos
-              </h1>
-              <p className="text-muted-foreground mt-1">
-                Desenhe, documente e versione os processos com as responsabilidades de cada cargo
-              </p>
+      <div className="min-h-screen bg-ds-bg-page">
+        <DsPage className="px-4 py-4 md:px-6">
+          <FaixaPagina>
+            <div className="pb-24 pt-3 md:pb-28 md:pt-4">
+              <div className="ds-surgir max-w-2xl">
+                <TituloFaixa texto="Fluxos de Processos" />
+                <p className="mt-1.5 text-sm text-[#B1B1B1] md:text-[15px]">
+                  Desenhe, documente e versione os processos com as responsabilidades de cada cargo
+                </p>
+              </div>
+              {podeEditar && (
+                <div className="ds-surgir mt-5 flex flex-wrap gap-2" style={atraso(100)}>
+                  <button
+                    type="button"
+                    className={cn(
+                      botaoPrimarioTopo,
+                      'disabled:cursor-not-allowed disabled:opacity-50'
+                    )}
+                    onClick={abrirNovo}
+                    disabled={isLoading || !!error || semGrupos}
+                  >
+                    <Workflow className="h-4 w-4" aria-hidden /> Novo processo
+                  </button>
+                </div>
+              )}
             </div>
-            {podeEditar && (
-              <Button
-                size="sm"
-                className="bg-sonda-blue hover:bg-sonda-dark-blue"
-                onClick={abrirNovo}
-                disabled={isLoading || !!error || gruposFolha(grupos).length === 0}
-              >
-                <Workflow className="h-4 w-4 mr-2" />
-                Novo Processo
-              </Button>
-            )}
-          </div>
+          </FaixaPagina>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
-            <CardEstatistica
-              titulo="Processos mapeados"
-              valor={processos.length}
-              icone={Workflow}
-              cor="text-gray-600 dark:text-gray-400"
-            />
-            <CardEstatistica
-              titulo="Publicados"
+          <div className="relative !-mt-16 grid grid-cols-2 gap-3 md:!-mt-20 lg:grid-cols-4">
+            <Indicador rotulo="Processos mapeados" valor={processos.length} icone={<Workflow />} />
+            <Indicador
+              rotulo="Publicados"
               valor={contar('publicado')}
-              icone={CheckCircle2}
-              cor="text-green-600"
+              icone={<CheckCircle2 />}
+              tom="success"
+              atrasoMs={60}
             />
-            <CardEstatistica
-              titulo="Em revisão"
+            <Indicador
+              rotulo="Em revisão"
               valor={contar('em_revisao')}
-              icone={Send}
-              cor="text-orange-600"
+              icone={<Send />}
+              tom="warning"
+              atrasoMs={120}
             />
-            <CardEstatistica
-              titulo="Rascunhos"
+            <Indicador
+              rotulo="Rascunhos"
               valor={contar('rascunho')}
-              icone={FileText}
-              cor="text-sonda-blue"
+              icone={<FileText />}
+              atrasoMs={180}
             />
           </div>
 
           {conteudo()}
-        </div>
+        </DsPage>
       </div>
 
-      <AlertDialog open={!!trocarPara} onOpenChange={(aberto) => !aberto && setTrocarPara(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Há alterações não salvas neste processo. Se abrir outro processo agora, elas serão
-              perdidas.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Continuar editando</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-600 hover:bg-red-700"
-              onClick={() => {
-                rascunho.descartar();
-                setSelecionadoId(trocarPara);
-                setTrocarPara(null);
-              }}
-            >
-              Descartar e abrir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        aberto={!!trocarPara}
+        onOpenChange={(aberto) => !aberto && setTrocarPara(null)}
+        titulo="Descartar alterações?"
+        descricao="Há alterações não salvas neste processo. Se abrir outro processo agora, elas serão perdidas."
+        rotuloConfirmar="Descartar e abrir"
+        tom="perigo"
+        onConfirmar={() => {
+          rascunho.descartar();
+          setSelecionadoId(trocarPara);
+          setTrocarPara(null);
+        }}
+      />
 
       <Dialog open={novoAberto} onOpenChange={setNovoAberto}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent
+          data-ds="v2"
+          className="border-ds-border bg-ds-bg-raised font-ds-sans text-ds-fg shadow-[var(--ds-shadow-lg)] sm:max-w-lg sm:rounded-xl"
+        >
           <DialogHeader>
-            <DialogTitle>Novo processo</DialogTitle>
-            <DialogDescription>O processo é criado como rascunho na versão 0.1.</DialogDescription>
+            <DialogTitle className="text-lg font-medium text-ds-fg">Novo processo</DialogTitle>
+            <DialogDescription className="text-sm text-ds-fg-secondary">
+              O processo é criado como rascunho na versão 0.1.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label>Código *</Label>
-                <Input
+              <div>
+                <Rotulo obrigatorio htmlFor="novo-codigo">
+                  Código
+                </Rotulo>
+                <input
+                  id="novo-codigo"
                   value={novo.codigo}
                   onChange={(e) => setNovo((n) => ({ ...n, codigo: e.target.value }))}
                   placeholder="2.10"
-                  className={
-                    tentouCriar && !novo.codigo.trim()
-                      ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-                      : FOCO
-                  }
+                  aria-invalid={tentouCriar && !novo.codigo.trim()}
+                  className={cn(campo, tentouCriar && !novo.codigo.trim() && 'border-ds-danger-fg')}
                 />
               </div>
-              <div className="col-span-2 space-y-2">
-                <Label>Nome *</Label>
-                <Input
+              <div className="col-span-2">
+                <Rotulo obrigatorio htmlFor="novo-nome">
+                  Nome
+                </Rotulo>
+                <input
+                  id="novo-nome"
                   value={novo.nome}
                   onChange={(e) => setNovo((n) => ({ ...n, nome: e.target.value }))}
                   placeholder="Nome do processo"
-                  className={
-                    tentouCriar && !novo.nome.trim()
-                      ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-                      : FOCO
-                  }
+                  aria-invalid={tentouCriar && !novo.nome.trim()}
+                  className={cn(campo, tentouCriar && !novo.nome.trim() && 'border-ds-danger-fg')}
                 />
               </div>
             </div>
-            {tentouCriar && (!novo.nome.trim() || !novo.codigo.trim()) && (
-              <p className="text-sm text-red-500">Informe o código e o nome do processo.</p>
+            {erroNovo && (
+              <p className="text-xs text-ds-danger-fg">Informe o código e o nome do processo.</p>
             )}
-            <div className="space-y-2">
-              <Label>Grupo</Label>
+            <div>
+              <Rotulo htmlFor="novo-grupo">Grupo</Rotulo>
               <Select
+                id="novo-grupo"
                 value={novo.grupoId}
-                onValueChange={(grupoId) => setNovo((n) => ({ ...n, grupoId }))}
+                onChange={(e) => setNovo((n) => ({ ...n, grupoId: e.target.value }))}
               >
-                <SelectTrigger className={FOCO}>
-                  <SelectValue placeholder="Selecione o grupo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {gruposFolha(grupos).map((g) => (
-                    <SelectItem key={g.id} value={g.id}>
-                      {g.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
+                <option value="">Selecione o grupo</option>
+                {gruposFolha(grupos).map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.nome}
+                  </option>
+                ))}
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>Dono do processo</Label>
+            <div>
+              <Rotulo htmlFor="novo-dono">Dono do processo</Rotulo>
               <Select
+                id="novo-dono"
                 value={novo.donoCargoId}
-                onValueChange={(donoCargoId) => setNovo((n) => ({ ...n, donoCargoId }))}
+                onChange={(e) => setNovo((n) => ({ ...n, donoCargoId: e.target.value }))}
               >
-                <SelectTrigger className={FOCO}>
-                  <SelectValue placeholder="Selecione o cargo (opcional)" />
-                </SelectTrigger>
-                <SelectContent>
-                  {cargos.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
+                <option value="">Selecione o cargo (opcional)</option>
+                {cargos.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
               </Select>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setNovoAberto(false)}>
-              Cancelar
-            </Button>
-            <Button
-              className="bg-sonda-blue hover:bg-sonda-dark-blue"
-              disabled={isCriando}
-              onClick={criarProcesso}
-            >
-              {isCriando && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          <DialogFooter className="gap-2">
+            <Button onClick={() => setNovoAberto(false)}>Cancelar</Button>
+            <Button variante="primario" disabled={isCriando} onClick={criarProcesso}>
+              {isCriando && <Loader2 className="animate-spin" />}
               Criar processo
             </Button>
           </DialogFooter>
