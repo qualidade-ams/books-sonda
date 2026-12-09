@@ -9,6 +9,8 @@ import {
   Download,
   FileText,
   Image,
+  Link2,
+  Link2Off,
   Loader2,
   RotateCcw,
   Save,
@@ -30,6 +32,7 @@ import {
   documentoProcedimento,
   nomeArquivoProcesso,
 } from '@/components/admin/fluxosProcessos/exportacao';
+import { LinkPublicoDialog } from '@/components/admin/fluxosProcessos/LinkPublicoDialog';
 import { gerarMapaMental, MapaMental } from '@/components/admin/fluxosProcessos/MapaMental';
 import { Procedimento } from '@/components/admin/fluxosProcessos/Procedimento';
 import { BADGE_STATUS, formatarData, nomeCargo } from '@/components/admin/fluxosProcessos/utils';
@@ -64,12 +67,18 @@ import {
   CHAVE_FLUXOS_PROCESSOS,
   useDetalheProcesso,
   useFluxosProcessos,
+  useLinksPublicos,
 } from '@/hooks/useFluxosProcessos';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useRascunhoProcesso } from '@/hooks/useRascunhoProcesso';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import type { AcaoStatusProcesso, NoMapa, StatusProcesso } from '@/types/fluxosProcessos';
+import type {
+  AcaoStatusProcesso,
+  GrupoArvore,
+  NoMapa,
+  StatusProcesso,
+} from '@/types/fluxosProcessos';
 
 const NOVO_VAZIO = { codigo: '', nome: '', grupoId: '', donoCargoId: '' };
 
@@ -116,6 +125,11 @@ export default function FluxosProcessos() {
     mudarStatus,
     isMudandoStatus,
   } = useFluxosProcessos();
+
+  const linksPublicos = useLinksPublicos();
+  const [pastaDoLink, setPastaDoLink] = useState<GrupoArvore | null>(null);
+  const [confirmarPublicar, setConfirmarPublicar] = useState(false);
+  const [confirmarDescartarVersao, setConfirmarDescartarVersao] = useState(false);
 
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
   const [aba, setAba] = useState('fluxo');
@@ -247,35 +261,54 @@ export default function FluxosProcessos() {
   const ocupado = isSalvando || isMudandoStatus;
   const semGrupos = gruposFolha(grupos).length === 0;
 
+  // Versão publicada para onde "Descartar versão" volta (só existe depois de "Nova versão")
+  const ultimaPublicada = (detalhe?.versoes ?? [])
+    .filter((v) => v.status === 'publicado' && v.versao !== processo?.versao)
+    .map((v) => v.versao)
+    .sort((a, b) => {
+      const [aMaior, aMenor] = a.split('.').map(Number);
+      const [bMaior, bMenor] = b.split('.').map(Number);
+      return bMaior - aMaior || bMenor - aMenor;
+    })[0];
+
+  // Um só "Descartar": no rascunho aberto por "Nova versão" ele desiste da versão inteira (volta à
+  // publicada); no processo que nunca foi publicado, desfaz só o que não foi salvo.
+  const descartaVersao =
+    podeEditar &&
+    (processo?.status === 'rascunho' || processo?.status === 'em_revisao') &&
+    !!ultimaPublicada;
+
+  const descartarVersao = async () => {
+    if (!processo) return;
+    try {
+      await mudarStatus(processo.id, 'descartar_versao');
+      rascunho.descartar();
+      setConfirmarDescartarVersao(false);
+    } catch {
+      // O hook já avisou
+    }
+  };
+
   const botoesStatus = () => {
     if (!processo || !podeEditar) return null;
     const bloqueado = ocupado || rascunho.alterado;
     const dica = rascunho.alterado ? 'Salve as alterações antes de mudar o status' : undefined;
-    if (processo.status === 'rascunho') {
-      return (
-        <Button
-          variante="primario"
-          disabled={bloqueado}
-          title={dica}
-          onClick={() => executarAcao('enviar_revisao')}
-        >
-          <Send /> Enviar para revisão
-        </Button>
-      );
-    }
-    if (processo.status === 'em_revisao') {
+    // Sem aprovador: quem edita publica o rascunho direto. "Em revisão" só sobra de antes.
+    if (processo.status === 'rascunho' || processo.status === 'em_revisao') {
       return (
         <>
-          <Button disabled={bloqueado} title={dica} onClick={() => executarAcao('devolver')}>
-            <RotateCcw /> Devolver
-          </Button>
+          {processo.status === 'em_revisao' && (
+            <Button disabled={bloqueado} title={dica} onClick={() => executarAcao('devolver')}>
+              <RotateCcw /> Devolver
+            </Button>
+          )}
           <Button
             variante="primario"
             disabled={bloqueado}
             title={dica}
-            onClick={() => executarAcao('publicar')}
+            onClick={() => setConfirmarPublicar(true)}
           >
-            <CheckCircle2 /> Aprovar e publicar
+            <CheckCircle2 /> Publicar
           </Button>
         </>
       );
@@ -396,11 +429,18 @@ export default function FluxosProcessos() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {(descartaVersao || (podeEditar && rascunho.alterado)) && (
+              <Button
+                disabled={ocupado}
+                onClick={
+                  descartaVersao ? () => setConfirmarDescartarVersao(true) : rascunho.descartar
+                }
+              >
+                <Undo2 /> Descartar
+              </Button>
+            )}
             {podeEditar && rascunho.alterado && (
               <>
-                <Button disabled={ocupado} onClick={rascunho.descartar}>
-                  <Undo2 /> Descartar
-                </Button>
                 <Button variante="primario" disabled={ocupado} onClick={salvarAlteracoes}>
                   {isSalvando ? <Loader2 className="animate-spin" /> : <Save />}
                   Salvar
@@ -580,6 +620,21 @@ export default function FluxosProcessos() {
               selecionadoId={selecionadoId}
               busca={busca}
               onSelecionar={selecionar}
+              acoesRaiz={(g) => {
+                const inativo = linksPublicos.links.get(g.id)?.ativo === false;
+                const Icone = inativo ? Link2Off : Link2;
+                return (
+                  <button
+                    type="button"
+                    aria-label={`Link público de ${g.nome}`}
+                    title={inativo ? 'Link público desativado' : 'Link público'}
+                    onClick={() => setPastaDoLink(g)}
+                    className="shrink-0 rounded-md p-1.5 text-ds-fg-muted transition-colors hover:bg-ds-bg-subtle hover:text-ds-fg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+                  >
+                    <Icone className="h-4 w-4" aria-hidden />
+                  </button>
+                );
+              }}
             />
           </div>
         </section>
@@ -661,6 +716,40 @@ export default function FluxosProcessos() {
           setSelecionadoId(trocarPara);
           setTrocarPara(null);
         }}
+      />
+
+      <ConfirmDialog
+        aberto={confirmarPublicar}
+        onOpenChange={setConfirmarPublicar}
+        titulo={`Publicar a versão ${processo?.versao ?? ''}?`}
+        descricao="A versão passa a aparecer no link público da pasta e não pode mais ser alterada. Para mudar depois, crie uma nova versão."
+        rotuloConfirmar="Publicar"
+        processando={isMudandoStatus}
+        onConfirmar={async () => {
+          await executarAcao('publicar');
+          setConfirmarPublicar(false);
+        }}
+      />
+
+      <ConfirmDialog
+        aberto={confirmarDescartarVersao}
+        onOpenChange={setConfirmarDescartarVersao}
+        titulo={`Descartar a versão ${processo?.versao ?? ''}?`}
+        descricao={`O processo volta para a v${ultimaPublicada ?? ''} publicada e tudo o que foi feito nesta versão, salvo ou não, é perdido.`}
+        rotuloConfirmar="Descartar"
+        tom="perigo"
+        processando={isMudandoStatus}
+        onConfirmar={descartarVersao}
+      />
+
+      <LinkPublicoDialog
+        aberto={!!pastaDoLink}
+        onOpenChange={(aberto) => !aberto && setPastaDoLink(null)}
+        nomePasta={pastaDoLink?.nome ?? ''}
+        link={pastaDoLink ? linksPublicos.links.get(pastaDoLink.id) : undefined}
+        podeEditar={podeEditar}
+        alterando={linksPublicos.isAlterando}
+        onAlterar={(acao) => linksPublicos.alterar(pastaDoLink!.id, acao)}
       />
 
       <Dialog open={novoAberto} onOpenChange={setNovoAberto}>

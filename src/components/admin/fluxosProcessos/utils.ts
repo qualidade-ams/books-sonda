@@ -134,3 +134,7 @@ export function ordenarEtapas(nodes: NoFluxo[], edges: ArestaFluxo[]): NoFluxo[]
   nodes.filter((n) => n.type === 'tarefa' && !visitados.has(n.id)).forEach((n) => ordem.push(n));
   return ordem;
 }
+
+/** Endereço do link público de uma pasta principal (rota /publico/fluxos/:token) */
+export const urlLinkPublico = (token: string) =>
+  `${window.location.origin}/publico/fluxos/${token}`;

@@ -1,5 +1,5 @@
 // Árvore hierárquica de processos (dimensão → grupo → processo) com busca.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Workflow } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { GrupoArvore, Processo } from '@/types/fluxosProcessos';
@@ -11,6 +11,8 @@ interface ArvoreProcessosProps {
   selecionadoId: string | null;
   busca: string;
   onSelecionar: (id: string) => void;
+  /** Ações ao lado de cada pasta principal (ex.: link público) */
+  acoesRaiz?: (grupo: GrupoArvore) => ReactNode;
 }
 
 export function caminhoDoGrupo(
@@ -36,6 +38,7 @@ export function ArvoreProcessos({
   selecionadoId,
   busca,
   onSelecionar,
+  acoesRaiz,
 }: ArvoreProcessosProps) {
   const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
   const termo = busca.trim().toLowerCase();
@@ -60,18 +63,29 @@ export function ArvoreProcessos({
     const Seta = aberto ? ChevronDown : ChevronRight;
     const Pasta = aberto ? FolderOpen : Folder;
 
+    const botaoPasta = (
+      <button
+        type="button"
+        onClick={() => alternar(g.id)}
+        className="flex w-full min-w-0 items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-sm font-medium text-ds-fg transition-colors hover:bg-ds-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+        style={{ paddingLeft: nivel * 12 + 4 }}
+      >
+        <Seta className="h-3.5 w-3.5 shrink-0 text-ds-fg-muted" aria-hidden />
+        <Pasta className="h-4 w-4 shrink-0 text-ds-fg-accent" aria-hidden />
+        <span className="truncate">{g.nome}</span>
+      </button>
+    );
+
     return (
       <li key={g.id}>
-        <button
-          type="button"
-          onClick={() => alternar(g.id)}
-          className="flex w-full items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-sm font-medium text-ds-fg transition-colors hover:bg-ds-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
-          style={{ paddingLeft: nivel * 12 + 4 }}
-        >
-          <Seta className="h-3.5 w-3.5 shrink-0 text-ds-fg-muted" aria-hidden />
-          <Pasta className="h-4 w-4 shrink-0 text-ds-fg-accent" aria-hidden />
-          <span className="truncate">{g.nome}</span>
-        </button>
+        {nivel === 0 && acoesRaiz ? (
+          <div className="flex items-center gap-1">
+            {botaoPasta}
+            {acoesRaiz(g)}
+          </div>
+        ) : (
+          botaoPasta
+        )}
         {aberto && (
           <ul>
             {g.filhos.map((f) => renderGrupo(f, nivel + 1))}

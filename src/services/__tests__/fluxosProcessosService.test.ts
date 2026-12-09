@@ -347,3 +347,145 @@ describe('FluxosProcessosService anexos', () => {
     expect(createSignedUrl).toHaveBeenCalledWith('p-1/abc/a.pdf', 60);
   });
 });
+
+describe('FluxosProcessosService link público', () => {
+  const TOKEN = '0123456789abcdef0123456789abcdef';
+  const publico = {
+    raiz: { id: 'g-raiz', nome: 'Raiz' },
+    grupos: [
+      { id: 'g-folha-b', pai_id: 'g-raiz', nome: 'B', ordem: 1 },
+      { id: 'g-sub', pai_id: 'g-folha-a', nome: 'Sub', ordem: 0 },
+      { id: 'g-folha-a', pai_id: 'g-raiz', nome: 'A', ordem: 0 },
+    ],
+    cargos: [{ id: 'c-1', nome: 'Analista' }],
+    processos: [
+      {
+        id: 'p-2',
+        grupo_id: 'g-folha-a',
+        ordem: 1,
+        versao: '1.1',
+        publicado_em: '2026-12-05T12:00:00+00:00',
+        codigo: null,
+        nome: 'Sem código',
+        dono_cargo_id: null,
+        objetivo: 'Obj',
+        escopo: '',
+        gatilho: '',
+        indicadores: ['SLA'],
+        regras: [],
+      },
+    ],
+  };
+
+  it('carrega a pasta pelo token: subpastas em árvore, cargos e processos publicados', async () => {
+    const fake = cenario({ processos_publico: () => publico });
+    const estrutura = await new FluxosProcessosService(fake as any).carregarPublico(TOKEN);
+
+    expect(fake.chamadasRpc).toEqual([{ nome: 'processos_publico', args: { p_token: TOKEN } }]);
+    expect(estrutura.raiz).toEqual({ id: 'g-raiz', nome: 'Raiz' });
+    expect(estrutura.grupos).toEqual([
+      { id: 'g-folha-a', nome: 'A', filhos: [{ id: 'g-sub', nome: 'Sub', filhos: [] }] },
+      { id: 'g-folha-b', nome: 'B', filhos: [] },
+    ]);
+    expect(estrutura.cargos).toEqual([{ id: 'c-1', nome: 'Analista' }]);
+    expect(estrutura.processos).toEqual([
+      {
+        id: 'p-2',
+        codigo: '',
+        nome: 'Sem código',
+        grupoId: 'g-folha-a',
+        status: 'publicado',
+        versao: '1.1',
+        donoCargoId: '',
+        objetivo: 'Obj',
+        escopo: '',
+        gatilho: '',
+        indicadores: ['SLA'],
+        regras: [],
+        atualizadoEm: '2026-12-05T12:00:00+00:00',
+        atualizadoPor: null,
+      },
+    ]);
+  });
+
+  it('token inexistente ou desativado devolve nulo', async () => {
+    const fake = cenario({ processos_publico: () => null });
+    expect(await new FluxosProcessosService(fake as any).carregarPublico(TOKEN)).toBeNull();
+  });
+
+  it('erro da leitura pública vira mensagem em português', async () => {
+    const fake = cenario();
+    await expect(new FluxosProcessosService(fake as any).carregarPublico(TOKEN)).rejects.toThrow(
+      'Falha ao carregar os processos: Função processos_publico não existe'
+    );
+  });
+
+  it('detalhe público traz versão, fluxo e mapa do processo', async () => {
+    const fluxo = { nodes: [{ id: 't1' }], edges: [] };
+    const fake = cenario({
+      processos_publico_detalhe: () => ({ versao: '1.1', fluxo, mapa_mental: null }),
+    });
+    const detalhe = await new FluxosProcessosService(fake as any).carregarDetalhePublico(
+      TOKEN,
+      'p-2'
+    );
+    expect(fake.chamadasRpc).toEqual([
+      { nome: 'processos_publico_detalhe', args: { p_token: TOKEN, p_processo_id: 'p-2' } },
+    ]);
+    expect(detalhe).toEqual({ versao: '1.1', fluxo, mapaMental: null });
+  });
+
+  it('detalhe de processo fora da pasta devolve nulo', async () => {
+    const fake = cenario({ processos_publico_detalhe: () => null });
+    expect(
+      await new FluxosProcessosService(fake as any).carregarDetalhePublico(TOKEN, 'p-x')
+    ).toBeNull();
+  });
+
+  it('lista os links das pastas principais', async () => {
+    const fake = criarSupabaseEmMemoria({
+      processos_links_publicos: [
+        { grupo_id: 'g-raiz', token: TOKEN, ativo: true, created_by: U1 },
+        { grupo_id: 'g-outra', token: 'f'.repeat(32), ativo: false, created_by: U1 },
+      ],
+    });
+    expect(await new FluxosProcessosService(fake as any).listarLinksPublicos()).toEqual([
+      { grupoId: 'g-raiz', token: TOKEN, ativo: true },
+      { grupoId: 'g-outra', token: 'f'.repeat(32), ativo: false },
+    ]);
+  });
+
+  it('desativa, reativa ou troca o link pela função do banco', async () => {
+    const fake = cenario({
+      processos_link_publico_alterar: (args) => ({
+        grupo_id: args.p_grupo_id,
+        token: 'a'.repeat(32),
+        ativo: true,
+      }),
+    });
+    const link = await new FluxosProcessosService(fake as any).alterarLinkPublico(
+      'g-raiz',
+      'regenerar'
+    );
+    expect(fake.chamadasRpc).toEqual([
+      {
+        nome: 'processos_link_publico_alterar',
+        args: { p_grupo_id: 'g-raiz', p_acao: 'regenerar' },
+      },
+    ]);
+    expect(link).toEqual({ grupoId: 'g-raiz', token: 'a'.repeat(32), ativo: true });
+  });
+
+  it('erro ao alterar o link', async () => {
+    const fake = cenario();
+    fake.rpc = async () => ({
+      data: null,
+      error: { message: 'Sem permissão para alterar o link público.' },
+    });
+    await expect(
+      new FluxosProcessosService(fake as any).alterarLinkPublico('g-raiz', 'desativar')
+    ).rejects.toThrow(
+      'Falha ao alterar o link público: Sem permissão para alterar o link público.'
+    );
+  });
+});

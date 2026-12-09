@@ -69,6 +69,8 @@ const DETALHE: DetalheProcesso = {
   atualizadoEm: '2026-12-08T10:00:00+00:00',
 };
 
+let detalheAtual = DETALHE;
+
 const hook = {
   grupos: GRUPOS,
   cargos: [],
@@ -83,11 +85,18 @@ const hook = {
   mudarStatus: vi.fn(),
   isMudandoStatus: false,
 };
+const TOKEN = '0123456789abcdef0123456789abcdef';
+const links = {
+  links: new Map([['g1', { grupoId: 'g1', token: TOKEN, ativo: true }]]),
+  alterar: vi.fn().mockResolvedValue(undefined),
+  isAlterando: false,
+};
 vi.mock('@/hooks/useFluxosProcessos', () => ({
   CHAVE_FLUXOS_PROCESSOS: 'fluxos-processos',
   useFluxosProcessos: () => hook,
+  useLinksPublicos: () => links,
   useDetalheProcesso: (id: string | null) => ({
-    detalhe: id ? DETALHE : null,
+    detalhe: id ? detalheAtual : null,
     isLoading: false,
     error: null,
   }),
@@ -111,6 +120,7 @@ describe('FluxosProcessos (design system novo)', () => {
     permissoes = ['fluxos_processos:edit'];
     hook.isLoading = false;
     hook.error = null;
+    detalheAtual = DETALHE;
   });
 
   it('usa a raiz do design system novo, com o título na faixa do topo', () => {
@@ -157,6 +167,65 @@ describe('FluxosProcessos (design system novo)', () => {
     permissoes = ['fluxos_processos:view'];
     renderizar();
     expect(screen.queryByRole('button', { name: /Novo processo/i })).toBeNull();
+  });
+
+  it('pasta principal tem o link público; quem só visualiza vê e copia, sem alterar', () => {
+    permissoes = ['fluxos_processos:view'];
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: 'Link público de Sonda - Sustentação' }));
+    const dialogo = screen.getByRole('dialog', { name: /Link público · Sonda - Sustentação/ });
+    expect(within(dialogo).getByLabelText('Link público')).toHaveValue(
+      `${window.location.origin}/publico/fluxos/${TOKEN}`
+    );
+    expect(within(dialogo).queryByRole('button', { name: 'Desativar link' })).toBeNull();
+  });
+
+  it('quem edita desativa o link da pasta', () => {
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: 'Link público de Sonda - Sustentação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Desativar link' }));
+    expect(links.alterar).toHaveBeenCalledWith('g1', 'desativar');
+  });
+
+  it('rascunho é publicado direto, sem enviar para revisão, depois de confirmar', async () => {
+    hook.mudarStatus.mockResolvedValue(undefined);
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: /Coordenador/ }));
+    expect(screen.queryByRole('button', { name: /Enviar para revisão/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    const confirmacao = await screen.findByRole('alertdialog');
+    expect(within(confirmacao).getByText(/link público/)).toBeInTheDocument();
+    expect(hook.mudarStatus).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(hook.mudarStatus).toHaveBeenCalledWith('p3', 'publicar'));
+  });
+
+  it('rascunho de nova versão tem um só Descartar, que volta à última publicada depois de confirmar', async () => {
+    hook.mudarStatus.mockReset().mockResolvedValue(undefined);
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: /Coordenador/ }));
+
+    expect(screen.getAllByRole('button', { name: /Descartar/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    const confirmacao = await screen.findByRole('alertdialog');
+    expect(within(confirmacao).getByText(/v1\.0/)).toBeInTheDocument();
+    expect(hook.mudarStatus).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirmacao).getByRole('button', { name: 'Descartar' }));
+    await waitFor(() => expect(hook.mudarStatus).toHaveBeenCalledWith('p3', 'descartar_versao'));
+  });
+
+  it('rascunho que nunca foi publicado, sem alterações, não tem Descartar', () => {
+    detalheAtual = {
+      ...DETALHE,
+      versoes: [{ ...DETALHE.versoes[0], versao: '0.1', status: 'rascunho' }],
+    };
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: /Coordenador/ }));
+    expect(screen.getByRole('button', { name: 'Publicar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Descartar/ })).toBeNull();
   });
 
   it('com erro ao carregar, avisa e permite tentar de novo', () => {
