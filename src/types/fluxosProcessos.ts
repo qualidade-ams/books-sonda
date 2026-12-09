@@ -17,7 +17,8 @@ export type TipoNo =
 export type PosicaoRotulo = 'acima' | 'esquerda' | 'abaixo' | 'direita';
 
 /** Ação do fluxo de aprovação (processo_mudar_status) */
-export type AcaoStatusProcesso = 'enviar_revisao' | 'devolver' | 'publicar' | 'nova_versao';
+export type AcaoStatusProcesso =
+  'enviar_revisao' | 'devolver' | 'publicar' | 'nova_versao' | 'descartar_versao';
 
 export interface CargoProcesso {
   id: string;
@@ -136,4 +137,27 @@ export interface NovoProcessoInput {
   nome: string;
   grupoId: string;
   donoCargoId: string;
+}
+
+/** Link público de uma pasta principal (sem login, só leitura) */
+export type AcaoLinkPublico = 'desativar' | 'ativar' | 'regenerar';
+
+export interface LinkPublicoPasta {
+  grupoId: string;
+  token: string;
+  ativo: boolean;
+}
+
+/** O que o link público mostra: a pasta, as subpastas e os processos na última versão publicada */
+export interface EstruturaPublica {
+  raiz: { id: string; nome: string };
+  grupos: GrupoArvore[];
+  cargos: CargoProcesso[];
+  processos: Processo[];
+}
+
+export interface DetalhePublico {
+  versao: string;
+  fluxo: FluxoProcesso;
+  mapaMental: NoMapa | null;
 }

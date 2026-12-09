@@ -175,13 +175,13 @@ BEGIN
   -- -------------------------------------------------------------------
   -- 3. Aprovação
   -- -------------------------------------------------------------------
-  -- Transição inválida
+  -- Transição inválida (publicar direto do rascunho vale desde 20261212000002)
   v_falhou := false;
   BEGIN
-    PERFORM processo_mudar_status(v_processo, 'publicar', NULL);
+    PERFORM processo_mudar_status(v_processo, 'devolver', NULL);
   EXCEPTION WHEN OTHERS THEN v_falhou := true;
   END;
-  IF NOT v_falhou THEN RAISE EXCEPTION 'Rascunho publicado sem passar pela revisão'; END IF;
+  IF NOT v_falhou THEN RAISE EXCEPTION 'Rascunho devolvido sem estar em revisão'; END IF;
 
   PERFORM processo_mudar_status(v_processo, 'enviar_revisao', NULL);
   SELECT * INTO v_r FROM processos WHERE id = v_processo;

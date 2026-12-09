@@ -7,13 +7,17 @@
 import { supabase } from '@/integrations/supabase/client';
 import { dadosProcessoSchema, novoProcessoSchema } from '@/schemas/fluxosProcessosSchemas';
 import type {
+  AcaoLinkPublico,
   AcaoStatusProcesso,
   AnexoEtapa,
   CargoProcesso,
   DetalheProcesso,
+  DetalhePublico,
   EstruturaProcessos,
+  EstruturaPublica,
   FluxoProcesso,
   GrupoArvore,
+  LinkPublicoPasta,
   NovoProcessoInput,
   Processo,
   SalvarProcessoInput,
@@ -57,13 +61,40 @@ interface LinhaProcesso {
   updated_by: string | null;
 }
 
-function montarArvore(linhas: LinhaGrupo[]): GrupoArvore[] {
+interface LinhaProcessoPublico {
+  id: string;
+  grupo_id: string;
+  versao: string;
+  publicado_em: string;
+  codigo: string | null;
+  nome: string;
+  dono_cargo_id: string | null;
+  objetivo: string;
+  escopo: string;
+  gatilho: string;
+  indicadores: string[];
+  regras: string[];
+}
+
+interface LinhaLink {
+  grupo_id: string;
+  token: string;
+  ativo: boolean;
+}
+
+const paraLink = (l: LinhaLink): LinkPublicoPasta => ({
+  grupoId: l.grupo_id,
+  token: l.token,
+  ativo: l.ativo,
+});
+
+function montarArvore(linhas: LinhaGrupo[], raiz: string | null = null): GrupoArvore[] {
   const ordenadas = [...linhas].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
   const filhosDe = (pai: string | null): GrupoArvore[] =>
     ordenadas
       .filter((g) => (g.pai_id ?? null) === pai)
       .map((g) => ({ id: g.id, nome: g.nome, filhos: filhosDe(g.id) }));
-  return filhosDe(null);
+  return filhosDe(raiz);
 }
 
 /** "Manual do processo.pdf" → "Manual_do_processo.pdf" (chave aceita pelo Storage) */
@@ -245,6 +276,74 @@ export class FluxosProcessosService {
       .createSignedUrl(caminho, VALIDADE_LINK_ANEXO_S);
     if (error) throw falha('abrir o anexo', error);
     return data.signedUrl;
+  }
+
+  /** Pasta do link público (sem login); nulo se o link não existe ou foi desativado */
+  async carregarPublico(token: string): Promise<EstruturaPublica | null> {
+    const { data, error } = await this.cliente.rpc('processos_publico', { p_token: token });
+    if (error) throw falha('carregar os processos', error);
+    if (!data) return null;
+    const d = data as unknown as {
+      raiz: EstruturaPublica['raiz'];
+      grupos: LinhaGrupo[];
+      cargos: CargoProcesso[];
+      processos: LinhaProcessoPublico[];
+    };
+    return {
+      raiz: d.raiz,
+      grupos: montarArvore(d.grupos ?? [], d.raiz.id),
+      cargos: d.cargos ?? [],
+      processos: (d.processos ?? []).map((p): Processo => ({
+        id: p.id,
+        codigo: p.codigo ?? '',
+        nome: p.nome,
+        grupoId: p.grupo_id,
+        status: 'publicado',
+        versao: p.versao,
+        donoCargoId: p.dono_cargo_id ?? '',
+        objetivo: p.objetivo ?? '',
+        escopo: p.escopo ?? '',
+        gatilho: p.gatilho ?? '',
+        indicadores: p.indicadores ?? [],
+        regras: p.regras ?? [],
+        atualizadoEm: p.publicado_em,
+        atualizadoPor: null,
+      })),
+    };
+  }
+
+  /** Fluxo e mapa do processo no link público; nulo se não é da pasta ou não está publicado */
+  async carregarDetalhePublico(token: string, processoId: string): Promise<DetalhePublico | null> {
+    const { data, error } = await this.cliente.rpc('processos_publico_detalhe', {
+      p_token: token,
+      p_processo_id: processoId,
+    });
+    if (error) throw falha('carregar o processo', error);
+    if (!data) return null;
+    const d = data as unknown as {
+      versao: string;
+      fluxo: FluxoProcesso | null;
+      mapa_mental: DetalhePublico['mapaMental'];
+    };
+    return { versao: d.versao, fluxo: d.fluxo ?? FLUXO_VAZIO, mapaMental: d.mapa_mental ?? null };
+  }
+
+  async listarLinksPublicos(): Promise<LinkPublicoPasta[]> {
+    const { data, error } = await this.cliente
+      .from('processos_links_publicos')
+      .select('grupo_id, token, ativo');
+    if (error) throw falha('carregar os links públicos', error);
+    return ((data ?? []) as LinhaLink[]).map(paraLink);
+  }
+
+  /** Desativa, reativa ou troca o link (o antigo para de abrir) */
+  async alterarLinkPublico(grupoId: string, acao: AcaoLinkPublico): Promise<LinkPublicoPasta> {
+    const { data, error } = await this.cliente.rpc('processos_link_publico_alterar', {
+      p_grupo_id: grupoId,
+      p_acao: acao,
+    });
+    if (error) throw falha('alterar o link público', error);
+    return paraLink(data as unknown as LinhaLink);
   }
 }
 

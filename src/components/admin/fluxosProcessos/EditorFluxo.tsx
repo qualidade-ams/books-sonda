@@ -1,6 +1,7 @@
 // Canvas do fluxo (estilo Figma): barra inferior com elementos arrastáveis, conexões, zoom/pan, minimapa e painel de documentação.
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -28,6 +29,7 @@ import {
   type NodePositionChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { createPortal } from 'react-dom';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -43,6 +45,7 @@ import {
   CircleDot,
   Diamond,
   Hand,
+  HelpCircle,
   Lock,
   Map,
   Maximize2,
@@ -57,7 +60,11 @@ import {
   Square,
   StopCircle,
   Undo2,
+  Wand2,
   Workflow,
+  ZoomIn,
+  ZoomOut,
+  Scan,
 } from 'lucide-react';
 import { Button } from '@/components/ds/Button';
 import { EmptyState } from '@/components/ds/EmptyState';
@@ -77,13 +84,16 @@ import {
   alinharNos,
   caixaDoNo,
   calcularGuias,
+  manterEncaixeAoSoltar,
   distribuirNos,
   nosAlinhaveis,
   type EixoDistribuicao,
   type Guia,
   type ModoAlinhamento,
 } from './alinhamento';
+import { AtalhosTeclado } from './AtalhosTeclado';
 import { ContextoCriarProximo, ContextoSomenteLeitura, TIPOS_NO } from './NosBpmn';
+import { alinharAutomaticamente } from './organizacao';
 import { PainelPropriedades } from './PainelPropriedades';
 import { ajustarRaias } from './raias';
 import { useHistorico } from './useHistorico';
@@ -269,6 +279,8 @@ interface EditorFluxoProps {
   cargos: CargoProcesso[];
   fluxo: FluxoProcesso;
   somenteLeitura: boolean;
+  /** Link público: sem o aviso de "Nova versão" (o visitante não edita) */
+  semAvisoLeitura?: boolean;
   onFluxoChange: (atualizar: (fluxo: FluxoProcesso) => FluxoProcesso) => void;
   onAlterarProcesso: (campos: Partial<Processo>) => void;
   onAbrirProcesso: (id: string) => void;
@@ -282,12 +294,13 @@ function Canvas({
   cargos,
   fluxo,
   somenteLeitura,
+  semAvisoLeitura = false,
   onFluxoChange,
   onAlterarProcesso,
   onAbrirProcesso,
   capturaRef,
 }: EditorFluxoProps) {
-  const { screenToFlowPosition, fitView, getNodes } = useReactFlow();
+  const { screenToFlowPosition, fitView, getNodes, zoomIn, zoomOut } = useReactFlow();
   const areaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -299,12 +312,19 @@ function Canvas({
   }, [capturaRef, getNodes]);
   const [telaCheia, setTelaCheia] = useState(false);
   const [guias, setGuias] = useState<Guia[]>([]);
+  const ultimoEncaixe = useRef<{ id: string; x: number; y: number } | null>(null);
   // Seta = clique/arrasto seleciona (Espaço segurado move o canvas); Mão = arrasto move o canvas.
   const [modo, setModo] = useState<'seta' | 'mao'>('seta');
   // Minimapa começa minimizado (pedido de 08/12/2026)
   const [minimapaAberto, setMinimapaAberto] = useState(false);
   // Painel de propriedades fechado por padrão: abre pelo botão ou com duplo clique num elemento.
   const [painelAberto, setPainelAberto] = useState(false);
+  const [atalhosAbertos, setAtalhosAbertos] = useState(false);
+  // Só leitura: a seleção fica aqui, porque quem só visualiza não grava mudanças no fluxo
+  const [selecaoLeitura, setSelecaoLeitura] = useState<{
+    tipo: 'no' | 'aresta';
+    id: string;
+  } | null>(null);
   const emRedimensionamento = useRef(false);
   const { registrar, desfazer, refazer, podeDesfazer, podeRefazer } = useHistorico(
     fluxo,
@@ -344,11 +364,31 @@ function Canvas({
     return () => window.removeEventListener('keydown', atalhos);
   }, [somenteLeitura, desfazer, refazer]);
 
-  const todosSelecionados = fluxo.nodes.filter((n) => n.selected);
-  const selecionados = nosAlinhaveis(fluxo.nodes);
+  const nodesExibidos = useMemo(
+    () =>
+      somenteLeitura
+        ? fluxo.nodes.map((n) => ({
+            ...n,
+            selected: selecaoLeitura?.tipo === 'no' && n.id === selecaoLeitura.id,
+          }))
+        : fluxo.nodes,
+    [somenteLeitura, fluxo.nodes, selecaoLeitura]
+  );
+  const edgesExibidas = useMemo(
+    () =>
+      somenteLeitura
+        ? fluxo.edges.map((e) => ({
+            ...e,
+            selected: selecaoLeitura?.tipo === 'aresta' && e.id === selecaoLeitura.id,
+          }))
+        : fluxo.edges,
+    [somenteLeitura, fluxo.edges, selecaoLeitura]
+  );
+  const todosSelecionados = nodesExibidos.filter((n) => n.selected);
+  const selecionados = nosAlinhaveis(nodesExibidos);
   const noSelecionado = todosSelecionados.length === 1 ? todosSelecionados[0] : undefined;
   const arestaSelecionada =
-    todosSelecionados.length === 0 ? fluxo.edges.find((e) => e.selected) : undefined;
+    todosSelecionados.length === 0 ? edgesExibidas.find((e) => e.selected) : undefined;
 
   // Guias inteligentes: ao arrastar um único nó, encaixa nas bordas/centros dos demais (como no Figma).
   const aplicarGuias = (mudancas: NodeChange<NoFluxo>[], nodes: NoFluxo[]) => {
@@ -357,7 +397,9 @@ function Canvas({
     );
     if (arrastando.length !== 1) {
       if (guias.length) setGuias([]);
-      return mudancas;
+      const finais = manterEncaixeAoSoltar(mudancas, ultimoEncaixe.current);
+      if (mudancas.some((m) => m.type === 'position' && !m.dragging)) ultimoEncaixe.current = null;
+      return finais;
     }
     const mudanca = arrastando[0];
     const no = nodes.find((n) => n.id === mudanca.id);
@@ -367,15 +409,22 @@ function Canvas({
     const outras = nodes.filter((n) => n.id !== no.id && n.type !== 'raia').map(caixaDoNo);
     const resultado = calcularGuias(arrastada, outras);
     setGuias(resultado.guias);
+    ultimoEncaixe.current = { id: no.id, x: resultado.x, y: resultado.y };
     return mudancas.map((m) =>
       m === mudanca ? { ...m, position: { x: resultado.x, y: resultado.y } } : m
     );
   };
 
   useEffect(() => {
-    const sair = (e: KeyboardEvent) => e.key === 'Escape' && setTelaCheia(false);
-    window.addEventListener('keydown', sair);
-    return () => window.removeEventListener('keydown', sair);
+    const teclas = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTelaCheia(false);
+      const alvo = e.target as HTMLElement | null;
+      const digitando =
+        alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.isContentEditable);
+      if (e.key === '?' && !digitando) setAtalhosAbertos(true);
+    };
+    window.addEventListener('keydown', teclas);
+    return () => window.removeEventListener('keydown', teclas);
   }, []);
 
   useEffect(() => {
@@ -509,7 +558,7 @@ function Canvas({
 
   const vazio = fluxo.nodes.length === 0;
 
-  return (
+  const editor = (
     <ContextoSomenteLeitura.Provider value={somenteLeitura}>
       <ContextoCriarProximo.Provider value={somenteLeitura ? null : criarProximo}>
         <div
@@ -527,8 +576,8 @@ function Canvas({
             onDrop={aoSoltar}
           >
             <ReactFlow
-              nodes={fluxo.nodes}
-              edges={fluxo.edges}
+              nodes={nodesExibidos}
+              edges={edgesExibidas}
               nodeTypes={TIPOS_NO}
               onNodesChange={(mudancas) => {
                 const ajustadas = aplicarGuias(mudancas, fluxo.nodes);
@@ -556,6 +605,25 @@ function Canvas({
               onNodeDragStart={() => registrar()}
               onSelectionDragStart={() => registrar()}
               onNodeDoubleClick={() => setPainelAberto(true)}
+              onNodeClick={
+                somenteLeitura
+                  ? (_, n) => {
+                      // A raia cobre o fundo: clicar nela é como clicar no vazio
+                      if (n.type === 'raia') return setSelecaoLeitura(null);
+                      setSelecaoLeitura({ tipo: 'no', id: n.id });
+                      setPainelAberto(true);
+                    }
+                  : undefined
+              }
+              onEdgeClick={
+                somenteLeitura
+                  ? (_, e) => {
+                      setSelecaoLeitura({ tipo: 'aresta', id: e.id });
+                      setPainelAberto(true);
+                    }
+                  : undefined
+              }
+              onPaneClick={somenteLeitura ? () => setSelecaoLeitura(null) : undefined}
               onEdgeDoubleClick={() => setPainelAberto(true)}
               onNodeDragStop={() => {
                 setGuias([]);
@@ -574,9 +642,9 @@ function Canvas({
               nodesConnectable={!somenteLeitura}
               deleteKeyCode={somenteLeitura ? null : ['Backspace', 'Delete']}
               elevateNodesOnSelect={false}
-              panOnDrag={modo === 'mao' ? true : [1, 2]}
+              panOnDrag={somenteLeitura || modo === 'mao' ? true : [1, 2]}
               panActivationKeyCode="Space"
-              selectionOnDrag={modo === 'seta'}
+              selectionOnDrag={!somenteLeitura && modo === 'seta'}
               selectionMode={SelectionMode.Partial}
               className="[&_.react-flow__node.draggable]:cursor-default [&_.react-flow__node.dragging]:cursor-grabbing [&_.react-flow__pane.selection]:cursor-default"
               snapToGrid
@@ -593,11 +661,13 @@ function Canvas({
                 size={1}
                 color="var(--ds-border)"
               />
-              <Controls
-                showInteractive={false}
-                position="bottom-left"
-                className="!overflow-hidden !rounded-lg !border !border-ds-border !shadow-[var(--ds-shadow-sm)] [&_button]:!border-ds-border [&_button]:!bg-ds-bg-raised [&_button]:!fill-ds-fg-secondary [&_button:hover]:!bg-ds-accent-subtle"
-              />
+              {!somenteLeitura && (
+                <Controls
+                  showInteractive={false}
+                  position="bottom-left"
+                  className="!overflow-hidden !rounded-lg !border !border-ds-border !shadow-[var(--ds-shadow-sm)] [&_button]:!border-ds-border [&_button]:!bg-ds-bg-raised [&_button]:!fill-ds-fg-secondary [&_button:hover]:!bg-ds-accent-subtle"
+                />
+              )}
               {minimapaAberto ? (
                 <>
                   <MiniMap
@@ -636,7 +706,7 @@ function Canvas({
                 </Panel>
               )}
 
-              {somenteLeitura && (
+              {somenteLeitura && !semAvisoLeitura && (
                 <Panel position="top-left">
                   <div className="flex items-center gap-2 rounded-lg border border-ds-border bg-ds-bg-raised px-3 py-2 text-xs text-ds-fg-secondary shadow-[var(--ds-shadow-sm)]">
                     <Lock className="h-3.5 w-3.5" />
@@ -690,6 +760,28 @@ function Canvas({
                 ))}
               </ViewportPortal>
 
+              {somenteLeitura && (
+                <Panel position="bottom-center">
+                  <div className="flex items-center gap-0.5 rounded-lg border border-ds-border bg-ds-bg-raised p-1 shadow-[var(--ds-shadow-sm)]">
+                    <BotaoFerramenta
+                      rotulo="Aproximar"
+                      icone={ZoomIn}
+                      onClick={() => zoomIn({ duration: 200 })}
+                    />
+                    <BotaoFerramenta
+                      rotulo="Afastar"
+                      icone={ZoomOut}
+                      onClick={() => zoomOut({ duration: 200 })}
+                    />
+                    <BotaoFerramenta
+                      rotulo="Ajustar à tela"
+                      icone={Scan}
+                      onClick={() => fitView({ padding: 0.15, duration: 200 })}
+                    />
+                  </div>
+                </Panel>
+              )}
+
               {!somenteLeitura && (
                 <Panel position="bottom-center">
                   <div className="flex items-center gap-0.5 rounded-lg border border-ds-border bg-ds-bg-raised p-1 shadow-[var(--ds-shadow-sm)]">
@@ -734,11 +826,30 @@ function Canvas({
                       disabled={!podeRefazer}
                       onClick={refazer}
                     />
+                    <span className="mx-0.5 h-5 w-px bg-ds-border" />
+                    <BotaoFerramenta
+                      rotulo="Alinhar automaticamente (Ctrl+Z desfaz)"
+                      icone={Wand2}
+                      disabled={vazio}
+                      onClick={() => {
+                        mudar(alinharAutomaticamente);
+                        window.setTimeout(() => fitView({ padding: 0.15, duration: 200 }), 50);
+                      }}
+                    />
                   </div>
                 </Panel>
               )}
 
               <Panel position="top-right" className="flex gap-2">
+                <button
+                  type="button"
+                  aria-label="Atalhos de teclado"
+                  title="Atalhos de teclado (?)"
+                  onClick={() => setAtalhosAbertos(true)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-ds-border bg-ds-bg-raised text-ds-fg-secondary shadow-[var(--ds-shadow-sm)] transition-colors hover:bg-ds-accent-subtle hover:text-ds-fg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+                >
+                  <HelpCircle className="h-4 w-4" aria-hidden />
+                </button>
                 <Button
                   tamanho="sm"
                   className="bg-ds-bg-raised shadow-[var(--ds-shadow-sm)]"
@@ -836,8 +947,24 @@ function Canvas({
           )}
         </div>
       </ContextoCriarProximo.Provider>
+      <AtalhosTeclado
+        aberto={atalhosAbertos}
+        onOpenChange={setAtalhosAbertos}
+        edicao={!somenteLeitura}
+      />
     </ContextoSomenteLeitura.Provider>
   );
+
+  // Tela cheia vai direto para o body: um bloco animado em volta (transform) prenderia o
+  // "fixed inset-0" no tamanho do bloco. O data-ds="v2" leva os tokens do DS junto.
+  return telaCheia
+    ? createPortal(
+        <div data-ds="v2" className="font-ds-sans text-sm text-ds-fg">
+          {editor}
+        </div>,
+        document.body
+      )
+    : editor;
 }
 
 export function EditorFluxo(props: EditorFluxoProps) {
