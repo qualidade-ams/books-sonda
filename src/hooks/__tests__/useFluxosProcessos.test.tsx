@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useDetalheProcesso, useFluxosProcessos } from '../useFluxosProcessos';
+import {
+  useDetalheProcesso,
+  useDetalhePublico,
+  useFluxosProcessos,
+  useLinksPublicos,
+  useProcessosPublicos,
+} from '../useFluxosProcessos';
 import { fluxosProcessosService } from '@/services/fluxosProcessosService';
 
 const toast = vi.fn();
@@ -17,6 +23,10 @@ vi.mock('@/services/fluxosProcessosService', () => ({
     mudarStatus: vi.fn(),
     enviarAnexo: vi.fn(),
     linkDoAnexo: vi.fn(),
+    carregarPublico: vi.fn(),
+    carregarDetalhePublico: vi.fn(),
+    listarLinksPublicos: vi.fn(),
+    alterarLinkPublico: vi.fn(),
   },
 }));
 
@@ -142,7 +152,7 @@ describe('useFluxosProcessos', () => {
       await result.current.mudarStatus('p-1', 'publicar');
     });
     expect(service.mudarStatus).toHaveBeenCalledWith('p-1', 'publicar', undefined);
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Aprovado e publicado' }));
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Publicado' }));
   });
 
   it('erro ao mudar status avisa', async () => {
@@ -224,5 +234,96 @@ describe('useDetalheProcesso', () => {
     expect(result.current.detalhe).toBeNull();
     expect(result.current.isLoading).toBe(false);
     expect(service.carregarDetalhe).not.toHaveBeenCalled();
+  });
+});
+
+const TOKEN = '0123456789abcdef0123456789abcdef';
+
+describe('useProcessosPublicos', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('carrega a pasta do link', async () => {
+    const publica = { raiz: { id: 'r', nome: 'Raiz' }, grupos: [], cargos: [], processos: [] };
+    service.carregarPublico.mockResolvedValue(publica);
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useProcessosPublicos(TOKEN), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(service.carregarPublico).toHaveBeenCalledWith(TOKEN);
+    expect(result.current.estrutura).toEqual(publica);
+    expect(result.current.indisponivel).toBe(false);
+  });
+
+  it('link inexistente ou desativado fica indisponível', async () => {
+    service.carregarPublico.mockResolvedValue(null);
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useProcessosPublicos(TOKEN), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.estrutura).toBeNull();
+    expect(result.current.indisponivel).toBe(true);
+  });
+});
+
+describe('useDetalhePublico', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('carrega o processo escolhido no link', async () => {
+    const d = { versao: '1.0', fluxo: { nodes: [], edges: [] }, mapaMental: null };
+    service.carregarDetalhePublico.mockResolvedValue(d);
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useDetalhePublico(TOKEN, 'p-1'), { wrapper });
+
+    await waitFor(() => expect(result.current.detalhe).toEqual(d));
+    expect(service.carregarDetalhePublico).toHaveBeenCalledWith(TOKEN, 'p-1');
+  });
+
+  it('sem processo escolhido não busca', () => {
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useDetalhePublico(TOKEN, null), { wrapper });
+    expect(result.current.isLoading).toBe(false);
+    expect(service.carregarDetalhePublico).not.toHaveBeenCalled();
+  });
+});
+
+describe('useLinksPublicos', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    service.listarLinksPublicos.mockResolvedValue([{ grupoId: 'g-1', token: TOKEN, ativo: true }]);
+  });
+
+  it('indexa os links pela pasta', async () => {
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useLinksPublicos(), { wrapper });
+
+    await waitFor(() => expect(result.current.links.get('g-1')).toBeDefined());
+    expect(result.current.links.get('g-1')).toEqual({ grupoId: 'g-1', token: TOKEN, ativo: true });
+  });
+
+  it('alterar chama o service, recarrega e avisa', async () => {
+    service.alterarLinkPublico.mockResolvedValue({ grupoId: 'g-1', token: TOKEN, ativo: false });
+    const { client, wrapper } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useLinksPublicos(), { wrapper });
+
+    await act(() => result.current.alterar('g-1', 'desativar'));
+    expect(service.alterarLinkPublico).toHaveBeenCalledWith('g-1', 'desativar');
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['fluxos-processos', 'links-publicos'] });
+    expect(toast).toHaveBeenCalledWith({ title: 'Link público desativado' });
+  });
+
+  it('erro ao alterar avisa', async () => {
+    service.alterarLinkPublico.mockRejectedValue(new Error('Sem permissão'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useLinksPublicos(), { wrapper });
+
+    await act(async () => {
+      await expect(result.current.alterar('g-1', 'regenerar')).rejects.toThrow('Sem permissão');
+    });
+    expect(toast).toHaveBeenCalledWith({
+      title: 'Erro ao alterar o link público',
+      description: 'Sem permissão',
+      variant: 'destructive',
+    });
   });
 });

@@ -47,6 +47,8 @@ const DeParaGrupos = telaSobDemanda(() => import('./pages/admin/DeParaGrupos'));
 const RamosAtividade = telaSobDemanda(() => import('./pages/admin/RamosAtividade'));
 const RegrasContagem = telaSobDemanda(() => import('./pages/admin/RegrasContagem'));
 const FluxosProcessos = telaSobDemanda(() => import('./pages/admin/FluxosProcessos'));
+// Link público de uma pasta de processos: sem login, sem menu (pode ir num iframe)
+const FluxosPublico = telaSobDemanda(() => import('./pages/publico/FluxosPublico'));
 const Empresas = telaSobDemanda(() => import('./pages/admin/Empresas'));
 const EmpresaDetalhe = telaSobDemanda(() => import('./pages/admin/EmpresaDetalhe'));
 const ControleBancosHoras = telaSobDemanda(() => import('./pages/admin/ControleBancosHoras'));
@@ -516,6 +518,9 @@ const App = () => (
 
                       {/* Rota dedicada para impressão/PDF - SEM MODAL */}
                       <Route path="/pdf/book/:id" element={<BookPrintView />} />
+
+                      {/* Link público de Fluxos de Processos (sem login, só leitura) */}
+                      <Route path="/publico/fluxos/:token" element={<FluxosPublico />} />
 
                       {/* Redirecionamento para dashboard se já autenticado */}
                       <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />

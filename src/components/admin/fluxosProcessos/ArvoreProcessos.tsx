@@ -1,5 +1,5 @@
 // Árvore hierárquica de processos (dimensão → grupo → processo) com busca.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Workflow } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { GrupoArvore, Processo } from '@/types/fluxosProcessos';
@@ -11,6 +11,8 @@ interface ArvoreProcessosProps {
   selecionadoId: string | null;
   busca: string;
   onSelecionar: (id: string) => void;
+  /** Ações ao lado de cada pasta principal (ex.: link público) */
+  acoesRaiz?: (grupo: GrupoArvore) => ReactNode;
 }
 
 export function caminhoDoGrupo(
@@ -36,6 +38,7 @@ export function ArvoreProcessos({
   selecionadoId,
   busca,
   onSelecionar,
+  acoesRaiz,
 }: ArvoreProcessosProps) {
   const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
   const termo = busca.trim().toLowerCase();
@@ -60,18 +63,29 @@ export function ArvoreProcessos({
     const Seta = aberto ? ChevronDown : ChevronRight;
     const Pasta = aberto ? FolderOpen : Folder;
 
+    const botaoPasta = (
+      <button
+        type="button"
+        onClick={() => alternar(g.id)}
+        className="flex w-full min-w-0 items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-sm font-medium text-ds-fg transition-colors hover:bg-ds-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+        style={{ paddingLeft: nivel * 12 + 4 }}
+      >
+        <Seta className="h-3.5 w-3.5 shrink-0 text-ds-fg-muted" aria-hidden />
+        <Pasta className="h-4 w-4 shrink-0 text-ds-fg-accent" aria-hidden />
+        <span className="truncate">{g.nome}</span>
+      </button>
+    );
+
     return (
       <li key={g.id}>
-        <button
-          type="button"
-          onClick={() => alternar(g.id)}
-          className="flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-sm font-medium text-gray-800 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
-          style={{ paddingLeft: nivel * 12 + 4 }}
-        >
-          <Seta className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-          <Pasta className="h-4 w-4 shrink-0 text-sonda-blue" />
-          <span className="truncate">{g.nome}</span>
-        </button>
+        {nivel === 0 && acoesRaiz ? (
+          <div className="flex items-center gap-1">
+            {botaoPasta}
+            {acoesRaiz(g)}
+          </div>
+        ) : (
+          botaoPasta
+        )}
         {aberto && (
           <ul>
             {g.filhos.map((f) => renderGrupo(f, nivel + 1))}
@@ -83,14 +97,14 @@ export function ArvoreProcessos({
                     type="button"
                     onClick={() => onSelecionar(p.id)}
                     className={cn(
-                      'flex w-full items-center gap-2 rounded-md py-1 pr-2 text-left text-sm transition-colors',
+                      'relative flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus',
                       p.id === selecionadoId
-                        ? 'bg-blue-50 font-medium text-sonda-blue dark:bg-gray-800'
-                        : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
+                        ? 'bg-ds-bg-selected font-medium text-ds-fg-accent'
+                        : 'text-ds-fg-secondary hover:bg-ds-bg-subtle hover:text-ds-fg'
                     )}
                     style={{ paddingLeft: (nivel + 1) * 12 + 22 }}
                   >
-                    <Workflow className="h-3.5 w-3.5 shrink-0" />
+                    <Workflow className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     <span className="flex-1 truncate">
                       {p.codigo} {p.nome}
                     </span>
@@ -109,7 +123,7 @@ export function ArvoreProcessos({
 
   if (termo && visiveis.length === 0) {
     return (
-      <p className="px-2 py-6 text-center text-sm text-gray-500">
+      <p className="px-2 py-6 text-center text-sm text-ds-fg-muted">
         Nenhum processo encontrado para “{busca}”.
       </p>
     );

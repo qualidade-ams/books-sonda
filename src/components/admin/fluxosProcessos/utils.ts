@@ -7,6 +7,7 @@ import type {
   StatusProcesso,
   TipoNo,
 } from '@/types/fluxosProcessos';
+import type { TomStatus } from '@/components/ds/horas';
 
 /** Fluxo sem o estado de tela do React Flow (seleção, arrasto e medidas): o que vai para o banco */
 export function fluxoParaGravar(fluxo: FluxoProcesso): FluxoProcesso {
@@ -32,17 +33,14 @@ export function mesmoFluxo(a: FluxoProcesso, b: FluxoProcesso): boolean {
   return JSON.stringify(fluxoParaGravar(a)) === JSON.stringify(fluxoParaGravar(b));
 }
 
+/** Rótulo, tom do selo (StatusBadge do DS v2) e cor do ponto na árvore de cada status */
 export const BADGE_STATUS: Record<
   StatusProcesso,
-  { classe: string; rotulo: string; ponto: string }
+  { tom: TomStatus; rotulo: string; ponto: string }
 > = {
-  rascunho: { classe: 'bg-gray-100 text-gray-800', rotulo: 'Rascunho', ponto: 'bg-gray-400' },
-  em_revisao: {
-    classe: 'bg-yellow-100 text-yellow-800',
-    rotulo: 'Em revisão',
-    ponto: 'bg-yellow-500',
-  },
-  publicado: { classe: 'bg-green-100 text-green-800', rotulo: 'Publicado', ponto: 'bg-green-500' },
+  rascunho: { tom: 'neutral', rotulo: 'Rascunho', ponto: 'bg-ds-fg-muted' },
+  em_revisao: { tom: 'warning', rotulo: 'Em revisão', ponto: 'bg-ds-warning-fg' },
+  publicado: { tom: 'success', rotulo: 'Publicado', ponto: 'bg-ds-success-fg' },
 };
 
 export const PAPEIS_RACI: {
@@ -136,3 +134,7 @@ export function ordenarEtapas(nodes: NoFluxo[], edges: ArestaFluxo[]): NoFluxo[]
   nodes.filter((n) => n.type === 'tarefa' && !visitados.has(n.id)).forEach((n) => ordem.push(n));
   return ordem;
 }
+
+/** Endereço do link público de uma pasta principal (rota /publico/fluxos/:token) */
+export const urlLinkPublico = (token: string) =>
+  `${window.location.origin}/publico/fluxos/${token}`;

@@ -17,7 +17,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { LayoutGrid, Plus, Sparkles } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ds/Button';
 import { cn } from '@/lib/utils';
 import type { CargoProcesso, FluxoProcesso, NoMapa, Processo } from '@/types/fluxosProcessos';
 import { cargosComPapel, nomeCargo, ordenarEtapas } from './utils';
@@ -25,7 +25,7 @@ import { cargosComPapel, nomeCargo, ordenarEtapas } from './utils';
 type Lado = 'centro' | 'direita' | 'esquerda';
 type NoMapaFlow = Node<{ rotulo: string; nivel: number; lado: Lado; cor: string }>;
 
-const CORES_RAMO = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#0891b2'];
+const CORES_RAMO = ['#006f7d', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#0891b2'];
 const LARGURA = (nivel: number) => (nivel === 0 ? 240 : nivel === 1 ? 180 : 220);
 const DISTANCIA = (nivel: number) => (nivel === 1 ? 200 : 440 + (nivel - 2) * 280);
 const GAP = 12;
@@ -133,7 +133,7 @@ function calcularLayout(raiz: NoMapa): { nodes: NoMapaFlow[]; edges: Edge[] } {
     type: 'mapa',
     position: { x: -LARGURA(0) / 2, y: -28 },
     deletable: false,
-    data: { rotulo: raiz.rotulo, nivel: 0, lado: 'centro', cor: '#2563eb' },
+    data: { rotulo: raiz.rotulo, nivel: 0, lado: 'centro', cor: '#006f7d' },
   });
 
   const metade = Math.ceil(raiz.filhos.length / 2);
@@ -193,12 +193,12 @@ function NoMapaMental({ id, data, selected }: NodeProps<NoMapaFlow>) {
       className={cn(
         'group relative',
         nivel === 0 &&
-          'rounded-xl bg-sonda-blue px-5 py-3 text-center text-base font-semibold text-white shadow-md',
+          'rounded-xl bg-ds-fg-accent px-5 py-3 text-center text-base font-semibold text-white shadow-md',
         nivel === 1 &&
-          'rounded-lg border-2 bg-white px-3 py-2 text-sm font-semibold shadow-sm dark:bg-gray-900',
+          'rounded-lg border-2 bg-ds-bg-raised px-3 py-2 text-sm font-semibold shadow-sm',
         nivel >= 2 &&
-          'rounded-md border border-l-4 border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-700 shadow-sm dark:bg-gray-900 dark:text-gray-200',
-        selected && 'ring-2 ring-sonda-blue ring-offset-2'
+          'rounded-md border border-l-4 border-ds-border bg-ds-bg-raised px-3 py-1.5 text-xs text-ds-fg-secondary shadow-sm',
+        selected && 'ring-2 ring-ds-accent ring-offset-2 ring-offset-ds-bg-raised'
       )}
       style={{
         width: LARGURA(nivel),
@@ -221,7 +221,7 @@ function NoMapaMental({ id, data, selected }: NodeProps<NoMapaFlow>) {
             }
             if (e.key === 'Escape') ctx.setEditandoId(null);
           }}
-          className="nodrag w-full resize-none rounded border border-sonda-blue bg-white p-1 text-xs text-gray-900 outline-none"
+          className="nodrag w-full resize-none rounded border border-ds-fg-accent bg-ds-bg-raised p-1 text-xs text-ds-fg outline-none"
         />
       ) : (
         <span className="leading-snug">{data.rotulo}</span>
@@ -233,7 +233,7 @@ function NoMapaMental({ id, data, selected }: NodeProps<NoMapaFlow>) {
           title="Adicionar tópico"
           onClick={() => ctx.adicionarFilho(id)}
           className={cn(
-            'nodrag absolute flex h-5 w-5 items-center justify-center rounded-full border border-gray-200 bg-white text-sonda-blue opacity-0 shadow-sm transition-opacity hover:bg-blue-50 group-hover:opacity-100',
+            'nodrag absolute flex h-5 w-5 items-center justify-center rounded-full border border-ds-border bg-ds-bg-raised text-ds-fg-accent opacity-0 shadow-sm transition-opacity hover:bg-ds-accent-subtle group-hover:opacity-100',
             lado === 'esquerda'
               ? '-left-7 top-1/2 -translate-y-1/2'
               : lado === 'direita'
@@ -326,32 +326,40 @@ function Canvas({ arvore, somenteLeitura, onChange, onRegerar }: MapaMentalProps
         minZoom={0.2}
         fitView
         fitViewOptions={{ padding: 0.1 }}
+        proOptions={{ hideAttribution: true }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="#d1d5db" />
-        <Controls showInteractive={false} position="bottom-left" />
+        <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="var(--ds-border)" />
+        <Controls
+          showInteractive={false}
+          position="bottom-left"
+          className="!overflow-hidden !rounded-lg !border !border-ds-border !shadow-[var(--ds-shadow-sm)] [&_button]:!border-ds-border [&_button]:!bg-ds-bg-raised [&_button]:!fill-ds-fg-secondary [&_button:hover]:!bg-ds-accent-subtle"
+        />
         <Panel position="top-right" className="flex gap-2">
           <Button
-            variant="outline"
-            size="sm"
-            className="bg-white"
+            tamanho="sm"
+            className="bg-ds-bg-raised shadow-[var(--ds-shadow-sm)]"
             onClick={() => {
               setNodes(layout.nodes);
               window.setTimeout(() => fitView({ padding: 0.1, duration: 200 }), 50);
             }}
           >
-            <LayoutGrid className="h-4 w-4 mr-2" />
+            <LayoutGrid />
             Reorganizar
           </Button>
           {!somenteLeitura && (
-            <Button variant="outline" size="sm" className="bg-white" onClick={onRegerar}>
-              <Sparkles className="h-4 w-4 mr-2" />
+            <Button
+              tamanho="sm"
+              className="bg-ds-bg-raised shadow-[var(--ds-shadow-sm)]"
+              onClick={onRegerar}
+            >
+              <Sparkles />
               Gerar a partir do fluxo
             </Button>
           )}
         </Panel>
         {!somenteLeitura && (
           <Panel position="bottom-center">
-            <p className="rounded-md bg-white/90 px-3 py-1 text-xs text-gray-500 shadow-sm">
+            <p className="rounded-md border border-ds-border bg-ds-bg-raised/90 px-3 py-1 text-xs text-ds-fg-muted shadow-sm">
               Duplo clique para editar · “+” para adicionar tópico · Delete para remover
             </p>
           </Panel>
@@ -363,7 +371,7 @@ function Canvas({ arvore, somenteLeitura, onChange, onRegerar }: MapaMentalProps
 
 export function MapaMental(props: MapaMentalProps) {
   return (
-    <div className="h-[680px] overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+    <div className="h-[680px] overflow-hidden rounded-xl border border-ds-border bg-ds-bg-raised shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)]">
       <ReactFlowProvider>
         <Canvas {...props} />
       </ReactFlowProvider>

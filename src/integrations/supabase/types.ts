@@ -5463,6 +5463,47 @@ export type Database = {
           },
         ]
       }
+      processos_links_publicos: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          created_by: string | null
+          grupo_id: string
+          id: string
+          token: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          created_by?: string | null
+          grupo_id: string
+          id?: string
+          token?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          created_by?: string | null
+          grupo_id?: string
+          id?: string
+          token?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processos_links_publicos_grupo_id_fkey"
+            columns: ["grupo_id"]
+            isOneToOne: true
+            referencedRelation: "processos_grupos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       processos_versoes: {
         Row: {
           autor_id: string | null
@@ -7317,6 +7358,24 @@ export type Database = {
       processo_mudar_status: {
         Args: { p_acao: string; p_observacao?: string | null; p_processo_id: string }
         Returns: undefined
+      }
+      processos_link_publico_alterar: {
+        Args: { p_acao: string; p_grupo_id: string }
+        Returns: {
+          ativo: boolean
+          created_at: string
+          created_by: string | null
+          grupo_id: string
+          id: string
+          token: string
+          updated_at: string
+          updated_by: string | null
+        }
+      }
+      processos_publico: { Args: { p_token: string }; Returns: Json }
+      processos_publico_detalhe: {
+        Args: { p_processo_id: string; p_token: string }
+        Returns: Json
       }
       reajustes_para_legado: {
         Args: { p_empresa_id: string }

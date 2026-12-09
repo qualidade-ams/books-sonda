@@ -1,4 +1,5 @@
 // Alinhamento, distribuição e guias inteligentes do canvas (estilo Figma). Funções puras sobre os nós.
+import type { NodeChange } from '@xyflow/react';
 import type { NoFluxo, TipoNo } from '@/types/fluxosProcessos';
 
 export type ModoAlinhamento = 'esquerda' | 'centroH' | 'direita' | 'topo' | 'centroV' | 'base';
@@ -175,4 +176,19 @@ export function calcularGuias(
   });
 
   return { x, y, guias };
+}
+
+/**
+ * Ao soltar, o React Flow manda a posição final presa à grade, sem o encaixe da guia; o elemento
+ * voltava alguns pixels e a seta entre dois cards alinhados ganhava um degrau. Mantém o encaixe.
+ */
+export function manterEncaixeAoSoltar(
+  mudancas: NodeChange<NoFluxo>[],
+  encaixe: { id: string; x: number; y: number } | null
+): NodeChange<NoFluxo>[] {
+  if (!encaixe) return mudancas;
+  const soltou = (m: NodeChange<NoFluxo>) =>
+    m.type === 'position' && !m.dragging && !!m.position && m.id === encaixe.id;
+  if (!mudancas.some(soltou)) return mudancas;
+  return mudancas.map((m) => (soltou(m) ? { ...m, position: { x: encaixe.x, y: encaixe.y } } : m));
 }

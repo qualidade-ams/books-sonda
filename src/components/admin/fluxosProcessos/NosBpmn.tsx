@@ -60,7 +60,7 @@ function PreviaProximo({
           title="Criar próximo passo"
           aria-label="Criar próximo passo"
           onClick={onCriar}
-          className="flex h-6 w-6 items-center justify-center rounded-full bg-sonda-blue text-white shadow-md transition-transform hover:scale-110 hover:bg-sonda-dark-blue"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-ds-accent text-ds-fg-on-accent shadow-md transition-transform hover:scale-110 hover:bg-ds-accent-hover"
         >
           <ArrowRight className={cn('h-3.5 w-3.5', rotacao)} />
         </button>
@@ -70,7 +70,7 @@ function PreviaProximo({
         title="Criar próximo passo"
         onClick={onCriar}
         style={{ width: TAMANHO_TAREFA.w, height: TAMANHO_TAREFA.h }}
-        className="flex items-center justify-center rounded-lg border-2 border-dashed border-sonda-light-blue bg-blue-50/70 text-sonda-light-blue transition-colors hover:bg-blue-100/80 hover:text-sonda-blue"
+        className="flex items-center justify-center rounded-lg border-2 border-dashed border-ds-accent bg-ds-accent-subtle/70 text-ds-fg-accent transition-colors hover:bg-ds-accent-subtle"
       >
         <Plus className="h-5 w-5" />
       </button>
@@ -109,7 +109,7 @@ function Alcas({ id, permiteProximo = true }: { id: string; permiteProximo?: boo
           onMouseEnter={comPrevia ? () => mostrar(lado) : undefined}
           onMouseLeave={comPrevia ? esconder : undefined}
           className={cn(
-            '!h-2.5 !w-2.5 !border-2 !border-white !bg-sonda-blue transition-opacity',
+            '!h-2.5 !w-2.5 !border-2 !border-white !bg-ds-fg-accent transition-opacity',
             somenteLeitura ? '!opacity-0' : 'opacity-0 group-hover:opacity-100',
             ladoPrevia === lado && '!opacity-100 !scale-125'
           )}
@@ -142,7 +142,7 @@ function RotuloExterno({ texto, posicao = 'acima' }: { texto: string; posicao?: 
   return (
     <div
       className={cn(
-        'pointer-events-none absolute w-28 text-[11px] font-semibold leading-tight text-gray-700 dark:text-gray-200',
+        'pointer-events-none absolute w-28 text-[11px] font-semibold leading-tight text-ds-fg-secondary',
         POSICAO_ROTULO[posicao]
       )}
     >
@@ -151,7 +151,8 @@ function RotuloExterno({ texto, posicao = 'acima' }: { texto: string; posicao?: 
   );
 }
 
-const anelSelecao = (selected: boolean) => (selected ? 'ring-2 ring-sonda-blue ring-offset-2' : '');
+const anelSelecao = (selected: boolean) =>
+  selected ? 'ring-2 ring-ds-accent ring-offset-2 ring-offset-ds-bg-raised' : '';
 
 function Circulo({
   id,
@@ -187,8 +188,13 @@ function Circulo({
 
 function NoInicio({ id, data, selected }: NodeProps<NoFluxo>) {
   return (
-    <Circulo id={id} data={data} selected={selected} classe="border-2 border-green-500 bg-green-50">
-      <Play className="h-4 w-4 fill-green-500 text-green-500" />
+    <Circulo
+      id={id}
+      data={data}
+      selected={selected}
+      classe="border-2 border-ds-success-fg bg-ds-success-bg"
+    >
+      <Play className="h-4 w-4 fill-ds-success-fg text-ds-success-fg" />
     </Circulo>
   );
 }
@@ -199,7 +205,7 @@ function NoFim({ id, data, selected }: NodeProps<NoFluxo>) {
       id={id}
       data={data}
       selected={selected}
-      classe="border-[5px] border-red-500 bg-red-50"
+      classe="border-[5px] border-ds-danger-fg bg-ds-danger-bg"
       permiteProximo={false}
     />
   );
@@ -207,9 +213,14 @@ function NoFim({ id, data, selected }: NodeProps<NoFluxo>) {
 
 function NoLink({ id, data, selected }: NodeProps<NoFluxo>) {
   return (
-    <Circulo id={id} data={data} selected={selected} classe="border-2 border-sonda-blue bg-blue-50">
-      <div className="flex h-8 w-8 items-center justify-center rounded-full border border-sonda-blue bg-white">
-        <ArrowRight className="h-4 w-4 text-sonda-blue" />
+    <Circulo
+      id={id}
+      data={data}
+      selected={selected}
+      classe="border-2 border-ds-fg-accent bg-ds-accent-subtle"
+    >
+      <div className="flex h-8 w-8 items-center justify-center rounded-full border border-ds-fg-accent bg-ds-bg-raised">
+        <ArrowRight className="h-4 w-4 text-ds-fg-accent" />
       </div>
     </Circulo>
   );
@@ -217,8 +228,13 @@ function NoLink({ id, data, selected }: NodeProps<NoFluxo>) {
 
 function NoIntermediario({ id, data, selected }: NodeProps<NoFluxo>) {
   return (
-    <Circulo id={id} data={data} selected={selected} classe="border-2 border-sonda-blue bg-blue-50">
-      <div className="h-9 w-9 rounded-full border-2 border-sonda-blue" />
+    <Circulo
+      id={id}
+      data={data}
+      selected={selected}
+      classe="border-2 border-ds-fg-accent bg-ds-accent-subtle"
+    >
+      <div className="h-9 w-9 rounded-full border-2 border-ds-fg-accent" />
     </Circulo>
   );
 }
@@ -238,7 +254,7 @@ function Losango({
     <div className="group relative h-14 w-14">
       <div
         className={cn(
-          'absolute inset-2 rotate-45 rounded-sm border-2 border-yellow-500 bg-yellow-50 shadow-sm',
+          'absolute inset-2 rotate-45 rounded-sm border-2 border-ds-warning-fg bg-ds-warning-bg shadow-sm',
           anelSelecao(selected)
         )}
       />
@@ -288,13 +304,11 @@ function NoTarefa({ id, data, selected }: NodeProps<NoFluxo>) {
   return (
     <div
       className={cn(
-        'group relative flex min-h-[72px] w-40 flex-col justify-center rounded-lg border-2 border-sonda-blue bg-white px-3 py-2 shadow-sm dark:bg-gray-900',
+        'group relative flex min-h-[72px] w-40 flex-col justify-center rounded-lg border-2 border-ds-fg-accent bg-ds-bg-raised px-3 py-2 shadow-sm',
         anelSelecao(selected)
       )}
     >
-      <p className="text-center text-xs font-medium leading-snug text-gray-900 dark:text-white">
-        {data.rotulo}
-      </p>
+      <p className="text-center text-xs font-medium leading-snug text-ds-fg">{data.rotulo}</p>
       <Alcas id={id} />
     </div>
   );
@@ -308,23 +322,23 @@ function NoRaia({ data, selected }: NodeProps<NoFluxo>) {
         isVisible={selected && !somenteLeitura}
         minWidth={400}
         minHeight={140}
-        color="#2563eb"
+        color="#006f7d"
       />
       <div
         className={cn(
-          'flex h-full w-full overflow-hidden rounded-sm border border-gray-300 dark:border-gray-700',
-          selected && 'border-sonda-blue'
+          'flex h-full w-full overflow-hidden rounded-sm border border-ds-border-strong',
+          selected && 'border-ds-fg-accent'
         )}
       >
-        <div className="flex w-10 shrink-0 items-center justify-center border-r border-gray-300 bg-blue-50 dark:border-gray-700 dark:bg-gray-800">
+        <div className="flex w-10 shrink-0 items-center justify-center border-r border-ds-border-strong bg-ds-accent-subtle">
           <span
             data-rotulo-vertical
-            className="rotate-180 whitespace-nowrap text-sm font-semibold text-sonda-blue [writing-mode:vertical-rl]"
+            className="rotate-180 whitespace-nowrap text-sm font-semibold text-ds-fg-accent [writing-mode:vertical-rl]"
           >
             {data.rotulo}
           </span>
         </div>
-        <div className="flex-1 bg-white/70 dark:bg-gray-900/40" />
+        <div className="flex-1 bg-ds-bg-raised/70" />
       </div>
     </>
   );
