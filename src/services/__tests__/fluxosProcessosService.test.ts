@@ -198,6 +198,35 @@ describe('FluxosProcessosService.criar', () => {
     });
   });
 
+  it('código que já existe vira aviso claro, sem o texto do banco', async () => {
+    const fake = cenario();
+    const original = fake.from;
+    fake.from = (tabela: string) =>
+      tabela === 'processos'
+        ? ({
+            insert: () => ({
+              select: () => ({
+                single: async () => ({
+                  data: null,
+                  error: {
+                    code: '23505',
+                    message: 'duplicate key value violates unique constraint "processos_codigo_uq"',
+                  },
+                }),
+              }),
+            }),
+          } as any)
+        : original(tabela);
+    await expect(
+      new FluxosProcessosService(fake as any).criar({
+        codigo: 'RG',
+        nome: 'Novo',
+        grupoId: 'g-folha-a',
+        donoCargoId: '',
+      })
+    ).rejects.toThrow('Já existe um processo com o código "RG". Use outro código.');
+  });
+
   it('exige código e nome', async () => {
     const service = new FluxosProcessosService(cenario() as any);
     await expect(
@@ -299,6 +328,162 @@ describe('FluxosProcessosService.mudarStatus', () => {
     ).rejects.toThrow(
       'Falha ao mudar o status do processo: Sem permissão para alterar o status do processo.'
     );
+  });
+});
+
+describe('FluxosProcessosService.mover', () => {
+  it('chama processo_mover com o processo e a pasta de destino', async () => {
+    const fake = cenario({ processo_mover: () => null });
+    await new FluxosProcessosService(fake as any).mover('p-1', 'g-2');
+    expect(fake.chamadasRpc).toEqual([
+      { nome: 'processo_mover', args: { p_processo_id: 'p-1', p_grupo_id: 'g-2' } },
+    ]);
+  });
+
+  it('erro da função vira mensagem em português', async () => {
+    const fake = cenario();
+    fake.rpc = async () => ({ data: null, error: { message: 'Pasta não encontrada.' } });
+    await expect(new FluxosProcessosService(fake as any).mover('p-1', 'g-x')).rejects.toThrow(
+      'Falha ao mover o processo: Pasta não encontrada.'
+    );
+  });
+});
+
+describe('FluxosProcessosService ordem e nome das pastas', () => {
+  it('reordenar chama processos_reordenar com a pasta e a lista na nova ordem', async () => {
+    const fake = cenario({ processos_reordenar: () => null });
+    await new FluxosProcessosService(fake as any).reordenar('g-folha-a', ['p-2', 'p-1']);
+    expect(fake.chamadasRpc).toEqual([
+      { nome: 'processos_reordenar', args: { p_grupo_id: 'g-folha-a', p_ids: ['p-2', 'p-1'] } },
+    ]);
+  });
+
+  it('erro ao reordenar vira mensagem em português', async () => {
+    const fake = cenario();
+    await expect(
+      new FluxosProcessosService(fake as any).reordenar('g-folha-a', ['p-1'])
+    ).rejects.toThrow('Falha ao ordenar os processos: Função processos_reordenar não existe');
+  });
+
+  it('renomear pasta grava o nome sem espaços nas pontas', async () => {
+    const fake = cenario();
+    await new FluxosProcessosService(fake as any).renomearPasta('g-folha-a', '  Financeiro  ');
+    expect(fake.tabelas.processos_grupos.find((g) => g.id === 'g-folha-a')!.nome).toBe(
+      'Financeiro'
+    );
+  });
+
+  it('renomear pasta exige nome', async () => {
+    await expect(
+      new FluxosProcessosService(cenario() as any).renomearPasta('g-folha-a', '  ')
+    ).rejects.toThrow('Informe o nome da pasta.');
+  });
+});
+
+describe('FluxosProcessosService criar pasta e transformar em pasta', () => {
+  it('nova pasta entra no fim das irmãs, com o nome sem espaços nas pontas', async () => {
+    const fake = cenario();
+    const id = await new FluxosProcessosService(fake as any).criarPasta('g-raiz', '  C  ');
+    expect(fake.tabelas.processos_grupos.find((g) => g.id === id)).toMatchObject({
+      pai_id: 'g-raiz',
+      nome: 'C',
+      ordem: 2,
+    });
+  });
+
+  it('nova pasta no topo da árvore', async () => {
+    const fake = cenario();
+    const id = await new FluxosProcessosService(fake as any).criarPasta(null, 'Outra raiz');
+    expect(fake.tabelas.processos_grupos.find((g) => g.id === id)).toMatchObject({
+      pai_id: null,
+      ordem: 1,
+    });
+  });
+
+  it('nova pasta exige nome', async () => {
+    await expect(
+      new FluxosProcessosService(cenario() as any).criarPasta('g-raiz', ' ')
+    ).rejects.toThrow('Informe o nome da pasta.');
+  });
+
+  const rascunhoNovo = {
+    id: 'p-novo',
+    grupo_id: 'g-folha-a',
+    codigo: '04.',
+    nome: 'Chamado com IC',
+    ordem: 5,
+    status: 'rascunho',
+    versao: '0.1',
+  };
+
+  it('rascunho nunca publicado vira pasta no mesmo lugar, com o código e o nome', async () => {
+    const fake = cenario();
+    fake.tabelas.processos.push({ ...rascunhoNovo });
+    const id = await new FluxosProcessosService(fake as any).transformarEmPasta('p-novo');
+    expect(fake.tabelas.processos_grupos.find((g) => g.id === id)).toMatchObject({
+      pai_id: 'g-folha-a',
+      nome: '04. Chamado com IC',
+    });
+    expect(fake.tabelas.processos.find((p) => p.id === 'p-novo')).toBeUndefined();
+  });
+
+  it('processo que já foi publicado não vira pasta', async () => {
+    const fake = cenario();
+    fake.tabelas.processos.push({ ...rascunhoNovo, versao: '1.1' });
+    await expect(
+      new FluxosProcessosService(fake as any).transformarEmPasta('p-novo')
+    ).rejects.toThrow('Só o rascunho que nunca foi publicado pode virar pasta.');
+    expect(fake.tabelas.processos_grupos).toHaveLength(3);
+  });
+
+  it('se o processo não sai, a pasta criada é desfeita', async () => {
+    const fake = cenario();
+    fake.tabelas.processos.push({ ...rascunhoNovo });
+    const de = fake.from.bind(fake);
+    (fake as any).from = (tabela: string) => {
+      const consulta: any = de(tabela);
+      // RLS recusa o DELETE em silêncio: nenhuma linha removida
+      if (tabela === 'processos')
+        consulta.delete = () => ({
+          eq: () => ({ select: async () => ({ data: [], error: null }) }),
+        });
+      return consulta;
+    };
+    await expect(
+      new FluxosProcessosService(fake as any).transformarEmPasta('p-novo')
+    ).rejects.toThrow('Falha ao transformar em pasta');
+    expect(fake.tabelas.processos_grupos).toHaveLength(3);
+  });
+});
+
+describe('FluxosProcessosService código e ordem das pastas', () => {
+  it('alterar o código chama processo_alterar_codigo, que vale também no publicado', async () => {
+    const fake = cenario({ processo_alterar_codigo: () => null });
+    await new FluxosProcessosService(fake as any).alterarCodigo('p-2', ' 2.7 ');
+    expect(fake.chamadasRpc).toEqual([
+      { nome: 'processo_alterar_codigo', args: { p_processo_id: 'p-2', p_codigo: '2.7' } },
+    ]);
+  });
+
+  it('código repetido vira aviso amigável', async () => {
+    const fake = cenario();
+    (fake as any).rpc = async () => ({
+      data: null,
+      error: {
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "processos_codigo_uq"',
+      },
+    });
+    await expect(
+      new FluxosProcessosService(fake as any).alterarCodigo('p-2', '2.7')
+    ).rejects.toThrow('Já existe um processo com o código "2.7". Use outro código.');
+  });
+
+  it('ordem das pastas segue a lista', async () => {
+    const fake = cenario();
+    await new FluxosProcessosService(fake as any).reordenarPastas(['g-folha-b', 'g-folha-a']);
+    const ordem = (id: string) => fake.tabelas.processos_grupos.find((g) => g.id === id)!.ordem;
+    expect([ordem('g-folha-b'), ordem('g-folha-a')]).toEqual([0, 1]);
   });
 });
 

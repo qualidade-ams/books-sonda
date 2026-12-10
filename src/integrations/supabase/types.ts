@@ -7359,6 +7359,18 @@ export type Database = {
         Args: { p_acao: string; p_observacao?: string | null; p_processo_id: string }
         Returns: undefined
       }
+      processo_alterar_codigo: {
+        Args: { p_codigo: string; p_processo_id: string }
+        Returns: undefined
+      }
+      processo_mover: {
+        Args: { p_grupo_id: string; p_processo_id: string }
+        Returns: undefined
+      }
+      processos_reordenar: {
+        Args: { p_grupo_id: string; p_ids: string[] }
+        Returns: undefined
+      }
       processos_link_publico_alterar: {
         Args: { p_acao: string; p_grupo_id: string }
         Returns: {

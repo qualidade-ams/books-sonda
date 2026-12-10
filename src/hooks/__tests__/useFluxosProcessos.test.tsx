@@ -21,6 +21,13 @@ vi.mock('@/services/fluxosProcessosService', () => ({
     criar: vi.fn(),
     salvar: vi.fn(),
     mudarStatus: vi.fn(),
+    mover: vi.fn(),
+    reordenar: vi.fn(),
+    renomearPasta: vi.fn(),
+    criarPasta: vi.fn(),
+    transformarEmPasta: vi.fn(),
+    alterarCodigo: vi.fn(),
+    reordenarPastas: vi.fn(),
     enviarAnexo: vi.fn(),
     linkDoAnexo: vi.fn(),
     carregarPublico: vi.fn(),
@@ -153,6 +160,158 @@ describe('useFluxosProcessos', () => {
     });
     expect(service.mudarStatus).toHaveBeenCalledWith('p-1', 'publicar', undefined);
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Publicado' }));
+  });
+
+  it('mover chama o service, recarrega a árvore e avisa', async () => {
+    service.mover.mockResolvedValue(undefined);
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current.mover('p-1', 'g-2');
+    });
+    expect(service.mover).toHaveBeenCalledWith('p-1', 'g-2');
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['fluxos-processos'] });
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Processo movido' }));
+  });
+
+  it('erro ao mover avisa', async () => {
+    service.mover.mockRejectedValue(new Error('Falha ao mover o processo: sem permissão'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await expect(result.current.mover('p-1', 'g-2')).rejects.toThrow();
+    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Erro ao mover o processo', variant: 'destructive' })
+    );
+  });
+
+  it('reordenar chama o service e recarrega a árvore, sem aviso de sucesso', async () => {
+    service.reordenar.mockResolvedValue(undefined);
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    toast.mockClear();
+
+    await act(async () => {
+      await result.current.reordenar('g', ['p-2', 'p-1']);
+    });
+    expect(service.reordenar).toHaveBeenCalledWith('g', ['p-2', 'p-1']);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['fluxos-processos'] });
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('erro ao reordenar avisa', async () => {
+    service.reordenar.mockRejectedValue(new Error('Falha ao ordenar os processos: x'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await expect(result.current.reordenar('g', [])).rejects.toThrow();
+    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Erro ao ordenar os processos', variant: 'destructive' })
+    );
+  });
+
+  it('renomear pasta chama o service, recarrega e avisa', async () => {
+    service.renomearPasta.mockResolvedValue(undefined);
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await result.current.renomearPasta('g', 'Financeiro');
+    });
+    expect(service.renomearPasta).toHaveBeenCalledWith('g', 'Financeiro');
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Pasta renomeada' }));
+  });
+
+  it('nova pasta chama o service, recarrega, avisa e devolve o id', async () => {
+    service.criarPasta.mockResolvedValue('g-nova');
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    let id = '';
+    await act(async () => {
+      id = await result.current.criarPasta('g', 'Chamados');
+    });
+    expect(id).toBe('g-nova');
+    expect(service.criarPasta).toHaveBeenCalledWith('g', 'Chamados');
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Pasta criada' }));
+  });
+
+  it('transformar em pasta chama o service, avisa e devolve a pasta', async () => {
+    service.transformarEmPasta.mockResolvedValue('g-nova');
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    let id = '';
+    await act(async () => {
+      id = await result.current.transformarEmPasta('p-1');
+    });
+    expect(id).toBe('g-nova');
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Processo transformado em pasta' })
+    );
+  });
+
+  it('erro ao transformar em pasta avisa', async () => {
+    service.transformarEmPasta.mockRejectedValue(
+      new Error('Só o rascunho que nunca foi publicado pode virar pasta.')
+    );
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await expect(result.current.transformarEmPasta('p-1')).rejects.toThrow();
+    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Erro ao transformar em pasta', variant: 'destructive' })
+    );
+  });
+
+  it('alterar o código chama o service, recarrega e avisa', async () => {
+    service.alterarCodigo.mockResolvedValue(undefined);
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await result.current.alterarCodigo('p-1', '2.7');
+    });
+    expect(service.alterarCodigo).toHaveBeenCalledWith('p-1', '2.7');
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Código alterado' }));
+  });
+
+  it('erro ao alterar o código avisa', async () => {
+    service.alterarCodigo.mockRejectedValue(new Error('Já existe um processo com o código "2.7".'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await expect(result.current.alterarCodigo('p-1', '2.7')).rejects.toThrow();
+    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Erro ao alterar o código', variant: 'destructive' })
+    );
+  });
+
+  it('ordenar as pastas chama o service sem aviso de sucesso', async () => {
+    service.reordenarPastas.mockResolvedValue(undefined);
+    toast.mockClear();
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useFluxosProcessos(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await result.current.reordenarPastas(['b', 'a']);
+    });
+    expect(service.reordenarPastas).toHaveBeenCalledWith(['b', 'a']);
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('erro ao mudar status avisa', async () => {
