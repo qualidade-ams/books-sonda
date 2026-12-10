@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { NoFluxo, Processo } from '@/types/fluxosProcessos';
 import { PainelPropriedades } from '../PainelPropriedades';
 
@@ -38,7 +38,7 @@ const TAREFA = {
   },
 } as NoFluxo;
 
-const montar = () =>
+const montar = (extra: Partial<Parameters<typeof PainelPropriedades>[0]> = {}) =>
   render(
     <PainelPropriedades
       processo={PROCESSO}
@@ -52,6 +52,7 @@ const montar = () =>
       onExcluirSelecionado={vi.fn()}
       onAlterarProcesso={vi.fn()}
       onAbrirProcesso={vi.fn()}
+      {...extra}
     />
   );
 
@@ -77,5 +78,22 @@ describe('PainelPropriedades — etapa', () => {
   it('não avisa "Sem Responsável"', () => {
     montar();
     expect(screen.queryByText('Sem Responsável')).toBeNull();
+  });
+});
+
+describe('PainelPropriedades — processo', () => {
+  it('edita o código e o nome do processo', () => {
+    const onAlterarProcesso = vi.fn();
+    montar({ noSelecionado: null, onAlterarProcesso });
+    fireEvent.change(screen.getByLabelText('Código'), { target: { value: 'RG2' } });
+    expect(onAlterarProcesso).toHaveBeenCalledWith({ codigo: 'RG2' });
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Guia de recolhimento' } });
+    expect(onAlterarProcesso).toHaveBeenCalledWith({ nome: 'Guia de recolhimento' });
+  });
+
+  it('somente leitura (publicado ou sem permissão) não deixa mudar o código nem o nome', () => {
+    montar({ noSelecionado: null, somenteLeitura: true });
+    expect(screen.getByLabelText('Código')).toBeDisabled();
+    expect(screen.getByLabelText('Nome')).toBeDisabled();
   });
 });

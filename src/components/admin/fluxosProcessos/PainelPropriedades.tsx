@@ -331,6 +331,34 @@ function PainelProcesso({
         </p>
       </div>
 
+      {/* Publicado só muda pela "Nova versão" (o código é único entre os processos) */}
+      <div className="grid grid-cols-3 gap-3">
+        <Campo rotulo="Código">
+          {(id) => (
+            <input
+              id={id}
+              value={processo.codigo}
+              disabled={somenteLeitura}
+              onChange={(e) => onAlterarProcesso({ codigo: e.target.value })}
+              className={cn(campo, 'disabled:bg-ds-bg-subtle disabled:text-ds-fg-secondary')}
+            />
+          )}
+        </Campo>
+        <div className="col-span-2">
+          <Campo rotulo="Nome">
+            {(id) => (
+              <input
+                id={id}
+                value={processo.nome}
+                disabled={somenteLeitura}
+                onChange={(e) => onAlterarProcesso({ nome: e.target.value })}
+                className={cn(campo, 'disabled:bg-ds-bg-subtle disabled:text-ds-fg-secondary')}
+              />
+            )}
+          </Campo>
+        </div>
+      </div>
+
       <Campo rotulo="Dono do processo">
         {(id) => (
           <Select

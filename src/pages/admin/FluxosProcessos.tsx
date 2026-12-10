@@ -23,8 +23,12 @@ import AdminLayout from '@/components/admin/LayoutAdmin';
 import {
   ArvoreProcessos,
   caminhoDoGrupo,
-  gruposFolha,
+  todasAsPastas,
 } from '@/components/admin/fluxosProcessos/ArvoreProcessos';
+import {
+  EditarProcessoDialog,
+  type EdicaoProcesso,
+} from '@/components/admin/fluxosProcessos/EditarProcessoDialog';
 import { EditorFluxo } from '@/components/admin/fluxosProcessos/EditorFluxo';
 import {
   baixarDataUrl,
@@ -124,6 +128,16 @@ export default function FluxosProcessos() {
     isSalvando,
     mudarStatus,
     isMudandoStatus,
+    mover,
+    isMovendo,
+    reordenar,
+    renomearPasta,
+    criarPasta,
+    transformarEmPasta,
+    isTransformando,
+    alterarCodigo,
+    isAlterandoCodigo,
+    reordenarPastas,
   } = useFluxosProcessos();
 
   const linksPublicos = useLinksPublicos();
@@ -132,9 +146,13 @@ export default function FluxosProcessos() {
   const [confirmarDescartarVersao, setConfirmarDescartarVersao] = useState(false);
 
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
+  // Pasta clicada na árvore: destino do "Novo processo"
+  const [pastaSelecionadaId, setPastaSelecionadaId] = useState<string | null>(null);
   const [aba, setAba] = useState('fluxo');
   const [busca, setBusca] = useState('');
   const [novoAberto, setNovoAberto] = useState(false);
+  // Processo aberto com dois cliques na árvore, na caixa de edição
+  const [editandoId, setEditandoId] = useState<string | null>(null);
   const [novo, setNovo] = useState(NOVO_VAZIO);
   const [tentouCriar, setTentouCriar] = useState(false);
   const [trocarPara, setTrocarPara] = useState<string | null>(null);
@@ -153,9 +171,11 @@ export default function FluxosProcessos() {
   const fluxo = rascunho.fluxo;
   const somenteLeitura = !podeEditar || processo?.status === 'publicado';
 
-  // Primeiro processo da lista ao abrir a tela
+  // Primeiro processo da lista ao abrir a tela, ou quando o aberto deixa de existir (virou pasta)
   useEffect(() => {
-    if (!selecionadoId && processos.length) setSelecionadoId(processos[0].id);
+    if (!processos.length) return;
+    if (!selecionadoId || !processos.some((p) => p.id === selecionadoId))
+      setSelecionadoId(processos[0].id);
   }, [processos, selecionadoId]);
 
   // Mapa mental gerado do fluxo enquanto não houver um salvo (não conta como alteração)
@@ -181,6 +201,7 @@ export default function FluxosProcessos() {
   }, [rascunho.alterado]);
 
   const selecionar = (id: string) => {
+    setPastaSelecionadaId(null);
     if (id === selecionadoId) return;
     if (rascunho.alterado) setTrocarPara(id);
     else setSelecionadoId(id);
@@ -235,18 +256,22 @@ export default function FluxosProcessos() {
   };
 
   const abrirNovo = () => {
-    const folhas = gruposFolha(grupos);
     setNovo({
       ...NOVO_VAZIO,
-      grupoId: processoDoBanco?.grupoId ?? folhas[0]?.id ?? '',
+      grupoId: pastaSelecionadaId ?? processoDoBanco?.grupoId ?? grupos[0]?.id ?? '',
     });
     setTentouCriar(false);
     setNovoAberto(true);
   };
 
+  // O código é único entre os processos: avisa antes de ir ao banco
+  const processoComMesmoCodigo = novo.codigo.trim()
+    ? processos.find((p) => p.codigo.trim().toLowerCase() === novo.codigo.trim().toLowerCase())
+    : undefined;
+
   const criarProcesso = async () => {
     setTentouCriar(true);
-    if (!novo.nome.trim() || !novo.codigo.trim() || !novo.grupoId) return;
+    if (!novo.nome.trim() || !novo.codigo.trim() || !novo.grupoId || processoComMesmoCodigo) return;
     try {
       const id = await criar(novo);
       setNovoAberto(false);
@@ -259,7 +284,126 @@ export default function FluxosProcessos() {
 
   const contar = (s: StatusProcesso) => processos.filter((p) => p.status === s).length;
   const ocupado = isSalvando || isMudandoStatus;
-  const semGrupos = gruposFolha(grupos).length === 0;
+  const semGrupos = grupos.length === 0;
+
+  // Mover e ordenar mudam o processo no banco: com alterações abertas, o salvar daria conflito
+  const bloqueadoPorAlteracoes = (ids: string[]) => {
+    if (!selecionadoId || !rascunho.alterado || !ids.includes(selecionadoId)) return false;
+    toast({
+      title: 'Salve ou descarte as alterações antes de mover este processo',
+      variant: 'destructive',
+    });
+    return true;
+  };
+
+  /** Solto sobre um processo de outra pasta, vem também a ordem da pasta de destino */
+  const moverProcesso = async (id: string, grupoId: string, ordem?: string[]) => {
+    if (bloqueadoPorAlteracoes(ordem ?? [id])) return;
+    try {
+      await mover(id, grupoId);
+      if (ordem) await reordenar(grupoId, ordem);
+    } catch {
+      // O hook já avisou
+    }
+  };
+
+  const reordenarPasta = async (grupoId: string, ids: string[]) => {
+    if (bloqueadoPorAlteracoes(ids)) return;
+    try {
+      await reordenar(grupoId, ids);
+    } catch {
+      // O hook já avisou
+    }
+  };
+
+  const criarPastaEm = async (paiId: string, nome: string) => {
+    try {
+      setPastaSelecionadaId(await criarPasta(paiId, nome));
+    } catch {
+      // O hook já avisou
+    }
+  };
+
+  const abrirEdicao = (id: string) => {
+    // Trocar de processo com alterações abertas passa pela confirmação de sempre
+    if (id !== selecionadoId && rascunho.alterado) {
+      selecionar(id);
+      return;
+    }
+    setPastaSelecionadaId(null);
+    setSelecionadoId(id);
+    setEditandoId(id);
+  };
+
+  const emEdicao = processos.find((p) => p.id === editandoId) ?? null;
+  // A gravação usa o rascunho do processo aberto: espera o detalhe dele chegar
+  const edicaoPronta = !!emEdicao && processo?.id === emEdicao.id;
+
+  const salvarEdicao = async (v: EdicaoProcesso) => {
+    if (!emEdicao || !edicaoPronta) return;
+    const mudouDados =
+      emEdicao.status !== 'publicado' &&
+      (v.codigo !== emEdicao.codigo ||
+        v.nome !== emEdicao.nome ||
+        v.donoCargoId !== (emEdicao.donoCargoId ?? ''));
+    // No publicado o código muda à parte, sem nova versão
+    const mudouCodigoPublicado = emEdicao.status === 'publicado' && v.codigo !== emEdicao.codigo;
+    const mudouPasta = v.grupoId !== emEdicao.grupoId;
+    if (
+      (mudouPasta || mudouCodigoPublicado) &&
+      !mudouDados &&
+      bloqueadoPorAlteracoes([emEdicao.id])
+    )
+      return;
+    try {
+      if (mudouDados) {
+        const gravar = rascunho.paraGravar();
+        const dados = {
+          ...gravar.dados,
+          codigo: v.codigo,
+          nome: v.nome,
+          donoCargoId: v.donoCargoId,
+        };
+        const novoAtualizadoEm = await salvar(emEdicao.id, { ...gravar, dados });
+        rascunho.alterarDados(dados);
+        rascunho.marcarSalvo(novoAtualizadoEm);
+      }
+      if (mudouCodigoPublicado) await alterarCodigo(emEdicao.id, v.codigo);
+      if (mudouPasta) await mover(emEdicao.id, v.grupoId);
+      setEditandoId(null);
+    } catch {
+      // O hook já avisou
+    }
+  };
+
+  const transformarEdicaoEmPasta = async () => {
+    if (!emEdicao) return;
+    try {
+      const pastaId = await transformarEmPasta(emEdicao.id);
+      setEditandoId(null);
+      rascunho.descartar();
+      setSelecionadoId(null);
+      setPastaSelecionadaId(pastaId);
+    } catch {
+      // O hook já avisou
+    }
+  };
+
+  const reordenarAsPastas = async (ids: string[]) => {
+    try {
+      await reordenarPastas(ids);
+    } catch {
+      // O hook já avisou
+    }
+  };
+
+  const renomear = async (grupoId: string, nome: string) => {
+    try {
+      await renomearPasta(grupoId, nome);
+    } catch {
+      // O hook já avisou
+    }
+  };
 
   // Versão publicada para onde "Descartar versão" volta (só existe depois de "Nova versão")
   const ultimaPublicada = (detalhe?.versoes ?? [])
@@ -620,6 +764,14 @@ export default function FluxosProcessos() {
               selecionadoId={selecionadoId}
               busca={busca}
               onSelecionar={selecionar}
+              pastaSelecionadaId={pastaSelecionadaId}
+              onSelecionarPasta={setPastaSelecionadaId}
+              onMover={podeEditar ? moverProcesso : undefined}
+              onReordenar={podeEditar ? reordenarPasta : undefined}
+              onRenomearPasta={podeEditar ? renomear : undefined}
+              onCriarPasta={podeEditar ? criarPastaEm : undefined}
+              onReordenarPastas={podeEditar ? reordenarAsPastas : undefined}
+              onEditarProcesso={podeEditar ? abrirEdicao : undefined}
               acoesRaiz={(g) => {
                 const inativo = linksPublicos.links.get(g.id)?.ativo === false;
                 const Icone = inativo ? Link2Off : Link2;
@@ -752,6 +904,27 @@ export default function FluxosProcessos() {
         onAlterar={(acao) => linksPublicos.alterar(pastaDoLink!.id, acao)}
       />
 
+      {emEdicao && (
+        <EditarProcessoDialog
+          key={emEdicao.id}
+          processo={emEdicao}
+          grupos={grupos}
+          cargos={cargos}
+          processos={processos}
+          podeEditarDados={emEdicao.status !== 'publicado'}
+          salvando={
+            !edicaoPronta || isSalvando || isMovendo || isTransformando || isAlterandoCodigo
+          }
+          onFechar={() => setEditandoId(null)}
+          onSalvar={salvarEdicao}
+          onTransformarEmPasta={
+            emEdicao.status === 'rascunho' && emEdicao.versao.startsWith('0.')
+              ? transformarEdicaoEmPasta
+              : undefined
+          }
+        />
+      )}
+
       <Dialog open={novoAberto} onOpenChange={setNovoAberto}>
         <DialogContent
           data-ds="v2"
@@ -795,6 +968,12 @@ export default function FluxosProcessos() {
             {erroNovo && (
               <p className="text-xs text-ds-danger-fg">Informe o código e o nome do processo.</p>
             )}
+            {tentouCriar && processoComMesmoCodigo && (
+              <p className="text-xs text-ds-danger-fg">
+                Já existe um processo com o código &quot;{processoComMesmoCodigo.codigo.trim()}
+                &quot;. Use outro código.
+              </p>
+            )}
             <div>
               <Rotulo htmlFor="novo-grupo">Grupo</Rotulo>
               <Select
@@ -803,7 +982,8 @@ export default function FluxosProcessos() {
                 onChange={(e) => setNovo((n) => ({ ...n, grupoId: e.target.value }))}
               >
                 <option value="">Selecione o grupo</option>
-                {gruposFolha(grupos).map((g) => (
+                {/* Todas as pastas, do topo às subpastas, alinhadas */}
+                {todasAsPastas(grupos).map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.nome}
                   </option>

@@ -37,6 +37,12 @@ const COLUNAS_PROCESSO =
 const falha = (acao: string, erro: { message: string }) =>
   new Error(`Falha ao ${acao}: ${erro.message}`);
 
+/** O código do processo é único (índice processos_codigo_uq): avisa sem o texto do banco */
+const falhaComCodigo = (acao: string, erro: { message: string; code?: string }, codigo: string) =>
+  erro.code === '23505' && erro.message.includes('processos_codigo_uq')
+    ? new Error(`Já existe um processo com o código "${codigo}". Use outro código.`)
+    : falha(acao, erro);
+
 interface LinhaGrupo {
   id: string;
   pai_id: string | null;
@@ -204,7 +210,7 @@ export class FluxosProcessosService {
       .insert({ codigo, nome, grupo_id: grupoId, dono_cargo_id: donoCargoId || null })
       .select('id')
       .single();
-    if (error) throw falha('criar o processo', error);
+    if (error) throw falhaComCodigo('criar o processo', error, codigo);
     return data.id;
   }
 
@@ -232,7 +238,7 @@ export class FluxosProcessosService {
       .eq('updated_at', input.atualizadoEmEsperado)
       .select('updated_at')
       .maybeSingle();
-    if (error) throw falha('salvar o processo', error);
+    if (error) throw falhaComCodigo('salvar o processo', error, d.codigo);
     if (!data) {
       throw new Error(
         'Outra pessoa alterou este processo depois que você o abriu. Recarregue para ver a versão atual.'
@@ -252,6 +258,103 @@ export class FluxosProcessosService {
       p_observacao: observacao?.trim() || null,
     });
     if (error) throw falha('mudar o status do processo', error);
+  }
+
+  /** Leva o processo para outra pasta (no fim dela), em qualquer status: a pasta não faz parte da versão */
+  async mover(processoId: string, grupoId: string): Promise<void> {
+    const { error } = await this.cliente.rpc('processo_mover', {
+      p_processo_id: processoId,
+      p_grupo_id: grupoId,
+    });
+    if (error) throw falha('mover o processo', error);
+  }
+
+  /** Ordem dos processos da pasta, na ordem da lista (alfabética ou arrastando um para antes de outro) */
+  async reordenar(grupoId: string, ids: string[]): Promise<void> {
+    const { error } = await this.cliente.rpc('processos_reordenar', {
+      p_grupo_id: grupoId,
+      p_ids: ids,
+    });
+    if (error) throw falha('ordenar os processos', error);
+  }
+
+  async renomearPasta(grupoId: string, nome: string): Promise<void> {
+    const limpo = nome.trim();
+    if (!limpo) throw new Error('Informe o nome da pasta.');
+    const { error } = await this.cliente
+      .from('processos_grupos')
+      .update({ nome: limpo })
+      .eq('id', grupoId);
+    if (error) throw falha('renomear a pasta', error);
+  }
+
+  /** Código em qualquer status, sem nova versão (o retrato publicado acompanha); vazio = sem código */
+  async alterarCodigo(processoId: string, codigo: string): Promise<void> {
+    const limpo = codigo.trim();
+    const { error } = await this.cliente.rpc('processo_alterar_codigo', {
+      p_processo_id: processoId,
+      p_codigo: limpo,
+    });
+    if (error) throw falhaComCodigo('alterar o código', error, limpo);
+  }
+
+  /** Ordem das pastas irmãs, na ordem da lista */
+  async reordenarPastas(ids: string[]): Promise<void> {
+    const resultados = await Promise.all(
+      ids.map((id, ordem) => this.cliente.from('processos_grupos').update({ ordem }).eq('id', id))
+    );
+    const erro = resultados.find((r) => r.error)?.error;
+    if (erro) throw falha('ordenar as pastas', erro);
+  }
+
+  /** Nova pasta no fim das irmãs (paiId nulo = topo da árvore) */
+  async criarPasta(paiId: string | null, nome: string): Promise<string> {
+    const limpo = nome.trim();
+    if (!limpo) throw new Error('Informe o nome da pasta.');
+    const irmas = this.cliente.from('processos_grupos').select('ordem');
+    const { data: ultima, error: erroOrdem } = await (
+      paiId ? irmas.eq('pai_id', paiId) : irmas.is('pai_id', null)
+    )
+      .order('ordem', { ascending: false })
+      .limit(1);
+    if (erroOrdem) throw falha('criar a pasta', erroOrdem);
+    const { data, error } = await this.cliente
+      .from('processos_grupos')
+      .insert({ pai_id: paiId, nome: limpo, ordem: (ultima?.[0]?.ordem ?? -1) + 1 })
+      .select('id')
+      .single();
+    if (error) throw falha('criar a pasta', error);
+    return data.id;
+  }
+
+  /**
+   * Rascunho que nunca foi publicado vira pasta no mesmo lugar, com o código e o nome dele.
+   * O processo (e o fluxo do rascunho) é excluído; se a exclusão não acontece, a pasta é desfeita.
+   */
+  async transformarEmPasta(processoId: string): Promise<string> {
+    const { data: p, error } = await this.cliente
+      .from('processos')
+      .select('grupo_id, codigo, nome, status, versao')
+      .eq('id', processoId)
+      .single();
+    if (error) throw falha('transformar em pasta', error);
+    if (p.status !== 'rascunho' || !String(p.versao).startsWith('0.')) {
+      throw new Error('Só o rascunho que nunca foi publicado pode virar pasta.');
+    }
+    const pastaId = await this.criarPasta(p.grupo_id, [p.codigo, p.nome].filter(Boolean).join(' '));
+    const { data: excluidos, error: erroExcluir } = await this.cliente
+      .from('processos')
+      .delete()
+      .eq('id', processoId)
+      .select('id');
+    if (erroExcluir || !excluidos?.length) {
+      await this.cliente.from('processos_grupos').delete().eq('id', pastaId);
+      throw falha(
+        'transformar em pasta',
+        erroExcluir ?? { message: 'o processo não pôde ser excluído.' }
+      );
+    }
+    return pastaId;
   }
 
   async enviarAnexo(processoId: string, arquivo: File): Promise<AnexoEtapa> {

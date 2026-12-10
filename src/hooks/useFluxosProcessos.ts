@@ -64,6 +64,69 @@ export function useFluxosProcessos() {
     onError: avisarErro('Erro ao salvar o processo'),
   });
 
+  const mover = useMutation({
+    mutationFn: ({ id, grupoId }: { id: string; grupoId: string }) =>
+      fluxosProcessosService.mover(id, grupoId),
+    onSuccess: () => {
+      recarregar();
+      toast({ title: 'Processo movido' });
+    },
+    onError: avisarErro('Erro ao mover o processo'),
+  });
+
+  // Arrastar dentro da pasta é frequente: sem aviso de sucesso, a árvore já mostra a nova ordem
+  const reordenar = useMutation({
+    mutationFn: ({ grupoId, ids }: { grupoId: string; ids: string[] }) =>
+      fluxosProcessosService.reordenar(grupoId, ids),
+    onSuccess: () => recarregar(),
+    onError: avisarErro('Erro ao ordenar os processos'),
+  });
+
+  const renomearPasta = useMutation({
+    mutationFn: ({ grupoId, nome }: { grupoId: string; nome: string }) =>
+      fluxosProcessosService.renomearPasta(grupoId, nome),
+    onSuccess: () => {
+      recarregar();
+      toast({ title: 'Pasta renomeada' });
+    },
+    onError: avisarErro('Erro ao renomear a pasta'),
+  });
+
+  const criarPasta = useMutation({
+    mutationFn: ({ paiId, nome }: { paiId: string | null; nome: string }) =>
+      fluxosProcessosService.criarPasta(paiId, nome),
+    onSuccess: () => {
+      recarregar();
+      toast({ title: 'Pasta criada' });
+    },
+    onError: avisarErro('Erro ao criar a pasta'),
+  });
+
+  const transformarEmPasta = useMutation({
+    mutationFn: (processoId: string) => fluxosProcessosService.transformarEmPasta(processoId),
+    onSuccess: () => {
+      recarregar();
+      toast({ title: 'Processo transformado em pasta' });
+    },
+    onError: avisarErro('Erro ao transformar em pasta'),
+  });
+
+  const alterarCodigo = useMutation({
+    mutationFn: ({ id, codigo }: { id: string; codigo: string }) =>
+      fluxosProcessosService.alterarCodigo(id, codigo),
+    onSuccess: () => {
+      recarregar();
+      toast({ title: 'Código alterado' });
+    },
+    onError: avisarErro('Erro ao alterar o código'),
+  });
+
+  const reordenarPastas = useMutation({
+    mutationFn: (ids: string[]) => fluxosProcessosService.reordenarPastas(ids),
+    onSuccess: () => recarregar(),
+    onError: avisarErro('Erro ao ordenar as pastas'),
+  });
+
   const mudarStatus = useMutation({
     mutationFn: ({
       id,
@@ -95,6 +158,19 @@ export function useFluxosProcessos() {
     mudarStatus: (id: string, acao: AcaoStatusProcesso, observacao?: string) =>
       mudarStatus.mutateAsync({ id, acao, observacao }),
     isMudandoStatus: mudarStatus.isPending,
+    mover: (id: string, grupoId: string) => mover.mutateAsync({ id, grupoId }),
+    isMovendo: mover.isPending,
+    reordenar: (grupoId: string, ids: string[]) => reordenar.mutateAsync({ grupoId, ids }),
+    renomearPasta: (grupoId: string, nome: string) => renomearPasta.mutateAsync({ grupoId, nome }),
+    /** Devolve o id da pasta criada */
+    criarPasta: (paiId: string | null, nome: string) => criarPasta.mutateAsync({ paiId, nome }),
+    /** Devolve o id da pasta que tomou o lugar do processo */
+    transformarEmPasta: (processoId: string) => transformarEmPasta.mutateAsync(processoId),
+    isTransformando: transformarEmPasta.isPending,
+    /** Código em qualquer status, sem nova versão */
+    alterarCodigo: (id: string, codigo: string) => alterarCodigo.mutateAsync({ id, codigo }),
+    isAlterandoCodigo: alterarCodigo.isPending,
+    reordenarPastas: (ids: string[]) => reordenarPastas.mutateAsync(ids),
     /** Envia o arquivo ao Storage; o anexo entra na etapa e é gravado ao salvar */
     enviarAnexo: (processoId: string, arquivo: File) =>
       fluxosProcessosService.enviarAnexo(processoId, arquivo),

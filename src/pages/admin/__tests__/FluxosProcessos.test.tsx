@@ -31,7 +31,13 @@ window.matchMedia = ((media: string) => ({
   dispatchEvent: vi.fn(),
 })) as unknown as typeof window.matchMedia;
 
-const GRUPOS = [{ id: 'g1', nome: 'Sonda - Sustentação', filhos: [] }] as GrupoArvore[];
+const GRUPOS = [
+  {
+    id: 'g1',
+    nome: 'Sonda - Sustentação',
+    filhos: [{ id: 'g2', nome: 'Financeiro', filhos: [] }],
+  },
+] as GrupoArvore[];
 const processo = (id: string, nome: string, status: Processo['status']): Processo =>
   ({
     id,
@@ -84,6 +90,16 @@ const hook = {
   isSalvando: false,
   mudarStatus: vi.fn(),
   isMudandoStatus: false,
+  mover: vi.fn(),
+  isMovendo: false,
+  reordenar: vi.fn(),
+  renomearPasta: vi.fn(),
+  criarPasta: vi.fn(),
+  transformarEmPasta: vi.fn(),
+  alterarCodigo: vi.fn(),
+  isAlterandoCodigo: false,
+  reordenarPastas: vi.fn(),
+  isTransformando: false,
 };
 const TOKEN = '0123456789abcdef0123456789abcdef';
 const links = {
@@ -120,6 +136,8 @@ describe('FluxosProcessos (design system novo)', () => {
     permissoes = ['fluxos_processos:edit'];
     hook.isLoading = false;
     hook.error = null;
+    hook.processos = PROCESSOS;
+    hook.grupos = GRUPOS;
     detalheAtual = DETALHE;
   });
 
@@ -226,6 +244,188 @@ describe('FluxosProcessos (design system novo)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Coordenador/ }));
     expect(screen.getByRole('button', { name: 'Publicar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Descartar/ })).toBeNull();
+  });
+
+  it('Novo processo abre na pasta selecionada na árvore, inclusive as do topo', async () => {
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: 'Financeiro' }));
+    fireEvent.click(screen.getByRole('button', { name: /Novo processo/ }));
+    let dialogo = await screen.findByRole('dialog', { name: 'Novo processo' });
+    // O botão do Select tem todas as opções; só a escolhida fica visível
+    const grupo = within(dialogo).getByLabelText('Grupo');
+    const escolhida = () => grupo.querySelector('span:not([aria-hidden="true"])');
+    expect(escolhida()).toHaveTextContent(/^Financeiro$/);
+    // Todas as pastas alinhadas, sem recuo de árvore
+    expect(Array.from(grupo.querySelectorAll('span')).map((s) => s.textContent)).toEqual([
+      'Selecione o grupo',
+      'Sonda - Sustentação',
+      'Financeiro',
+    ]);
+    fireEvent.keyDown(dialogo, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Pasta do topo (que tem subpastas) também é destino
+    fireEvent.click(screen.getByRole('button', { name: 'Sonda - Sustentação' }));
+    fireEvent.click(screen.getByRole('button', { name: /Novo processo/ }));
+    dialogo = await screen.findByRole('dialog', { name: 'Novo processo' });
+    expect(
+      within(dialogo).getByLabelText('Grupo').querySelector('span:not([aria-hidden="true"])')
+    ).toHaveTextContent(/^Sonda - Sustentação$/);
+  });
+
+  it('arrastar um processo para outra pasta move o processo', async () => {
+    hook.mover.mockResolvedValue(undefined);
+    renderizar();
+    const dados: Record<string, string> = {};
+    const dt = {
+      setData: (tipo: string, valor: string) => (dados[tipo] = valor),
+      getData: (tipo: string) => dados[tipo] ?? '',
+      get types() {
+        return Object.keys(dados);
+      },
+    };
+    fireEvent.dragStart(screen.getByRole('button', { name: /Coordenador/ }), { dataTransfer: dt });
+    fireEvent.drop(screen.getByRole('button', { name: 'Financeiro' }), { dataTransfer: dt });
+    await waitFor(() => expect(hook.mover).toHaveBeenCalledWith('p3', 'g2'));
+  });
+
+  it('Novo processo não deixa repetir o código de outro processo', async () => {
+    hook.processos = [PROCESSOS[0], PROCESSOS[1], { ...PROCESSOS[2], codigo: 'RG' }];
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: /Novo processo/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Novo processo' });
+    fireEvent.change(within(dialogo).getByLabelText(/Código/), { target: { value: ' rg ' } });
+    fireEvent.change(within(dialogo).getByLabelText(/Nome/), { target: { value: 'Outro' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Criar processo' }));
+    expect(
+      within(dialogo).getByText('Já existe um processo com o código "RG". Use outro código.')
+    ).toBeInTheDocument();
+    expect(hook.criar).not.toHaveBeenCalled();
+  });
+
+  it('renomeia a pasta pela árvore', async () => {
+    hook.renomearPasta.mockResolvedValue(undefined);
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: 'Renomear Financeiro' }));
+    const campo = screen.getByRole('textbox', { name: 'Nome da pasta' });
+    fireEvent.change(campo, { target: { value: 'Financeiro e Fiscal' } });
+    fireEvent.keyDown(campo, { key: 'Enter' });
+    await waitFor(() =>
+      expect(hook.renomearPasta).toHaveBeenCalledWith('g2', 'Financeiro e Fiscal')
+    );
+  });
+
+  it('ordena a pasta de A a Z', async () => {
+    hook.reordenar.mockResolvedValue(undefined);
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: 'Ordenar Sonda - Sustentação de A a Z' }));
+    await waitFor(() => expect(hook.reordenar).toHaveBeenCalledWith('g1', ['p3', 'p1', 'p2']));
+  });
+
+  it('soltar sobre um processo de outra pasta move e põe antes dele', async () => {
+    hook.processos = [PROCESSOS[0], PROCESSOS[1], { ...PROCESSOS[2], grupoId: 'g2' }];
+    hook.mover.mockResolvedValue(undefined);
+    hook.reordenar.mockResolvedValue(undefined);
+    renderizar();
+    const dados: Record<string, string> = {};
+    const dt = {
+      setData: (tipo: string, valor: string) => (dados[tipo] = valor),
+      getData: (tipo: string) => dados[tipo] ?? '',
+      get types() {
+        return Object.keys(dados);
+      },
+    };
+    fireEvent.dragStart(screen.getByRole('button', { name: /Gerente/ }), { dataTransfer: dt });
+    fireEvent.drop(screen.getByRole('button', { name: /Coordenador/ }), { dataTransfer: dt });
+    await waitFor(() => expect(hook.reordenar).toHaveBeenCalledWith('g2', ['p2', 'p3']));
+    expect(hook.mover).toHaveBeenCalledWith('p2', 'g2');
+  });
+
+  it('cria uma pasta pela árvore', async () => {
+    hook.criarPasta.mockResolvedValue('g-nova');
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: 'Nova pasta em Financeiro' }));
+    const campo = screen.getByRole('textbox', { name: 'Nome da nova pasta' });
+    fireEvent.change(campo, { target: { value: 'Chamados' } });
+    fireEvent.keyDown(campo, { key: 'Enter' });
+    await waitFor(() => expect(hook.criarPasta).toHaveBeenCalledWith('g2', 'Chamados'));
+  });
+
+  it('dois cliques no processo abrem a edição, que grava o novo nome', async () => {
+    hook.processos = [PROCESSOS[0], PROCESSOS[1], { ...PROCESSOS[2], codigo: '2.3' }];
+    hook.salvar.mockResolvedValue('2026-12-10T10:00:00+00:00');
+    renderizar();
+    fireEvent.doubleClick(screen.getByRole('button', { name: /Coordenador/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Editar processo' });
+    fireEvent.change(within(dialogo).getByLabelText(/Nome/), {
+      target: { value: 'Coordenador de Serviços' },
+    });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(hook.salvar).toHaveBeenCalledWith(
+        'p3',
+        expect.objectContaining({
+          dados: expect.objectContaining({ codigo: '2.3', nome: 'Coordenador de Serviços' }),
+        })
+      )
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('rascunho que nunca foi publicado vira pasta pela edição', async () => {
+    hook.transformarEmPasta.mockResolvedValue('g-nova');
+    renderizar();
+    fireEvent.doubleClick(screen.getByRole('button', { name: /Coordenador/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Editar processo' });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Transformar em pasta' }));
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Sim, transformar' }));
+    await waitFor(() => expect(hook.transformarEmPasta).toHaveBeenCalledWith('p3'));
+  });
+
+  it('publicado muda o código pela edição, sem nova versão', async () => {
+    hook.alterarCodigo.mockResolvedValue(undefined);
+    hook.salvar.mockClear();
+    renderizar();
+    fireEvent.doubleClick(screen.getByRole('button', { name: /Gerente/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Editar processo' });
+    expect(within(dialogo).getByLabelText(/Nome/)).toBeDisabled();
+    fireEvent.change(within(dialogo).getByLabelText(/Código/), { target: { value: '2.7' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(hook.alterarCodigo).toHaveBeenCalledWith('p2', '2.7'));
+    expect(hook.salvar).not.toHaveBeenCalled();
+  });
+
+  it('arrastar uma pasta para antes de outra do mesmo nível muda a ordem', async () => {
+    hook.grupos = [
+      {
+        id: 'g1',
+        nome: 'Sonda - Sustentação',
+        filhos: [
+          { id: 'g2', nome: 'Financeiro', filhos: [] },
+          { id: 'g3', nome: 'Fiscal', filhos: [] },
+        ],
+      },
+    ] as GrupoArvore[];
+    hook.reordenarPastas.mockResolvedValue(undefined);
+    renderizar();
+    const dados: Record<string, string> = {};
+    const dt = {
+      setData: (tipo: string, valor: string) => (dados[tipo] = valor),
+      getData: (tipo: string) => dados[tipo] ?? '',
+      get types() {
+        return Object.keys(dados);
+      },
+    };
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Fiscal' }), { dataTransfer: dt });
+    fireEvent.drop(screen.getByRole('button', { name: 'Financeiro' }), { dataTransfer: dt });
+    await waitFor(() => expect(hook.reordenarPastas).toHaveBeenCalledWith(['g3', 'g2']));
+  });
+
+  it('publicado não vira pasta', async () => {
+    renderizar();
+    fireEvent.doubleClick(screen.getByRole('button', { name: /Gerente/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Editar processo' });
+    expect(within(dialogo).queryByRole('button', { name: 'Transformar em pasta' })).toBeNull();
   });
 
   it('com erro ao carregar, avisa e permite tentar de novo', () => {
