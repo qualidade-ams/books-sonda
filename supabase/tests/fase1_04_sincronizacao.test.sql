@@ -142,9 +142,14 @@ BEGIN
     RAISE EXCEPTION 'Banco com espelho desligado continuou recebendo o legado';
   END IF;
 
-  -- 8. Falha não bloqueia o legado: banco começando antes do contrato (D-12)
+  -- 8. Falha não bloqueia o legado: banco começando antes do contrato (D-12).
+  -- Desde a 20261214000001 o cadastro atual barra essa combinação; o cadastro antigo
+  -- já incoerente é simulado com o gatilho da regra desligado só neste INSERT
+  -- (o ALTER TABLE é desfeito no fim do teste).
+  ALTER TABLE empresas_clientes DISABLE TRIGGER trg_empresas_clientes_validar_vigencia_banco;
   INSERT INTO empresas_clientes (id, nome_completo, nome_abreviado, status, tipo_contrato, periodo_apuracao, inicio_vigencia, vigencia_inicial)
   VALUES (v_b, 'EMPRESA SINC B LTDA', 'SINC B', 'ativo', 'horas', 3, '2024-12-01', '2025-12-01');
+  ALTER TABLE empresas_clientes ENABLE TRIGGER trg_empresas_clientes_validar_vigencia_banco;
   IF NOT EXISTS (SELECT 1 FROM empresas_clientes WHERE id = v_b) THEN
     RAISE EXCEPTION 'A gravação do legado foi bloqueada';
   END IF;
@@ -157,12 +162,12 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM sincronizacao_legado_falhas WHERE registro_id = v_b::text AND resolvida_em IS NULL) THEN
     RAISE EXCEPTION 'Falha de sincronização não registrada';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM notificacoes WHERE chave = 'sincronizacao_legado' AND resolvida_em IS NULL AND screen_key = 'empresas') THEN
+  IF NOT EXISTS (SELECT 1 FROM notificacoes WHERE chave = 'sincronizacao_legado:' || v_b AND resolvida_em IS NULL AND screen_key = 'empresas') THEN
     RAISE EXCEPTION 'Falha de sincronização não gerou notificação';
   END IF;
 
   UPDATE sincronizacao_legado_falhas SET resolvida_em = now() WHERE resolvida_em IS NULL;
-  IF EXISTS (SELECT 1 FROM notificacoes WHERE chave = 'sincronizacao_legado' AND resolvida_em IS NULL) THEN
+  IF EXISTS (SELECT 1 FROM notificacoes WHERE chave = 'sincronizacao_legado:' || v_b AND resolvida_em IS NULL) THEN
     RAISE EXCEPTION 'Notificação de falha não foi resolvida';
   END IF;
 

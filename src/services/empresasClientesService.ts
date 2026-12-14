@@ -6,15 +6,16 @@ import {
   EmpresaClienteCompleta,
   EmpresaFiltros,
   StatusEmpresa,
-  Produto
+  Produto,
 } from '@/types/clientBooks';
 import { EmpresaFormData } from '@/types/clientBooksTypes';
 import { empresaFormSchema } from '@/schemas/clientBooksSchemas';
+import { ClientBooksError, ClientBooksErrorFactory } from '@/errors/clientBooksErrors';
 import {
-  ClientBooksError,
-  ClientBooksErrorFactory
-} from '@/errors/clientBooksErrors';
-import { PaginationUtils, type PaginationParams, type PaginationResult } from '@/utils/paginationUtils';
+  PaginationUtils,
+  type PaginationParams,
+  type PaginationResult,
+} from '@/utils/paginationUtils';
 import { clientBooksCacheService } from './clientBooksCache';
 
 // Constantes para validação
@@ -51,9 +52,9 @@ export class EmpresasClientesService {
       nomeAbreviado: data.nomeAbreviado,
       baselineSegmentado: data.baselineSegmentado,
       segmentacaoConfig: data.segmentacaoConfig,
-      empresasSegmentadas: data.segmentacaoConfig?.empresas?.length || 0
+      empresasSegmentadas: data.segmentacaoConfig?.empresas?.length || 0,
     });
-    
+
     // Validação básica
     this.validarDadosEmpresa(data);
 
@@ -86,10 +87,10 @@ export class EmpresasClientesService {
       tipo_contrato: data.tipo_contrato || null,
       periodo_apuracao: data.periodo_apuracao || null,
       // inicio_vigencia pode vir em dois formatos: MM/YYYY ou YYYY-MM-DD
-      inicio_vigencia: data.inicio_vigencia_banco_horas 
-        ? (data.inicio_vigencia_banco_horas.includes('/') 
-            ? this.converterMesAnoParaDate(data.inicio_vigencia_banco_horas)
-            : data.inicio_vigencia_banco_horas)
+      inicio_vigencia: data.inicio_vigencia_banco_horas
+        ? data.inicio_vigencia_banco_horas.includes('/')
+          ? this.converterMesAnoParaDate(data.inicio_vigencia_banco_horas)
+          : data.inicio_vigencia_banco_horas
         : null,
       baseline_horas_mensal: data.baseline_horas_mensal || null,
       baseline_tickets_mensal: data.baseline_tickets_mensal || null,
@@ -111,14 +112,14 @@ export class EmpresasClientesService {
       dia_fim_apuracao: data.dia_fim_apuracao ?? 0,
       // NOVO: Campos de Segmentação de Baseline
       baseline_segmentado: data.baselineSegmentado || false,
-      segmentacao_config: (data.segmentacaoConfig as any) || null
+      segmentacao_config: (data.segmentacaoConfig as any) || null,
     };
 
     console.log('📤 [EmpresasClientesService] Dados preparados para insert:', {
       baseline_segmentado: empresaData.baseline_segmentado,
       segmentacao_config: empresaData.segmentacao_config,
       segmentacao_config_type: typeof empresaData.segmentacao_config,
-      segmentacao_config_empresas: (empresaData.segmentacao_config as any)?.empresas?.length || 0
+      segmentacao_config_empresas: (empresaData.segmentacao_config as any)?.empresas?.length || 0,
     });
 
     // Inserir empresa
@@ -129,15 +130,25 @@ export class EmpresasClientesService {
       .single();
 
     if (error) {
-      if (error.code === '23505') { // Unique constraint violation
-        throw ClientBooksErrorFactory.validationError('nome', data.nomeCompleto, 'Nome da empresa já existe');
+      if (error.code === '23505') {
+        // Unique constraint violation
+        throw ClientBooksErrorFactory.validationError(
+          'nome',
+          data.nomeCompleto,
+          'Nome da empresa já existe'
+        );
+      }
+      if (error.code === '23514') {
+        throw new ClientBooksError(error.message, 'EMPRESA_VALIDATION_FAILED', {
+          code: error.code,
+        });
       }
       throw ClientBooksErrorFactory.databaseError('criar empresa', error);
     }
 
     // Associar produtos (normalizar para uppercase)
     if (data.produtos && data.produtos.length > 0) {
-      const produtosNormalizados = data.produtos.map(p => p.toUpperCase());
+      const produtosNormalizados = data.produtos.map((p) => p.toUpperCase());
       await this.associarProdutos(empresa.id, produtosNormalizados);
     }
 
@@ -153,9 +164,7 @@ export class EmpresasClientesService {
    * Listar empresas com filtros (sem paginação - para compatibilidade)
    */
   async listarEmpresas(filtros?: EmpresaFiltros): Promise<EmpresaClienteCompleta[]> {
-    let query = supabase
-      .from('empresas_clientes')
-      .select(`
+    let query = supabase.from('empresas_clientes').select(`
         *,
         produtos:empresa_produtos(
           id,
@@ -184,7 +193,9 @@ export class EmpresasClientesService {
     if (filtros?.busca) {
       const searchTerm = filtros.busca.trim();
       if (searchTerm) {
-        query = query.or(`nome_completo.ilike.%${searchTerm}%,nome_abreviado.ilike.%${searchTerm}%,email_gestor.ilike.%${searchTerm}%`);
+        query = query.or(
+          `nome_completo.ilike.%${searchTerm}%,nome_abreviado.ilike.%${searchTerm}%,email_gestor.ilike.%${searchTerm}%`
+        );
       }
     }
 
@@ -218,8 +229,8 @@ export class EmpresasClientesService {
     // Filtrar por produtos se especificado
     let empresas = data || [];
     if (filtros?.produtos && filtros.produtos.length > 0) {
-      empresas = empresas.filter(empresa =>
-        empresa.produtos.some(p => filtros.produtos!.includes(p.produto as any))
+      empresas = empresas.filter((empresa) =>
+        empresa.produtos.some((p) => filtros.produtos!.includes(p.produto as any))
       );
     }
 
@@ -242,12 +253,15 @@ export class EmpresasClientesService {
     const validatedParams = PaginationUtils.validatePaginationParams(paginationParams, 'empresas');
 
     // Verificar cache primeiro
-    const cacheKey = PaginationUtils.generateCacheKey('empresas_paginated', validatedParams, filtros);
+    const cacheKey = PaginationUtils.generateCacheKey(
+      'empresas_paginated',
+      validatedParams,
+      filtros
+    );
 
     // Construir query base
-    let query = supabase
-      .from('empresas_clientes')
-      .select(`
+    let query = supabase.from('empresas_clientes').select(
+      `
         *,
         produtos:empresa_produtos(
           id,
@@ -265,7 +279,9 @@ export class EmpresasClientesService {
             updated_at
           )
         )
-      `, { count: 'exact' });
+      `,
+      { count: 'exact' }
+    );
 
     // Aplicar filtros
     if (filtros?.status && filtros.status.length > 0) {
@@ -276,7 +292,9 @@ export class EmpresasClientesService {
     if (filtros?.busca) {
       const searchTerm = filtros.busca.trim();
       if (searchTerm) {
-        query = query.or(`nome_completo.ilike.%${searchTerm}%,nome_abreviado.ilike.%${searchTerm}%,email_gestor.ilike.%${searchTerm}%`);
+        query = query.or(
+          `nome_completo.ilike.%${searchTerm}%,nome_abreviado.ilike.%${searchTerm}%,email_gestor.ilike.%${searchTerm}%`
+        );
       }
     }
 
@@ -314,8 +332,8 @@ export class EmpresasClientesService {
 
     // Filtrar por produtos se especificado (pós-processamento para manter paginação correta)
     if (filtros?.produtos && filtros.produtos.length > 0) {
-      empresas = empresas.filter(empresa =>
-        empresa.produtos.some(p => filtros.produtos!.includes(p.produto as any))
+      empresas = empresas.filter((empresa) =>
+        empresa.produtos.some((p) => filtros.produtos!.includes(p.produto as any))
       );
     }
 
@@ -339,7 +357,8 @@ export class EmpresasClientesService {
 
     const { data, error } = await supabase
       .from('empresas_clientes')
-      .select(`
+      .select(
+        `
         *,
         produtos:empresa_produtos(
           id,
@@ -362,7 +381,8 @@ export class EmpresasClientesService {
             )
           )
         )
-      `)
+      `
+      )
       .eq('id', id)
       .single();
 
@@ -380,15 +400,19 @@ export class EmpresasClientesService {
    * Buscar empresa por nome completo ou nome abreviado
    * Usado para detectar duplicatas na importação
    */
-  async buscarEmpresaPorNome(nomeCompleto: string, nomeAbreviado?: string): Promise<EmpresaClienteCompleta | null> {
+  async buscarEmpresaPorNome(
+    nomeCompleto: string,
+    nomeAbreviado?: string
+  ): Promise<EmpresaClienteCompleta | null> {
     if (!nomeCompleto || !nomeCompleto.trim()) {
       return null;
     }
 
     // Buscar por nome completo primeiro
-    let query = supabase
+    const query = supabase
       .from('empresas_clientes')
-      .select(`
+      .select(
+        `
         *,
         produtos:empresa_produtos(
           id,
@@ -406,7 +430,8 @@ export class EmpresasClientesService {
             updated_at
           )
         )
-      `)
+      `
+      )
       .eq('nome_completo', nomeCompleto)
       .maybeSingle();
 
@@ -424,7 +449,8 @@ export class EmpresasClientesService {
     if (nomeAbreviado && nomeAbreviado.trim()) {
       const { data: empresaPorAbrev, error: errorAbrev } = await supabase
         .from('empresas_clientes')
-        .select(`
+        .select(
+          `
           *,
           produtos:empresa_produtos(
             id,
@@ -442,12 +468,16 @@ export class EmpresasClientesService {
               updated_at
             )
           )
-        `)
+        `
+        )
         .eq('nome_abreviado', nomeAbreviado)
         .maybeSingle();
 
       if (errorAbrev) {
-        throw ClientBooksErrorFactory.databaseError('buscar empresa por nome abreviado', errorAbrev);
+        throw ClientBooksErrorFactory.databaseError(
+          'buscar empresa por nome abreviado',
+          errorAbrev
+        );
       }
 
       if (empresaPorAbrev) {
@@ -462,7 +492,10 @@ export class EmpresasClientesService {
    * Atualizar empresa
    * @returns Número de clientes inativados (se aplicável)
    */
-  async atualizarEmpresa(id: string, data: Partial<EmpresaFormData>): Promise<{ clientesInativados: number }> {
+  async atualizarEmpresa(
+    id: string,
+    data: Partial<EmpresaFormData>
+  ): Promise<{ clientesInativados: number }> {
     try {
       // Validar dados se fornecidos
       if (data.nomeCompleto || data.nomeAbreviado || data.status) {
@@ -481,12 +514,15 @@ export class EmpresasClientesService {
       // Se estiver inativando a empresa, inativar todos os clientes ativos primeiro
       if (statusMudandoParaInativo) {
         const descricaoClientes = data.descricaoStatus || 'Empresa inativada';
-        
+
         // Importar dinamicamente o serviço de clientes para evitar dependência circular
         const { clientesService } = await import('./clientesService');
-        
+
         try {
-          clientesInativados = await clientesService.inativarClientesPorEmpresa(id, descricaoClientes);
+          clientesInativados = await clientesService.inativarClientesPorEmpresa(
+            id,
+            descricaoClientes
+          );
         } catch (error) {
           console.error('Erro ao inativar clientes da empresa:', error);
           // Continuar com a inativação da empresa mesmo se houver erro nos clientes
@@ -498,34 +534,40 @@ export class EmpresasClientesService {
 
       if (data.nomeCompleto) updateData.nome_completo = data.nomeCompleto;
       if (data.nomeAbreviado) updateData.nome_abreviado = data.nomeAbreviado;
-      if (data.linkSharepoint !== undefined) updateData.link_sharepoint = data.linkSharepoint || null;
+      if (data.linkSharepoint !== undefined)
+        updateData.link_sharepoint = data.linkSharepoint || null;
       if (data.templatePadrao) updateData.template_padrao = data.templatePadrao;
       if (data.emailGestor !== undefined) updateData.email_gestor = data.emailGestor || null;
-      if (data.emailComercial !== undefined) updateData.email_comercial = data.emailComercial || null;
+      if (data.emailComercial !== undefined)
+        updateData.email_comercial = data.emailComercial || null;
       if (data.emailTm !== undefined) updateData.email_tm = data.emailTm || null;
       if (data.emProjeto !== undefined) updateData.em_projeto = data.emProjeto; // NOVO: Campo Em Projeto
       if (data.temAms !== undefined) updateData.tem_ams = data.temAms;
       if (data.tipoBook !== undefined) updateData.tipo_book = data.tipoBook;
       if (data.tipoCobranca !== undefined) updateData.tipo_cobranca = data.tipoCobranca;
-      
+
       // Incluir campos de vigência
-      if (data.vigenciaInicial !== undefined) updateData.vigencia_inicial = data.vigenciaInicial || null;
+      if (data.vigenciaInicial !== undefined)
+        updateData.vigencia_inicial = data.vigenciaInicial || null;
       if (data.vigenciaFinal !== undefined) updateData.vigencia_final = data.vigenciaFinal || null;
-      
+
       // Incluir campos de book personalizado e anexo
-      if (data.bookPersonalizado !== undefined) updateData.book_personalizado = data.bookPersonalizado;
+      if (data.bookPersonalizado !== undefined)
+        updateData.book_personalizado = data.bookPersonalizado;
       if (data.anexo !== undefined) updateData.anexo = data.anexo;
-      
+
       // Empresa Consolidadora
-      if (data.empresaConsolidadoraId !== undefined) updateData.empresa_consolidadora_id = data.empresaConsolidadoraId || null;
-      
+      if (data.empresaConsolidadoraId !== undefined)
+        updateData.empresa_consolidadora_id = data.empresaConsolidadoraId || null;
+
       // Incluir campo de observação
       if (data.observacao !== undefined) updateData.observacao = data.observacao || null;
 
       // NOVO: Incluir campos de Banco de Horas
       if (data.tipo_contrato !== undefined) updateData.tipo_contrato = data.tipo_contrato || null;
-      if (data.periodo_apuracao !== undefined) updateData.periodo_apuracao = data.periodo_apuracao || null;
-      
+      if (data.periodo_apuracao !== undefined)
+        updateData.periodo_apuracao = data.periodo_apuracao || null;
+
       // inicio_vigencia_banco_horas pode vir em dois formatos:
       // 1. MM/YYYY (do formulário) - precisa converter
       // 2. YYYY-MM-DD (da importação) - já está no formato correto
@@ -533,7 +575,9 @@ export class EmpresasClientesService {
         if (data.inicio_vigencia_banco_horas) {
           // Se contém '/', é formato MM/YYYY e precisa converter
           if (data.inicio_vigencia_banco_horas.includes('/')) {
-            updateData.inicio_vigencia = this.converterMesAnoParaDate(data.inicio_vigencia_banco_horas);
+            updateData.inicio_vigencia = this.converterMesAnoParaDate(
+              data.inicio_vigencia_banco_horas
+            );
           } else {
             // Se contém '-', já está no formato YYYY-MM-DD
             updateData.inicio_vigencia = data.inicio_vigencia_banco_horas;
@@ -542,30 +586,46 @@ export class EmpresasClientesService {
           updateData.inicio_vigencia = null;
         }
       }
-      
-      if (data.baseline_horas_mensal !== undefined) updateData.baseline_horas_mensal = data.baseline_horas_mensal || null;
-      if (data.baseline_tickets_mensal !== undefined) updateData.baseline_tickets_mensal = data.baseline_tickets_mensal || null;
-      if (data.possui_repasse_especial !== undefined) updateData.possui_repasse_especial = data.possui_repasse_especial;
-      if (data.tipo_repasse_especial !== undefined) updateData.tipo_repasse_especial = data.tipo_repasse_especial || 'simples';
-      if (data.ciclos_para_zerar !== undefined) updateData.ciclos_para_zerar = data.ciclos_para_zerar || null;
-      if (data.percentual_repasse_mensal !== undefined) updateData.percentual_repasse_mensal = data.percentual_repasse_mensal ?? null;
-      if (data.percentual_repasse_especial !== undefined) updateData.percentual_repasse_especial = data.percentual_repasse_especial ?? null;
+
+      if (data.baseline_horas_mensal !== undefined)
+        updateData.baseline_horas_mensal = data.baseline_horas_mensal || null;
+      if (data.baseline_tickets_mensal !== undefined)
+        updateData.baseline_tickets_mensal = data.baseline_tickets_mensal || null;
+      if (data.possui_repasse_especial !== undefined)
+        updateData.possui_repasse_especial = data.possui_repasse_especial;
+      if (data.tipo_repasse_especial !== undefined)
+        updateData.tipo_repasse_especial = data.tipo_repasse_especial || 'simples';
+      if (data.ciclos_para_zerar !== undefined)
+        updateData.ciclos_para_zerar = data.ciclos_para_zerar || null;
+      if (data.percentual_repasse_mensal !== undefined)
+        updateData.percentual_repasse_mensal = data.percentual_repasse_mensal ?? null;
+      if (data.percentual_repasse_especial !== undefined)
+        updateData.percentual_repasse_especial = data.percentual_repasse_especial ?? null;
       // NOVO: Configuração de repasse por período
-      if (data.duracao_periodo_meses !== undefined) updateData.duracao_periodo_meses = data.duracao_periodo_meses || null;
-      if (data.percentual_dentro_periodo !== undefined) updateData.percentual_dentro_periodo = data.percentual_dentro_periodo ?? null;
-      if (data.percentual_entre_periodos !== undefined) updateData.percentual_entre_periodos = data.percentual_entre_periodos ?? null;
-      if (data.periodos_ate_zerar !== undefined) updateData.periodos_ate_zerar = data.periodos_ate_zerar || null;
+      if (data.duracao_periodo_meses !== undefined)
+        updateData.duracao_periodo_meses = data.duracao_periodo_meses || null;
+      if (data.percentual_dentro_periodo !== undefined)
+        updateData.percentual_dentro_periodo = data.percentual_dentro_periodo ?? null;
+      if (data.percentual_entre_periodos !== undefined)
+        updateData.percentual_entre_periodos = data.percentual_entre_periodos ?? null;
+      if (data.periodos_ate_zerar !== undefined)
+        updateData.periodos_ate_zerar = data.periodos_ate_zerar || null;
 
       // NOVO: Incluir campos de Meta SLA
-      if (data.meta_sla_percentual !== undefined) updateData.meta_sla_percentual = data.meta_sla_percentual || null;
-      if (data.quantidade_minima_chamados_sla !== undefined) updateData.quantidade_minima_chamados_sla = data.quantidade_minima_chamados_sla || null;
+      if (data.meta_sla_percentual !== undefined)
+        updateData.meta_sla_percentual = data.meta_sla_percentual || null;
+      if (data.quantidade_minima_chamados_sla !== undefined)
+        updateData.quantidade_minima_chamados_sla = data.quantidade_minima_chamados_sla || null;
 
       // Periodicidade de apuração
-      if (data.dia_inicio_apuracao !== undefined) updateData.dia_inicio_apuracao = data.dia_inicio_apuracao || 1;
-      if (data.dia_fim_apuracao !== undefined) updateData.dia_fim_apuracao = data.dia_fim_apuracao ?? 0;
+      if (data.dia_inicio_apuracao !== undefined)
+        updateData.dia_inicio_apuracao = data.dia_inicio_apuracao || 1;
+      if (data.dia_fim_apuracao !== undefined)
+        updateData.dia_fim_apuracao = data.dia_fim_apuracao ?? 0;
 
       // NOVO: Incluir campos de Segmentação de Baseline
-      if (data.baselineSegmentado !== undefined) updateData.baseline_segmentado = data.baselineSegmentado;
+      if (data.baselineSegmentado !== undefined)
+        updateData.baseline_segmentado = data.baselineSegmentado;
       if (data.segmentacaoConfig !== undefined) {
         updateData.segmentacao_config = (data.segmentacaoConfig as any) || null;
       }
@@ -580,23 +640,28 @@ export class EmpresasClientesService {
       updateData.updated_at = new Date().toISOString();
 
       // Atualizar empresa
-      const { error } = await supabase
-        .from('empresas_clientes')
-        .update(updateData)
-        .eq('id', id);
+      const { error } = await supabase.from('empresas_clientes').update(updateData).eq('id', id);
 
       if (error) {
+        // Regra recusada pelo banco (ex.: banco de horas antes da vigência): a mensagem dele já diz o que ajustar
+        if (error.code === '23514') {
+          throw new ClientBooksError(error.message, 'EMPRESA_VALIDATION_FAILED', {
+            code: error.code,
+          });
+        }
         throw ClientBooksErrorFactory.databaseError('atualizar empresa', error);
       }
 
       // Log de clientes inativados
       if (clientesInativados > 0) {
-        console.log(`✅ Empresa inativada com sucesso. ${clientesInativados} cliente(s) também foram inativados automaticamente.`);
+        console.log(
+          `✅ Empresa inativada com sucesso. ${clientesInativados} cliente(s) também foram inativados automaticamente.`
+        );
       }
 
       // Atualizar produtos se fornecidos (normalizar para uppercase)
       if (data.produtos) {
-        const produtosNormalizados = data.produtos.map(p => p.toUpperCase());
+        const produtosNormalizados = data.produtos.map((p) => p.toUpperCase());
         await this.atualizarProdutos(id, produtosNormalizados);
       }
 
@@ -640,10 +705,7 @@ export class EmpresasClientesService {
       throw ClientBooksErrorFactory.empresaHasActiveCollaborators(id, clientes.length);
     }
 
-    const { error } = await supabase
-      .from('empresas_clientes')
-      .delete()
-      .eq('id', id);
+    const { error } = await supabase.from('empresas_clientes').delete().eq('id', id);
 
     if (error) {
       throw ClientBooksErrorFactory.databaseError('deletar empresa', error);
@@ -654,10 +716,18 @@ export class EmpresasClientesService {
    * Alteração em lote de status
    * @returns Número total de clientes inativados (se aplicável)
    */
-  async alterarStatusLote(ids: string[], status: string, descricao: string): Promise<{ clientesInativados: number }> {
+  async alterarStatusLote(
+    ids: string[],
+    status: string,
+    descricao: string
+  ): Promise<{ clientesInativados: number }> {
     try {
       if (!ids || ids.length === 0) {
-        throw ClientBooksErrorFactory.validationError('ids', ids, 'Lista de IDs não pode estar vazia');
+        throw ClientBooksErrorFactory.validationError(
+          'ids',
+          ids,
+          'Lista de IDs não pode estar vazia'
+        );
       }
 
       if (!Object.values(EMPRESA_STATUS).includes(status as any)) {
@@ -665,7 +735,11 @@ export class EmpresasClientesService {
       }
 
       if ((status === EMPRESA_STATUS.INATIVO || status === EMPRESA_STATUS.SUSPENSO) && !descricao) {
-        throw ClientBooksErrorFactory.validationError('descricao', descricao, 'Descrição é obrigatória para status Inativo ou Suspenso');
+        throw ClientBooksErrorFactory.validationError(
+          'descricao',
+          descricao,
+          'Descrição é obrigatória para status Inativo ou Suspenso'
+        );
       }
 
       // Declarar variável fora do bloco if para estar disponível no return
@@ -674,14 +748,17 @@ export class EmpresasClientesService {
       // Se estiver inativando empresas, inativar todos os clientes ativos primeiro
       if (status === EMPRESA_STATUS.INATIVO) {
         const descricaoClientes = descricao || 'Empresa inativada';
-        
+
         // Importar dinamicamente o serviço de clientes para evitar dependência circular
         const { clientesService } = await import('./clientesService');
-        
+
         // Inativar clientes de cada empresa
         for (const empresaId of ids) {
           try {
-            const clientesInativados = await clientesService.inativarClientesPorEmpresa(empresaId, descricaoClientes);
+            const clientesInativados = await clientesService.inativarClientesPorEmpresa(
+              empresaId,
+              descricaoClientes
+            );
             totalClientesInativados += clientesInativados;
           } catch (error) {
             console.error(`Erro ao inativar clientes da empresa ${empresaId}:`, error);
@@ -690,7 +767,9 @@ export class EmpresasClientesService {
         }
 
         if (totalClientesInativados > 0) {
-          console.log(`✅ ${totalClientesInativados} cliente(s) foram inativados automaticamente junto com as empresas.`);
+          console.log(
+            `✅ ${totalClientesInativados} cliente(s) foram inativados automaticamente junto com as empresas.`
+          );
         }
       }
 
@@ -698,20 +777,19 @@ export class EmpresasClientesService {
         status: status as any,
         data_status: new Date().toISOString(),
         descricao_status: descricao,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       };
 
-      const { error } = await supabase
-        .from('empresas_clientes')
-        .update(updateData)
-        .in('id', ids);
+      const { error } = await supabase.from('empresas_clientes').update(updateData).in('id', ids);
 
       if (error) {
         throw ClientBooksErrorFactory.databaseError('alterar status em lote', error);
       }
 
       // Retornar número total de clientes inativados
-      return { clientesInativados: status === EMPRESA_STATUS.INATIVO ? totalClientesInativados : 0 };
+      return {
+        clientesInativados: status === EMPRESA_STATUS.INATIVO ? totalClientesInativados : 0,
+      };
     } catch (error) {
       if (error instanceof ClientBooksError) {
         throw error;
@@ -725,7 +803,11 @@ export class EmpresasClientesService {
    */
   async importarExcel(arquivo: File): Promise<ImportResult> {
     // Esta funcionalidade será implementada na tarefa 7.1
-    throw ClientBooksErrorFactory.validationError('importacao', arquivo, 'Funcionalidade de importação Excel ainda não implementada');
+    throw ClientBooksErrorFactory.validationError(
+      'importacao',
+      arquivo,
+      'Funcionalidade de importação Excel ainda não implementada'
+    );
   }
 
   // Métodos privados auxiliares
@@ -733,19 +815,35 @@ export class EmpresasClientesService {
   private validarDadosEmpresa(data: EmpresaFormData, isUpdate = false): void {
     if (!isUpdate) {
       if (!data.nomeCompleto?.trim()) {
-        throw ClientBooksErrorFactory.validationError('nomeCompleto', data.nomeCompleto, 'Nome completo é obrigatório');
+        throw ClientBooksErrorFactory.validationError(
+          'nomeCompleto',
+          data.nomeCompleto,
+          'Nome completo é obrigatório'
+        );
       }
       if (!data.nomeAbreviado?.trim()) {
-        throw ClientBooksErrorFactory.validationError('nomeAbreviado', data.nomeAbreviado, 'Nome abreviado é obrigatório');
+        throw ClientBooksErrorFactory.validationError(
+          'nomeAbreviado',
+          data.nomeAbreviado,
+          'Nome abreviado é obrigatório'
+        );
       }
     }
 
     if (data.nomeCompleto && data.nomeCompleto.length > 255) {
-      throw ClientBooksErrorFactory.validationError('nomeCompleto', data.nomeCompleto, 'Nome completo deve ter no máximo 255 caracteres');
+      throw ClientBooksErrorFactory.validationError(
+        'nomeCompleto',
+        data.nomeCompleto,
+        'Nome completo deve ter no máximo 255 caracteres'
+      );
     }
 
     if (data.nomeAbreviado && data.nomeAbreviado.length > 50) {
-      throw ClientBooksErrorFactory.validationError('nomeAbreviado', data.nomeAbreviado, 'Nome abreviado deve ter no máximo 50 caracteres');
+      throw ClientBooksErrorFactory.validationError(
+        'nomeAbreviado',
+        data.nomeAbreviado,
+        'Nome abreviado deve ter no máximo 50 caracteres'
+      );
     }
 
     if (data.status && !Object.values(EMPRESA_STATUS).includes(data.status as any)) {
@@ -775,7 +873,10 @@ export class EmpresasClientesService {
       .maybeSingle();
 
     if (errorAbbrev) {
-      throw ClientBooksErrorFactory.databaseError('verificar duplicata por nome abreviado', errorAbbrev);
+      throw ClientBooksErrorFactory.databaseError(
+        'verificar duplicata por nome abreviado',
+        errorAbbrev
+      );
     }
 
     if (existingByAbbrev) {
@@ -783,7 +884,11 @@ export class EmpresasClientesService {
     }
   }
 
-  private async verificarDuplicatasParaEdicao(empresaId: string, nomeCompleto?: string, nomeAbreviado?: string): Promise<void> {
+  private async verificarDuplicatasParaEdicao(
+    empresaId: string,
+    nomeCompleto?: string,
+    nomeAbreviado?: string
+  ): Promise<void> {
     if (nomeCompleto) {
       const { data: existingByName, error: errorName } = await supabase
         .from('empresas_clientes')
@@ -793,7 +898,10 @@ export class EmpresasClientesService {
         .maybeSingle();
 
       if (errorName) {
-        throw ClientBooksErrorFactory.databaseError('verificar duplicata por nome na edição', errorName);
+        throw ClientBooksErrorFactory.databaseError(
+          'verificar duplicata por nome na edição',
+          errorName
+        );
       }
 
       if (existingByName) {
@@ -810,7 +918,10 @@ export class EmpresasClientesService {
         .maybeSingle();
 
       if (errorAbbrev) {
-        throw ClientBooksErrorFactory.databaseError('verificar duplicata por nome abreviado na edição', errorAbbrev);
+        throw ClientBooksErrorFactory.databaseError(
+          'verificar duplicata por nome abreviado na edição',
+          errorAbbrev
+        );
       }
 
       if (existingByAbbrev) {
@@ -820,14 +931,12 @@ export class EmpresasClientesService {
   }
 
   private async associarProdutos(empresaId: string, produtos: string[]): Promise<void> {
-    const produtosData = produtos.map(produto => ({
+    const produtosData = produtos.map((produto) => ({
       empresa_id: empresaId,
-      produto: produto.toUpperCase() // Normalizar para uppercase
+      produto: produto.toUpperCase(), // Normalizar para uppercase
     }));
 
-    const { error } = await supabase
-      .from('empresa_produtos')
-      .insert(produtosData);
+    const { error } = await supabase.from('empresa_produtos').insert(produtosData);
 
     if (error) {
       throw ClientBooksErrorFactory.databaseError('associar produtos', error);
@@ -835,14 +944,12 @@ export class EmpresasClientesService {
   }
 
   private async associarGrupos(empresaId: string, grupoIds: string[]): Promise<void> {
-    const gruposData = grupoIds.map(grupoId => ({
+    const gruposData = grupoIds.map((grupoId) => ({
       empresa_id: empresaId,
-      grupo_id: grupoId
+      grupo_id: grupoId,
     }));
 
-    const { error } = await supabase
-      .from('empresa_grupos')
-      .insert(gruposData);
+    const { error } = await supabase.from('empresa_grupos').insert(gruposData);
 
     if (error) {
       throw ClientBooksErrorFactory.databaseError('associar grupos', error);
@@ -851,10 +958,7 @@ export class EmpresasClientesService {
 
   private async atualizarProdutos(empresaId: string, produtos: string[]): Promise<void> {
     // Remover produtos existentes
-    await supabase
-      .from('empresa_produtos')
-      .delete()
-      .eq('empresa_id', empresaId);
+    await supabase.from('empresa_produtos').delete().eq('empresa_id', empresaId);
 
     // Adicionar novos produtos
     if (produtos.length > 0) {
@@ -864,10 +968,7 @@ export class EmpresasClientesService {
 
   private async atualizarGrupos(empresaId: string, grupoIds: string[]): Promise<void> {
     // Remover grupos existentes
-    await supabase
-      .from('empresa_grupos')
-      .delete()
-      .eq('empresa_id', empresaId);
+    await supabase.from('empresa_grupos').delete().eq('empresa_id', empresaId);
 
     // Adicionar novos grupos
     if (grupoIds.length > 0) {
@@ -877,13 +978,13 @@ export class EmpresasClientesService {
 
   /**
    * Converter formato MM/YYYY para DATE (primeiro dia do mês)
-   * 
+   *
    * IMPORTANTE: Retorna data em formato ISO com timezone UTC para evitar
    * problemas de conversão de timezone que podem fazer a data "voltar" um dia.
-   * 
+   *
    * @param mesAno String no formato MM/YYYY (ex: "11/2025")
    * @returns String no formato YYYY-MM-DDT00:00:00.000Z (ex: "2025-11-01T00:00:00.000Z")
-   * 
+   *
    * @example
    * converterMesAnoParaDate("11/2025") // "2025-11-01T00:00:00.000Z"
    * converterMesAnoParaDate("01/2024") // "2024-01-01T00:00:00.000Z"
