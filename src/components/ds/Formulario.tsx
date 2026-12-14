@@ -147,11 +147,12 @@ export function CampoNumero({
 }
 
 /** Digita só números e formata como horas: "2000" → "20:00" */
-const mascaraHoras = (v: string) => {
-  const d = v.replace(/\D/g, '').slice(0, 5);
+const mascaraHoras = (v: string, digitosHoras: number) => {
+  const d = v.replace(/\D/g, '').slice(0, digitosHoras + 2);
   return d.length <= 2 ? d : `${d.slice(0, -2)}:${d.slice(-2)}`;
 };
-const HORAS_VALIDAS = /^\d{1,3}:[0-5]\d$/;
+const horasValidas = (v: string, digitosHoras: number) =>
+  new RegExp(`^\\d{1,${digitosHoras}}:[0-5]\\d$`).test(v);
 
 /** Horas no formato HH:MM, com um sufixo opcional dentro do campo ("/mês" por padrão; '' tira) */
 export function CampoHoras({
@@ -159,16 +160,19 @@ export function CampoHoras({
   valor,
   onChange,
   sufixo,
+  digitosHoras = 3,
 }: {
   id: string;
   valor: string;
   onChange: (v: string) => void;
   sufixo?: string;
+  /** Máximo de dígitos antes dos dois pontos (3 → 999:59; 4 → 9999:59) */
+  digitosHoras?: number;
 }) {
   const { t } = useTranslation();
   const texto = sufixo ?? t('ds.formulario.porMes');
   const [tocado, setTocado] = useState(false);
-  const invalido = tocado && valor !== '' && !HORAS_VALIDAS.test(valor);
+  const invalido = tocado && valor !== '' && !horasValidas(valor, digitosHoras);
   return (
     <div>
       <div className="relative">
@@ -177,7 +181,7 @@ export function CampoHoras({
           inputMode="numeric"
           placeholder="00:00"
           value={valor}
-          onChange={(e) => onChange(mascaraHoras(e.target.value))}
+          onChange={(e) => onChange(mascaraHoras(e.target.value, digitosHoras))}
           onBlur={() => {
             setTocado(true);
             // Zero digitado ("0" ou "00") é um valor válido: completa como 00:00

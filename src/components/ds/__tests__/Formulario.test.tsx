@@ -23,11 +23,18 @@ vi.mock('react-i18next', () => ({
 // O jsdom não implementa a rolagem da janela
 window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 
-function HorasControladas({ onChange }: { onChange?: (v: string) => void }) {
+function HorasControladas({
+  onChange,
+  digitosHoras,
+}: {
+  onChange?: (v: string) => void;
+  digitosHoras?: number;
+}) {
   const [valor, setValor] = useState('');
   return (
     <CampoHoras
       id="h"
+      digitosHoras={digitosHoras}
       valor={valor}
       onChange={(v) => {
         setValor(v);
@@ -59,6 +66,25 @@ describe('CampoHoras', () => {
     fireEvent.change(campo, { target: { value: '00' } });
     fireEvent.blur(campo);
     expect(onChange).toHaveBeenLastCalledWith('00:00');
+  });
+
+  it('por padrão aceita até 3 dígitos de hora (999:59)', () => {
+    const onChange = vi.fn();
+    render(<HorasControladas onChange={onChange} />);
+    fireEvent.change(screen.getByPlaceholderText('00:00'), { target: { value: '999599' } });
+    expect(onChange).toHaveBeenLastCalledWith('999:59');
+  });
+
+  it('com digitosHoras=4 aceita até 9.999 horas e não acusa erro', () => {
+    const onChange = vi.fn();
+    render(<HorasControladas onChange={onChange} digitosHoras={4} />);
+    const campo = screen.getByPlaceholderText('00:00');
+    fireEvent.change(campo, { target: { value: '999959' } });
+    expect(onChange).toHaveBeenLastCalledWith('9999:59');
+    fireEvent.change(campo, { target: { value: '12345678' } });
+    expect(onChange).toHaveBeenLastCalledWith('1234:56');
+    fireEvent.blur(campo);
+    expect(screen.queryByText('ds.formulario.horasInvalidas')).not.toBeInTheDocument();
   });
 
   it('avisa minutos inválidos só depois de sair do campo', () => {

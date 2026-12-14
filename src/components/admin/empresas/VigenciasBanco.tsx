@@ -204,6 +204,7 @@ function DialogoVigencia({
                 </Rotulo>
                 <CampoHoras
                   id={`${id}-horas`}
+                  digitosHoras={4}
                   valor={f.horas}
                   onChange={(v) => mudar({ horas: v })}
                 />
