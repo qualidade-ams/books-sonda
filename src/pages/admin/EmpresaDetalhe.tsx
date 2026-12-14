@@ -14,6 +14,7 @@ import { atraso } from '@/components/ds/Visual';
 import { botaoVidro, faixaDasAbas } from '@/components/ds/estilos';
 import { IdentidadeEmpresa } from '@/components/admin/empresas/IdentidadeEmpresa';
 import { EdicaoAmsProjetos } from '@/components/admin/empresas/EdicaoAmsProjetos';
+import { HistoricoSolucoes } from '@/components/admin/empresas/HistoricoSolucoes';
 import { AbaInformacoes } from '@/components/admin/empresas/AbaInformacoes';
 import { AbaBancos } from '@/components/admin/empresas/AbaBancos';
 import { EdicaoBanco } from '@/components/admin/empresas/EdicaoBanco';
@@ -35,7 +36,8 @@ import type { BancoCadastro } from '@/types/bancosHorasCadastro';
 import type { Catalogo } from '@/types/catalogo';
 import type { EmpresaAnexo } from '@/services/empresaAnexosService';
 
-type Edicao = { tipo: 'ams' } | { tipo: 'banco'; banco: BancoCadastro | null } | null;
+type Edicao =
+  { tipo: 'ams' } | { tipo: 'historico' } | { tipo: 'banco'; banco: BancoCadastro | null } | null;
 
 /** Rótulo do campo (traduzido) → chave do texto do "i" */
 const DICAS: [string, string][] = [
@@ -145,7 +147,7 @@ export default function EmpresaDetalhe() {
   const podeEditarEmpresa = hasPermission('empresas', 'edit');
   const podeEditarBancos = hasPermission('bancos_horas_parametros', 'edit');
   const soLeitura = !podeEditarEmpresa && !podeEditarBancos;
-  const { empresa, isLoading, error, salvarSolucoes, salvarInformacoes } =
+  const { empresa, isLoading, error, salvarSolucoes, salvarInformacoes, salvarPeriodoSolucao } =
     useEmpresaCadastro(empresaId);
   const { ramos } = useRamosAtividade();
   const bancosHook = useBancosHorasCadastro(empresaId);
@@ -218,6 +220,15 @@ export default function EmpresaDetalhe() {
           onSalvar={salvarSolucoes}
         />
       );
+    if (editando?.tipo === 'historico')
+      return (
+        <HistoricoSolucoes
+          empresa={empresa}
+          podeEditar={podeEditarEmpresa}
+          onFechar={() => setEditando(null)}
+          onSalvar={(original, alteracao) => salvarPeriodoSolucao({ original, alteracao })}
+        />
+      );
     if (editando?.tipo === 'banco')
       return (
         <EdicaoBanco
@@ -288,6 +299,7 @@ export default function EmpresaDetalhe() {
           empresa={empresa}
           podeEditar={podeEditarEmpresa}
           onEditarAms={() => setEditando({ tipo: 'ams' })}
+          onVerHistorico={() => setEditando({ tipo: 'historico' })}
           onBaixarAnexo={baixar}
         />
 

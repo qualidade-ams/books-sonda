@@ -956,13 +956,38 @@ export class EmpresasClientesService {
     }
   }
 
+  /**
+   * Grava só o que mudou: cada produto apagado encerra o período da solução na tela
+   * nova e cada incluído abre um. Apagar tudo e incluir de novo criaria períodos falsos.
+   */
   private async atualizarProdutos(empresaId: string, produtos: string[]): Promise<void> {
-    // Remover produtos existentes
-    await supabase.from('empresa_produtos').delete().eq('empresa_id', empresaId);
+    const { data: atuais, error } = await supabase
+      .from('empresa_produtos')
+      .select('produto')
+      .eq('empresa_id', empresaId);
+    if (error) {
+      throw ClientBooksErrorFactory.databaseError('carregar produtos', error);
+    }
 
-    // Adicionar novos produtos
-    if (produtos.length > 0) {
-      await this.associarProdutos(empresaId, produtos);
+    const desejados = new Set(produtos.map((p) => p.toUpperCase()));
+    const gravados = (atuais ?? []).map((p) => p.produto as string);
+    const gravadosNormalizados = new Set(gravados.map((p) => p.toUpperCase()));
+
+    const remover = gravados.filter((p) => !desejados.has(p.toUpperCase()));
+    if (remover.length > 0) {
+      const { error: erroRemover } = await supabase
+        .from('empresa_produtos')
+        .delete()
+        .eq('empresa_id', empresaId)
+        .in('produto', remover);
+      if (erroRemover) {
+        throw ClientBooksErrorFactory.databaseError('remover produtos', erroRemover);
+      }
+    }
+
+    const incluir = [...desejados].filter((p) => !gravadosNormalizados.has(p));
+    if (incluir.length > 0) {
+      await this.associarProdutos(empresaId, incluir);
     }
   }
 

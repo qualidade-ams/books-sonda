@@ -81,6 +81,8 @@ const avisos = {
   empresas: {
     amsSalvos: 'AMS y proyectos guardados',
     erroAms: 'No fue posible guardar AMS y proyectos',
+    periodoSalvo: 'Período de la solución guardado',
+    erroPeriodo: 'No fue posible guardar el período de la solución',
     informacoesSalvas: 'Información guardada',
     erroInformacoes: 'No fue posible guardar la información',
   },

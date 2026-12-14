@@ -81,6 +81,8 @@ const avisos = {
   empresas: {
     amsSalvos: 'AMS e projetos salvos',
     erroAms: 'Erro ao salvar AMS e projetos',
+    periodoSalvo: 'Período da solução salvo',
+    erroPeriodo: 'Erro ao salvar o período da solução',
     informacoesSalvas: 'Informações salvas',
     erroInformacoes: 'Erro ao salvar as informações',
   },

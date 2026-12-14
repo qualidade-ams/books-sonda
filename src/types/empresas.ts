@@ -27,6 +27,38 @@ export interface SolucaoDaEmpresa {
   justificativaProjeto: string | null;
 }
 
+/**
+ * Um período de uma solução contratada (vigência). A empresa pode assinar, cancelar e
+ * recontratar a mesma solução; cada contratação é um período.
+ */
+export interface PeriodoSolucao {
+  /** id da linha em empresas_solucoes */
+  id: string;
+  solucaoId: string;
+  codigo: string;
+  nome: string;
+  /** YYYY-MM-DD */
+  dataInicio: string;
+  /** Primeiro dia sem a solução (YYYY-MM-DD); nulo = contratada hoje */
+  dataCancelamento: string | null;
+  motivoCancelamento: string | null;
+}
+
+/** Correção de um período na tela nova; o cancelamento em si é feito na tela atual */
+export interface PeriodoSolucaoInput {
+  dataInicio: string;
+  /** Ignorado em período aberto */
+  dataCancelamento: string | null;
+  motivo: string | null;
+}
+
+/** Banco ativo cujo escopo tem produto da solução */
+export interface BancoCobrindoSolucao {
+  banco: string;
+  /** Código da solução (COMEX, FISCAIS...) */
+  solucao: string;
+}
+
 export interface EmpresaLista {
   id: string;
   nomeAbreviado: string;
@@ -134,7 +166,10 @@ export interface EmpresaDetalhe extends Autoria {
   observacao: string | null;
   emProjeto: boolean;
   idAranda: string | null;
+  /** Soluções contratadas hoje (período aberto) */
   solucoes: SolucaoDaEmpresa[];
+  /** Todos os períodos, abertos e cancelados, por solução e do mais recente ao mais antigo */
+  periodosSolucoes: PeriodoSolucao[];
   informacoes: InformacoesContrato;
   organizacoes: Organizacao[];
   contatos: Contato[];

@@ -8,12 +8,15 @@
 import { supabase } from '@/integrations/supabase/client';
 import { ErroTraduzivel, falhaDoBanco } from '@/errors/erroTraduzivel';
 import type {
+  BancoCobrindoSolucao,
   ContratoFiscal,
   EmpresaDetalhe,
   EmpresaLista,
   InformacoesContrato,
   ModeloEmpresa,
   Pendencia,
+  PeriodoSolucao,
+  PeriodoSolucaoInput,
   SalvarInformacoesInput,
   SolucaoAmsInput,
   SolucaoDaEmpresa,
@@ -101,9 +104,14 @@ export function totaisEmpresas(
 // Conversões
 // ---------------------------------------------------------------------------
 
+const porOrdemDaSolucao = (a: Linha, b: Linha) =>
+  (a.solucoes?.ordem ?? 0) - (b.solucoes?.ordem ?? 0);
+
+/** Soluções contratadas hoje: só o período aberto (sem cancelamento) */
 const solucoesDaLinha = (linhas: Linha[] | null): SolucaoDaEmpresa[] =>
-  [...(linhas ?? [])]
-    .sort((a, b) => (a.solucoes?.ordem ?? 0) - (b.solucoes?.ordem ?? 0))
+  (linhas ?? [])
+    .filter((s) => !s.data_cancelamento)
+    .sort(porOrdemDaSolucao)
     .map((s) => ({
       id: s.id,
       solucaoId: s.solucao_id,
@@ -113,6 +121,57 @@ const solucoesDaLinha = (linhas: Linha[] | null): SolucaoDaEmpresa[] =>
       emProjeto: s.em_projeto,
       justificativaProjeto: s.justificativa_projeto,
     }));
+
+/** Todos os períodos: por solução e, dentro dela, do mais recente ao mais antigo */
+const periodosDaLinha = (linhas: Linha[] | null): PeriodoSolucao[] =>
+  [...(linhas ?? [])]
+    .sort(
+      (a, b) =>
+        porOrdemDaSolucao(a, b) || String(b.data_inicio).localeCompare(String(a.data_inicio))
+    )
+    .map((s) => ({
+      id: s.id,
+      solucaoId: s.solucao_id,
+      codigo: s.solucoes?.codigo ?? '',
+      nome: s.solucoes?.nome ?? '',
+      dataInicio: s.data_inicio,
+      dataCancelamento: s.data_cancelamento ?? null,
+      motivoCancelamento: s.motivo_cancelamento ?? null,
+    }));
+
+/** Hoje em Brasília, YYYY-MM-DD */
+const diaEmBrasilia = (agora: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora);
+
+function validarPeriodo(aberto: boolean, p: PeriodoSolucaoInput, hoje: string) {
+  if (!p.dataInicio)
+    throw new ErroTraduzivel('erros.empresas.periodoSemInicio', {}, 'Informe a data de início.');
+  if (aberto) return;
+  if (!p.dataCancelamento)
+    throw new ErroTraduzivel(
+      'erros.empresas.periodoSemCancelamento',
+      {},
+      'Informe a data de cancelamento.'
+    );
+  if (p.dataCancelamento > hoje)
+    throw new ErroTraduzivel(
+      'erros.empresas.cancelamentoFuturo',
+      {},
+      'A data de cancelamento não pode ser futura.'
+    );
+  if (p.dataCancelamento < p.dataInicio)
+    throw new ErroTraduzivel(
+      'erros.empresas.cancelamentoAntesDoInicio',
+      {},
+      'A data de cancelamento não pode ser anterior ao início.'
+    );
+  if ((p.motivo?.trim().length ?? 0) > LIMITE_JUSTIFICATIVA)
+    throw new ErroTraduzivel(
+      'erros.empresas.motivoCancelamentoLongo',
+      { limite: LIMITE_JUSTIFICATIVA },
+      `O motivo do cancelamento passa de ${LIMITE_JUSTIFICATIVA} caracteres.`
+    );
+}
 
 function informacoesDaLinha(c: Linha | null): InformacoesContrato {
   return {
@@ -184,13 +243,13 @@ function validarInformacoes(i: InformacoesContrato) {
 
 const COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo, email_gestor,
   email_comercial, observacao, em_projeto,
-  empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, solucoes(codigo, nome, ordem)),
+  empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
   empresas_informacoes_contrato(*),
   empresas_organizacoes_aranda(ativo),
   bancos_horas(ativo)`;
 
-const COLUNAS_SOLUCAO =
-  'id, solucao_id, tem_ams, em_projeto, justificativa_projeto, solucoes(codigo, nome, ordem)';
+const COLUNAS_SOLUCAO = `id, solucao_id, tem_ams, em_projeto, justificativa_projeto,
+  data_inicio, data_cancelamento, motivo_cancelamento, solucoes(codigo, nome, ordem)`;
 
 export class EmpresasService {
   constructor(private readonly cliente: Cliente = supabase) {}
@@ -328,6 +387,7 @@ export class EmpresasService {
       emProjeto: e.em_projeto,
       idAranda: e.id_aranda ?? null,
       solucoes: listaSolucoes,
+      periodosSolucoes: periodosDaLinha(solucoes.data as Linha[]),
       informacoes,
       organizacoes: organizacoes.data.map((o) => ({ id: o.id, nome: o.nome_organizacao })),
       contatos: contatos.data.map((c) => ({
@@ -399,6 +459,56 @@ export class EmpresasService {
         .eq('id', s.id);
       if (error) throw falha('salvar AMS e projetos', error);
     }
+  }
+
+  /**
+   * Corrige o período de uma solução: o início de qualquer período; data e motivo do
+   * cancelamento só de período já cancelado (cancelar é desmarcar na tela atual).
+   */
+  async salvarPeriodoSolucao(
+    original: PeriodoSolucao,
+    alteracao: PeriodoSolucaoInput,
+    agora: Date = new Date()
+  ): Promise<void> {
+    const aberto = !original.dataCancelamento;
+    validarPeriodo(aberto, alteracao, diaEmBrasilia(agora));
+    const { error } = await this.cliente
+      .from('empresas_solucoes')
+      .update(
+        aberto
+          ? { data_inicio: alteracao.dataInicio }
+          : {
+              data_inicio: alteracao.dataInicio,
+              data_cancelamento: alteracao.dataCancelamento,
+              motivo_cancelamento: textoOuNulo(alteracao.motivo),
+            }
+      )
+      .eq('id', original.id);
+    if (error) throw falha('salvar o período da solução', error);
+  }
+
+  /** Bancos ativos da empresa cujo escopo tem produto de alguma das soluções */
+  async bancosQueCobremSolucoes(
+    empresaId: string,
+    codigos: string[]
+  ): Promise<BancoCobrindoSolucao[]> {
+    if (codigos.length === 0) return [];
+    const { data, error } = await this.cliente
+      .from('bancos_horas')
+      .select('nome, ordem, bancos_horas_escopo(produtos(solucoes(codigo)))')
+      .eq('empresa_id', empresaId)
+      .eq('ativo', true)
+      .order('ordem');
+    if (error) throw falha('verificar os bancos da solução', error);
+
+    return (data as Linha[]).flatMap((banco) => {
+      const cobertas = new Set<string>(
+        (banco.bancos_horas_escopo ?? [])
+          .map((e: Linha) => umOuNulo<Linha>(umOuNulo<Linha>(e.produtos)?.solucoes)?.codigo)
+          .filter(Boolean)
+      );
+      return codigos.filter((c) => cobertas.has(c)).map((c) => ({ banco: banco.nome, solucao: c }));
+    });
   }
 
   /** Aba Informações: ID e organizações do Aranda, ramo e Contrato FISCAL */

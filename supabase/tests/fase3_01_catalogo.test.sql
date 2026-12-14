@@ -9,6 +9,10 @@
 -- Roda depois da migration aplicada: confere a estrutura, o resultado da
 -- reorganização nos dados reais, as regras novas e a sincronização.
 -- =====================================================================
+-- Depois da migration 20261215000001_vigencia_solucoes_empresa, desmarcar na tela
+-- atual encerra o período da solução em vez de apagar a linha: a parte da seção 4
+-- que espera a linha apagada não se aplica mais. A sincronização com períodos está
+-- em vigencia_solucoes_empresa.test.sql.
 DO $teste$
 DECLARE
   v_admin uuid := (SELECT uga.user_id FROM user_group_assignments uga JOIN user_groups ug ON ug.id = uga.group_id

@@ -318,6 +318,59 @@ describe('EmpresasClientesService', () => {
       ).rejects.toThrow(ClientBooksError);
     });
 
+    describe('produtos contratados', () => {
+      // Cada linha apagada ou incluída em empresa_produtos encerra ou abre o período da
+      // solução na tela nova: só o que mudou pode ser regravado
+      function mockProdutos(atuais: string[]) {
+        const chamadas = { apagados: [] as string[][], incluidos: [] as any[] };
+        (supabase.from as any).mockImplementation((tabela: string) => {
+          if (tabela === 'empresas_clientes') {
+            return { update: vi.fn(() => ({ eq: vi.fn().mockResolvedValue({ error: null }) })) };
+          }
+          if (tabela === 'empresa_produtos') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn().mockResolvedValue({
+                  data: atuais.map((produto) => ({ produto })),
+                  error: null,
+                }),
+              })),
+              delete: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  in: vi.fn((_coluna: string, valores: string[]) => {
+                    chamadas.apagados.push(valores);
+                    return Promise.resolve({ error: null });
+                  }),
+                })),
+              })),
+              insert: vi.fn((linhas: any[]) => {
+                chamadas.incluidos.push(linhas);
+                return Promise.resolve({ error: null });
+              }),
+            };
+          }
+          throw new Error(`tabela inesperada: ${tabela}`);
+        });
+        return chamadas;
+      }
+
+      it('apaga só o desmarcado e inclui só o novo', async () => {
+        const chamadas = mockProdutos(['COMEX', 'fiscal']);
+        await empresasClientesService.atualizarEmpresa('1', { produtos: ['FISCAL', 'GALLERY'] });
+
+        expect(chamadas.apagados).toEqual([['COMEX']]);
+        expect(chamadas.incluidos).toEqual([[{ empresa_id: '1', produto: 'GALLERY' }]]);
+      });
+
+      it('sem mudança nos produtos não apaga nem inclui nada', async () => {
+        const chamadas = mockProdutos(['COMEX', 'fiscal']);
+        await empresasClientesService.atualizarEmpresa('1', { produtos: ['FISCAL', 'COMEX'] });
+
+        expect(chamadas.apagados).toEqual([]);
+        expect(chamadas.incluidos).toEqual([]);
+      });
+    });
+
     it('mostra a regra recusada pelo banco (check_violation) com a mensagem do banco', async () => {
       const mensagem =
         'O banco de horas começa em 09/2026, antes do início da vigência do contrato (07/03/2027). Ajuste uma das duas datas.';

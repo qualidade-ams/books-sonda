@@ -3734,10 +3734,13 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          data_cancelamento: string | null
+          data_inicio: string
           em_projeto: boolean
           empresa_id: string
           id: string
           justificativa_projeto: string | null
+          motivo_cancelamento: string | null
           solucao_id: string
           tem_ams: boolean
           updated_at: string
@@ -3746,10 +3749,13 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          data_cancelamento?: string | null
+          data_inicio?: string
           em_projeto?: boolean
           empresa_id: string
           id?: string
           justificativa_projeto?: string | null
+          motivo_cancelamento?: string | null
           solucao_id: string
           tem_ams: boolean
           updated_at?: string
@@ -3758,10 +3764,13 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          data_cancelamento?: string | null
+          data_inicio?: string
           em_projeto?: boolean
           empresa_id?: string
           id?: string
           justificativa_projeto?: string | null
+          motivo_cancelamento?: string | null
           solucao_id?: string
           tem_ams?: boolean
           updated_at?: string

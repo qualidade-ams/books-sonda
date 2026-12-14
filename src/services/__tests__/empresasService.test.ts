@@ -121,14 +121,31 @@ describe('modeloDaEmpresa', () => {
 
 // ---------------------------------------------------------------------------
 
+const ORDEM_SOLUCAO: Record<string, number> = { COMEX: 1, FISCAIS: 2, FINANCEIRAS: 3 };
+
 const linhaSolucao = (codigo: string, extra: Record<string, unknown> = {}) => ({
   id: `es-${codigo}`,
   solucao_id: `s-${codigo}`,
   tem_ams: true,
   em_projeto: false,
   justificativa_projeto: null,
-  solucoes: { codigo, nome: codigo, ordem: codigo === 'COMEX' ? 1 : 2 },
+  data_inicio: '2026-01-01',
+  data_cancelamento: null,
+  motivo_cancelamento: null,
+  solucoes: { codigo, nome: codigo, ordem: ORDEM_SOLUCAO[codigo] },
   ...extra,
+});
+
+// COMEX contratada antes, cancelada e recontratada; FINANCEIRAS cancelada
+const comexAntiga = linhaSolucao('COMEX', {
+  id: 'es-COMEX-antiga',
+  data_inicio: '2024-01-01',
+  data_cancelamento: '2025-06-30',
+  motivo_cancelamento: 'Contrato encerrado',
+});
+const financeirasCancelada = linhaSolucao('FINANCEIRAS', {
+  data_inicio: '2025-01-01',
+  data_cancelamento: '2026-03-01',
 });
 
 const contratoCompleto = {
@@ -188,14 +205,21 @@ function cenario(rpcs: Record<string, (args: any) => any> = {}) {
           meta_sla_percentual: '95.00',
           quantidade_minima_chamados_sla: 10,
           ...autoria,
-          empresas_solucoes: [linhaSolucao('FISCAIS'), linhaSolucao('COMEX')],
+          empresas_solucoes: [
+            financeirasCancelada,
+            linhaSolucao('FISCAIS'),
+            comexAntiga,
+            linhaSolucao('COMEX'),
+          ],
           empresas_informacoes_contrato: [contratoCompleto],
           empresas_organizacoes_aranda: [{ ativo: true }, { ativo: false }],
           bancos_horas: [{ ativo: true }, { ativo: true }, { ativo: false }],
         },
       ],
       empresas_solucoes: [
+        { ...financeirasCancelada, empresa_id: 'e1' },
         { ...linhaSolucao('COMEX'), empresa_id: 'e1' },
+        { ...comexAntiga, empresa_id: 'e1' },
         { ...linhaSolucao('FISCAIS'), empresa_id: 'e1' },
       ],
       empresas_informacoes_contrato: [{ empresa_id: 'e1', ...contratoCompleto }],
@@ -383,7 +407,30 @@ describe('EmpresasService.carregar', () => {
       atualizadoEm: '2026-10-22T12:00:00Z',
       atualizadoPor: 'u1',
     });
-    expect(d.solucoes.map((s) => s.codigo)).toEqual(['COMEX', 'FISCAIS']);
+    // Só as abertas contam como contratadas; o histórico traz todos os períodos
+    expect(d.solucoes.map((s) => s.id)).toEqual(['es-COMEX', 'es-FISCAIS']);
+    expect(d.periodosSolucoes).toEqual([
+      {
+        id: 'es-COMEX',
+        solucaoId: 's-COMEX',
+        codigo: 'COMEX',
+        nome: 'COMEX',
+        dataInicio: '2026-01-01',
+        dataCancelamento: null,
+        motivoCancelamento: null,
+      },
+      {
+        id: 'es-COMEX-antiga',
+        solucaoId: 's-COMEX',
+        codigo: 'COMEX',
+        nome: 'COMEX',
+        dataInicio: '2024-01-01',
+        dataCancelamento: '2025-06-30',
+        motivoCancelamento: 'Contrato encerrado',
+      },
+      expect.objectContaining({ id: 'es-FISCAIS', dataCancelamento: null }),
+      expect.objectContaining({ id: 'es-FINANCEIRAS', dataCancelamento: '2026-03-01' }),
+    ]);
     expect(d.informacoes).toEqual({
       ramoId: 'r1',
       ramoSecundarioId: null,
@@ -445,6 +492,143 @@ describe('EmpresasService.salvarSolucoes (AMS e projetos)', () => {
         { id: 'es-COMEX', temAms: true, emProjeto: true, justificativaProjeto: 'x'.repeat(201) },
       ])
     ).rejects.toThrow('A justificativa do projeto passa de 200 caracteres.');
+  });
+});
+
+describe('EmpresasService.salvarPeriodoSolucao (vigência da solução)', () => {
+  const HOJE = new Date('2026-12-14T15:00:00Z');
+  const periodo = (id: string) => ({
+    id,
+    solucaoId: 's-COMEX',
+    codigo: 'COMEX',
+    nome: 'COMEX',
+    dataInicio: '2024-01-01',
+    dataCancelamento: id === 'es-COMEX' ? null : '2025-06-30',
+    motivoCancelamento: null,
+  });
+  const linha = (fake: SupabaseEmMemoria, id: string) =>
+    fake.tabelas.empresas_solucoes.find((s) => s.id === id);
+
+  it('corrige início, cancelamento e motivo de um período encerrado', async () => {
+    const fake = cenario();
+    await new EmpresasService(fake as any).salvarPeriodoSolucao(
+      periodo('es-COMEX-antiga'),
+      { dataInicio: '2023-07-01', dataCancelamento: '2025-05-31', motivo: '  Distrato  ' },
+      HOJE
+    );
+    expect(linha(fake, 'es-COMEX-antiga')).toMatchObject({
+      data_inicio: '2023-07-01',
+      data_cancelamento: '2025-05-31',
+      motivo_cancelamento: 'Distrato',
+    });
+  });
+
+  it('período aberto: só o início muda (o cancelamento é feito na tela atual)', async () => {
+    const fake = cenario();
+    await new EmpresasService(fake as any).salvarPeriodoSolucao(
+      periodo('es-COMEX'),
+      { dataInicio: '2025-11-01', dataCancelamento: '2026-01-01', motivo: 'x' },
+      HOJE
+    );
+    expect(linha(fake, 'es-COMEX')).toMatchObject({
+      data_inicio: '2025-11-01',
+      data_cancelamento: null,
+      motivo_cancelamento: null,
+    });
+  });
+
+  it('valida antes de gravar', async () => {
+    const fake = cenario();
+    const s = new EmpresasService(fake as any);
+    const salvar = (alteracao: Partial<Record<string, string | null>>) =>
+      s.salvarPeriodoSolucao(
+        periodo('es-COMEX-antiga'),
+        { dataInicio: '2024-01-01', dataCancelamento: '2025-06-30', motivo: null, ...alteracao },
+        HOJE
+      );
+    await expect(salvar({ dataInicio: '' })).rejects.toThrow('Informe a data de início.');
+    await expect(salvar({ dataCancelamento: null })).rejects.toThrow(
+      'Informe a data de cancelamento.'
+    );
+    await expect(salvar({ dataCancelamento: '2026-12-15' })).rejects.toThrow(
+      'A data de cancelamento não pode ser futura.'
+    );
+    await expect(salvar({ dataCancelamento: '2023-12-31' })).rejects.toThrow(
+      'A data de cancelamento não pode ser anterior ao início.'
+    );
+    await expect(salvar({ motivo: 'x'.repeat(201) })).rejects.toThrow(
+      'O motivo do cancelamento passa de 200 caracteres.'
+    );
+    expect(linha(fake, 'es-COMEX-antiga')).toMatchObject({ data_cancelamento: '2025-06-30' });
+  });
+
+  it('regra recusada pelo banco (períodos sobrepostos) chega com a mensagem do banco', async () => {
+    const mensagem =
+      'O período de COMEX se sobrepõe a outro período da mesma solução. Ajuste as datas.';
+    const s = new EmpresasService(
+      comErro(cenario(), 'empresas_solucoes', 'update', {
+        code: '23514',
+        message: mensagem,
+      }) as any
+    );
+    await expect(
+      s.salvarPeriodoSolucao(
+        periodo('es-COMEX-antiga'),
+        { dataInicio: '2024-01-01', dataCancelamento: '2026-02-01', motivo: null },
+        HOJE
+      )
+    ).rejects.toThrow(mensagem);
+  });
+});
+
+describe('EmpresasService.bancosQueCobremSolucoes', () => {
+  const escopo = (...codigos: string[]) =>
+    codigos.map((codigo) => ({ produtos: { solucoes: { codigo } } }));
+
+  it('lista os bancos ativos cujo escopo tem produto das soluções informadas', async () => {
+    const fake = cenario();
+    fake.tabelas.bancos_horas = [
+      { empresa_id: 'e1', nome: 'Banco COMEX', ativo: true, bancos_horas_escopo: escopo('COMEX') },
+      {
+        empresa_id: 'e1',
+        nome: 'Banco Geral',
+        ativo: true,
+        bancos_horas_escopo: escopo('FISCAIS', 'COMEX', 'COMEX'),
+      },
+      {
+        empresa_id: 'e1',
+        nome: 'Banco Fiscal',
+        ativo: true,
+        bancos_horas_escopo: escopo('FISCAIS'),
+      },
+      {
+        empresa_id: 'e1',
+        nome: 'Banco Inativo',
+        ativo: false,
+        bancos_horas_escopo: escopo('COMEX'),
+      },
+      {
+        empresa_id: 'e2',
+        nome: 'Outra Empresa',
+        ativo: true,
+        bancos_horas_escopo: escopo('COMEX'),
+      },
+    ];
+    const s = new EmpresasService(fake as any);
+    expect(await s.bancosQueCobremSolucoes('e1', ['COMEX'])).toEqual([
+      { banco: 'Banco COMEX', solucao: 'COMEX' },
+      { banco: 'Banco Geral', solucao: 'COMEX' },
+    ]);
+    expect(await s.bancosQueCobremSolucoes('e1', [])).toEqual([]);
+  });
+
+  it('falha com mensagem descritiva', async () => {
+    const s = new EmpresasService(
+      comErro(cenario(), 'bancos_horas', 'select', { message: 'sem rede' }) as any
+    );
+    await expect(s.bancosQueCobremSolucoes('e1', ['COMEX'])).rejects.toThrow(
+      'Falha ao verificar os bancos da solução: sem rede'
+    );
   });
 });
 

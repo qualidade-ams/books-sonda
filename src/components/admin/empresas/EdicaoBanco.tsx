@@ -68,7 +68,8 @@ export function EdicaoBanco({
   onNovaVigencia,
   onEditarVigencia,
 }: {
-  empresa: Pick<EmpresaDetalhe, 'id' | 'nomeAbreviado' | 'solucoes' | 'vigenciaInicio'>;
+  empresa: Pick<EmpresaDetalhe, 'id' | 'nomeAbreviado' | 'solucoes' | 'vigenciaInicio'> &
+    Partial<Pick<EmpresaDetalhe, 'periodosSolucoes'>>;
   /** null = banco novo */
   banco: BancoCadastro | null;
   /** Bancos da empresa, para conflito de escopo, nome repetido e consumo entre bancos */
@@ -500,6 +501,7 @@ export function EdicaoBanco({
             <ArvoreEscopo
               catalogo={catalogo}
               solucoesEmpresa={empresa.solucoes}
+              periodosSolucoes={empresa.periodosSolucoes}
               cobertos={cobertosPorOutros(bancos, banco?.id ?? null)}
               selecao={selecao}
               onChange={setSelecao}
