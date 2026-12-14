@@ -55,7 +55,6 @@ import {
 } from 'lucide-react';
 import {
   useInconsistenciasChamados,
-  useInconsistenciasEstatisticas,
   useInconsistenciasResolvidas,
   useEnviosEmailInconsistencias,
   useEnviarNotificacao,
@@ -73,6 +72,7 @@ import { colunasEmailPorTipo, valorColunaEmail } from '@/utils/colunasEmailIncon
 import { colunaDataInconsistencia } from '@/utils/colunaDataInconsistencia';
 import type {
   InconsistenciasChamadosFiltros,
+  InconsistenciasChamadosEstatisticas,
   InconsistenciaChamado,
   TipoInconsistencia,
 } from '@/types/inconsistenciasChamados';
@@ -91,6 +91,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isClienteEspecialBRFONSDAGUIRRE } from '@/utils/clienteEspecialUtils';
 import { ClienteNomeDisplay } from '@/components/admin/requerimentos/ClienteNomeDisplay';
 import { emailService } from '@/services/emailService';
+import { contarEstatisticas } from '@/services/inconsistenciasChamadosService';
 
 const DEFAULT_ITEMS_PER_PAGE = 25;
 
@@ -234,6 +235,18 @@ export function passaFiltroBusca(
     empresa?.nome_abreviado,
     empresa?.nome_completo,
   ].some((campo) => normalizarBusca(campo).includes(termo));
+}
+
+/** Totais dos cards: só os chamados que passam pela busca, como a tabela */
+// eslint-disable-next-line react-refresh/only-export-components -- exportado para teste isolado (TDD)
+export function estatisticasDaBusca(
+  inconsistencias: InconsistenciaChamado[],
+  busca: string,
+  empresasCadastradas: EmpresaCadastradaResumo[] | undefined
+): InconsistenciasChamadosEstatisticas {
+  return contarEstatisticas(
+    inconsistencias.filter((inc) => passaFiltroBusca(inc, busca, empresasCadastradas))
+  );
 }
 
 /**
@@ -461,7 +474,6 @@ export default function InconsistenciaChamados({
     [tipo_inconsistencia, origem, analista, data_inicio, data_fim, status_chamado, tipos]
   );
   const { inconsistencias, isLoading, refetch } = useInconsistenciasChamados(filtrosDaTela);
-  const { estatisticas, isLoading: isLoadingStats } = useInconsistenciasEstatisticas(filtrosDaTela);
   const { resolvidas, isLoading: isLoadingResolvidas } =
     useInconsistenciasResolvidas(filtrosDaTela);
 
@@ -498,6 +510,13 @@ export default function InconsistenciaChamados({
     },
     staleTime: 10 * 60 * 1000,
   });
+
+  // Cards de totais: contados sobre a mesma lista da tabela, já com a busca aplicada
+  const estatisticas = React.useMemo(
+    () => estatisticasDaBusca(inconsistencias, filtros.busca, empresasCadastradas),
+    [inconsistencias, filtros.busca, empresasCadastradas]
+  );
+  const isLoadingStats = isLoading;
 
   // Função para obter nome abreviado e verificar se empresa está cadastrada
   const obterDadosEmpresa = (nomeEmpresa: string | null): { nome: string; encontrada: boolean } => {

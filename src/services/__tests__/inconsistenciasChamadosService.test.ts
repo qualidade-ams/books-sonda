@@ -9,7 +9,10 @@ vi.mock('@/integrations/supabase/client', () => ({
 }));
 
 import { supabase } from '@/integrations/supabase/client';
-import { inconsistenciasChamadosService } from '../inconsistenciasChamadosService';
+import {
+  contarEstatisticas,
+  inconsistenciasChamadosService,
+} from '../inconsistenciasChamadosService';
 
 function criarInconsistencia(
   overrides: Partial<InconsistenciaChamado> = {}
@@ -178,6 +181,37 @@ describe('inconsistenciasChamadosService.enviarNotificacao', () => {
         email_analista: 'a@x.com',
       })
     ).rejects.toEqual({ message: 'violou constraint' });
+  });
+});
+
+describe('contarEstatisticas', () => {
+  it('conta o total, por tipo e por origem da lista recebida', () => {
+    const estatisticas = contarEstatisticas([
+      criarInconsistencia({ id: '1', tipo_inconsistencia: 'ic_999999', origem: 'tickets' }),
+      criarInconsistencia({ id: '2', tipo_inconsistencia: 'ic_999999', origem: 'apontamentos' }),
+      criarInconsistencia({ id: '3', tipo_inconsistencia: 'mes_diferente', origem: 'tickets' }),
+    ]);
+
+    expect(estatisticas.total).toBe(3);
+    expect(estatisticas.por_tipo.ic_999999).toBe(2);
+    expect(estatisticas.por_tipo.mes_diferente).toBe(1);
+    expect(estatisticas.por_origem).toEqual({ apontamentos: 1, tickets: 2 });
+  });
+
+  it('lista vazia: tudo zerado', () => {
+    expect(contarEstatisticas([])).toEqual({
+      total: 0,
+      por_tipo: {
+        mes_diferente: 0,
+        tempo_excessivo: 0,
+        ic_999999: 0,
+        sem_atualizacao: 0,
+        troca_codigo_resolucao: 0,
+        validacao_solucao: 0,
+        ic_inativo: 0,
+      },
+      por_origem: { apontamentos: 0, tickets: 0 },
+    });
   });
 });
 

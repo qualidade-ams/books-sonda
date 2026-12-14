@@ -24,6 +24,35 @@ function formatarMinutosHHMM(minutos: number): string {
   return `${String(horas).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 }
 
+/** Totais dos cards (geral, por tipo e por origem) de uma lista de inconsistências */
+export function contarEstatisticas(
+  inconsistencias: InconsistenciaChamado[]
+): InconsistenciasChamadosEstatisticas {
+  const estatisticas: InconsistenciasChamadosEstatisticas = {
+    total: inconsistencias.length,
+    por_tipo: {
+      mes_diferente: 0,
+      tempo_excessivo: 0,
+      ic_999999: 0,
+      sem_atualizacao: 0,
+      troca_codigo_resolucao: 0,
+      validacao_solucao: 0,
+      ic_inativo: 0,
+    },
+    por_origem: {
+      apontamentos: 0,
+      tickets: 0,
+    },
+  };
+
+  for (const inc of inconsistencias) {
+    estatisticas.por_tipo[inc.tipo_inconsistencia]++;
+    estatisticas.por_origem[inc.origem]++;
+  }
+
+  return estatisticas;
+}
+
 export class InconsistenciasChamadosService {
   /**
    * Tamanho do lote para paginação (Supabase retorna no máximo 1000 por request)
@@ -461,31 +490,7 @@ export class InconsistenciasChamadosService {
   ): Promise<InconsistenciasChamadosEstatisticas> {
     try {
       // Buscar todas as ativas com os filtros aplicados
-      const inconsistencias = await this.buscarInconsistencias(filtros);
-
-      const estatisticas: InconsistenciasChamadosEstatisticas = {
-        total: inconsistencias.length,
-        por_tipo: {
-          mes_diferente: 0,
-          tempo_excessivo: 0,
-          ic_999999: 0,
-          sem_atualizacao: 0,
-          troca_codigo_resolucao: 0,
-          validacao_solucao: 0,
-          ic_inativo: 0,
-        },
-        por_origem: {
-          apontamentos: 0,
-          tickets: 0,
-        },
-      };
-
-      for (const inc of inconsistencias) {
-        estatisticas.por_tipo[inc.tipo_inconsistencia]++;
-        estatisticas.por_origem[inc.origem]++;
-      }
-
-      return estatisticas;
+      return contarEstatisticas(await this.buscarInconsistencias(filtros));
     } catch (error) {
       console.error('❌ Erro ao buscar estatísticas:', error);
       throw error;
