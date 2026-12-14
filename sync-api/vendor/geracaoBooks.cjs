@@ -22371,7 +22371,8 @@ function calcularPendencias(e) {
   if (e.emProjeto && !e.solucoes.some((s) => s.emProjeto)) pendencias.push("projeto_sem_solucao");
   return pendencias;
 }
-var solucoesDaLinha = (linhas) => [...linhas ?? []].sort((a, b) => (a.solucoes?.ordem ?? 0) - (b.solucoes?.ordem ?? 0)).map((s) => ({
+var porOrdemDaSolucao = (a, b) => (a.solucoes?.ordem ?? 0) - (b.solucoes?.ordem ?? 0);
+var solucoesDaLinha = (linhas) => (linhas ?? []).filter((s) => !s.data_cancelamento).sort(porOrdemDaSolucao).map((s) => ({
   id: s.id,
   solucaoId: s.solucao_id,
   codigo: s.solucoes?.codigo ?? "",
@@ -22380,6 +22381,47 @@ var solucoesDaLinha = (linhas) => [...linhas ?? []].sort((a, b) => (a.solucoes?.
   emProjeto: s.em_projeto,
   justificativaProjeto: s.justificativa_projeto
 }));
+var periodosDaLinha = (linhas) => [...linhas ?? []].sort(
+  (a, b) => porOrdemDaSolucao(a, b) || String(b.data_inicio).localeCompare(String(a.data_inicio))
+).map((s) => ({
+  id: s.id,
+  solucaoId: s.solucao_id,
+  codigo: s.solucoes?.codigo ?? "",
+  nome: s.solucoes?.nome ?? "",
+  dataInicio: s.data_inicio,
+  dataCancelamento: s.data_cancelamento ?? null,
+  motivoCancelamento: s.motivo_cancelamento ?? null
+}));
+var diaEmBrasilia = (agora) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+function validarPeriodo(aberto, p, hoje) {
+  if (!p.dataInicio)
+    throw new ErroTraduzivel("erros.empresas.periodoSemInicio", {}, "Informe a data de in\xEDcio.");
+  if (aberto) return;
+  if (!p.dataCancelamento)
+    throw new ErroTraduzivel(
+      "erros.empresas.periodoSemCancelamento",
+      {},
+      "Informe a data de cancelamento."
+    );
+  if (p.dataCancelamento > hoje)
+    throw new ErroTraduzivel(
+      "erros.empresas.cancelamentoFuturo",
+      {},
+      "A data de cancelamento n\xE3o pode ser futura."
+    );
+  if (p.dataCancelamento < p.dataInicio)
+    throw new ErroTraduzivel(
+      "erros.empresas.cancelamentoAntesDoInicio",
+      {},
+      "A data de cancelamento n\xE3o pode ser anterior ao in\xEDcio."
+    );
+  if ((p.motivo?.trim().length ?? 0) > LIMITE_JUSTIFICATIVA)
+    throw new ErroTraduzivel(
+      "erros.empresas.motivoCancelamentoLongo",
+      { limite: LIMITE_JUSTIFICATIVA },
+      `O motivo do cancelamento passa de ${LIMITE_JUSTIFICATIVA} caracteres.`
+    );
+}
 function informacoesDaLinha(c) {
   return {
     ramoId: c?.ramo_atividade_id ?? null,
@@ -22443,11 +22485,12 @@ function validarInformacoes(i) {
 }
 var COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo, email_gestor,
   email_comercial, observacao, em_projeto,
-  empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, solucoes(codigo, nome, ordem)),
+  empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
   empresas_informacoes_contrato(*),
   empresas_organizacoes_aranda(ativo),
   bancos_horas(ativo)`;
-var COLUNAS_SOLUCAO = "id, solucao_id, tem_ams, em_projeto, justificativa_projeto, solucoes(codigo, nome, ordem)";
+var COLUNAS_SOLUCAO = `id, solucao_id, tem_ams, em_projeto, justificativa_projeto,
+  data_inicio, data_cancelamento, motivo_cancelamento, solucoes(codigo, nome, ordem)`;
 var EmpresasService = class {
   constructor(cliente2 = supabase) {
     this.cliente = cliente2;
@@ -22540,6 +22583,7 @@ var EmpresasService = class {
       emProjeto: e.em_projeto,
       idAranda: e.id_aranda ?? null,
       solucoes: listaSolucoes,
+      periodosSolucoes: periodosDaLinha(solucoes.data),
       informacoes,
       organizacoes: organizacoes.data.map((o) => ({ id: o.id, nome: o.nome_organizacao })),
       contatos: contatos.data.map((c) => ({
@@ -22604,6 +22648,34 @@ var EmpresasService = class {
       }).eq("id", s.id);
       if (error) throw falha("salvar AMS e projetos", error);
     }
+  }
+  /**
+   * Corrige o período de uma solução: o início de qualquer período; data e motivo do
+   * cancelamento só de período já cancelado (cancelar é desmarcar na tela atual).
+   */
+  async salvarPeriodoSolucao(original, alteracao, agora = /* @__PURE__ */ new Date()) {
+    const aberto = !original.dataCancelamento;
+    validarPeriodo(aberto, alteracao, diaEmBrasilia(agora));
+    const { error } = await this.cliente.from("empresas_solucoes").update(
+      aberto ? { data_inicio: alteracao.dataInicio } : {
+        data_inicio: alteracao.dataInicio,
+        data_cancelamento: alteracao.dataCancelamento,
+        motivo_cancelamento: textoOuNulo(alteracao.motivo)
+      }
+    ).eq("id", original.id);
+    if (error) throw falha("salvar o per\xEDodo da solu\xE7\xE3o", error);
+  }
+  /** Bancos ativos da empresa cujo escopo tem produto de alguma das soluções */
+  async bancosQueCobremSolucoes(empresaId, codigos) {
+    if (codigos.length === 0) return [];
+    const { data, error } = await this.cliente.from("bancos_horas").select("nome, ordem, bancos_horas_escopo(produtos(solucoes(codigo)))").eq("empresa_id", empresaId).eq("ativo", true).order("ordem");
+    if (error) throw falha("verificar os bancos da solu\xE7\xE3o", error);
+    return data.flatMap((banco) => {
+      const cobertas = new Set(
+        (banco.bancos_horas_escopo ?? []).map((e) => umOuNulo(umOuNulo(e.produtos)?.solucoes)?.codigo).filter(Boolean)
+      );
+      return codigos.filter((c) => cobertas.has(c)).map((c) => ({ banco: banco.nome, solucao: c }));
+    });
   }
   /** Aba Informações: ID e organizações do Aranda, ramo e Contrato FISCAL */
   async salvarInformacoes(empresaId, input) {
@@ -34051,6 +34123,7 @@ var empresasCadastro = {
     vigenciaAte: "{{inicio}} \u2013 {{fim}}",
     semFim: "sem data de fim",
     solucoes: "Solu\xE7\xF5es contratadas",
+    historicoSolucoes: "Hist\xF3rico das solu\xE7\xF5es",
     ams: "AMS",
     semAms: "sem AMS",
     emProjeto: "Em projeto",
@@ -34061,6 +34134,22 @@ var empresasCadastro = {
     observacao: "Observa\xE7\xE3o",
     anexos: "Anexos",
     baixar: "Baixar {{nome}}"
+  },
+  historicoSolucoes: {
+    titulo: "Hist\xF3rico das solu\xE7\xF5es",
+    subtitulo: "Cada contrata\xE7\xE3o \xE9 um per\xEDodo. A solu\xE7\xE3o cancelada fica registrada aqui.",
+    solucao: "Solu\xE7\xE3o",
+    inicio: "In\xEDcio",
+    cancelamento: "Cancelamento",
+    motivo: "Motivo",
+    acoes: "A\xE7\xF5es",
+    contratada: "Contratada",
+    vazio: "Nenhuma solu\xE7\xE3o contratada.",
+    editar: "Corrigir o per\xEDodo de {{solucao}} iniciado em {{inicio}}",
+    editarTitulo: "Corrigir o per\xEDodo de {{solucao}}",
+    editarDescricao: "O cancelamento \xE9 o primeiro dia sem a solu\xE7\xE3o.",
+    cancelarNaTelaAtual: "Para cancelar a solu\xE7\xE3o, desmarque o produto na tela atual de empresas. Aqui se corrige s\xF3 o in\xEDcio.",
+    motivoPlaceholder: "Ex.: distrato assinado em junho"
   },
   ams: {
     titulo: "AMS e projetos",
@@ -34260,6 +34349,8 @@ var empresasCadastro = {
     horaNormal: "Normal",
     escopo: "Escopo",
     semAms: "sem AMS",
+    canceladaEm: "cancelada em {{data}}",
+    naoContratada: "n\xE3o contratada",
     emOutro: "em {{banco}}",
     jaEm: "J\xE1 est\xE1 em {{banco}}",
     todosModulos: "todos os m\xF3dulos",
@@ -35598,6 +35689,8 @@ var avisos = {
   empresas: {
     amsSalvos: "AMS e projetos salvos",
     erroAms: "Erro ao salvar AMS e projetos",
+    periodoSalvo: "Per\xEDodo da solu\xE7\xE3o salvo",
+    erroPeriodo: "Erro ao salvar o per\xEDodo da solu\xE7\xE3o",
     informacoesSalvas: "Informa\xE7\xF5es salvas",
     erroInformacoes: "Erro ao salvar as informa\xE7\xF5es"
   },
@@ -35691,6 +35784,11 @@ var erros = {
     dbaNegativo: "As horas de DBA n\xE3o podem ser negativas.",
     justificativaVazia: "Explique brevemente o projeto.",
     justificativaLonga: "A justificativa do projeto passa de {{limite}} caracteres.",
+    periodoSemInicio: "Informe a data de in\xEDcio.",
+    periodoSemCancelamento: "Informe a data de cancelamento.",
+    cancelamentoFuturo: "A data de cancelamento n\xE3o pode ser futura.",
+    cancelamentoAntesDoInicio: "A data de cancelamento n\xE3o pode ser anterior ao in\xEDcio.",
+    motivoCancelamentoLongo: "O motivo do cancelamento passa de {{limite}} caracteres.",
     organizacaoDeOutra: "A organiza\xE7\xE3o {{organizacao}} j\xE1 pertence \xE0 {{empresa}}.",
     organizacaoDeOutraEmpresa: "A organiza\xE7\xE3o {{organizacao}} j\xE1 pertence a outra empresa."
   },
@@ -35749,6 +35847,8 @@ var erros = {
     reordenarOsBancos: "Falha ao reordenar os bancos: {{detalhe}}",
     reordenarOsProdutos: "Falha ao reordenar os produtos: {{detalhe}}",
     salvarAmsEProjetos: "Falha ao salvar AMS e projetos: {{detalhe}}",
+    salvarOPeriodoDaSolucao: "Falha ao salvar o per\xEDodo da solu\xE7\xE3o: {{detalhe}}",
+    verificarOsBancosDaSolucao: "Falha ao verificar os bancos da solu\xE7\xE3o: {{detalhe}}",
     salvarASolucao: "Falha ao salvar a solu\xE7\xE3o: {{detalhe}}",
     salvarAsInformacoes: "Falha ao salvar as informa\xE7\xF5es: {{detalhe}}",
     salvarAsInformacoesDoContrato: "Falha ao salvar as informa\xE7\xF5es do contrato: {{detalhe}}",
@@ -36546,6 +36646,7 @@ var empresasCadastro2 = {
     vigenciaAte: "{{inicio}} \u2013 {{fim}}",
     semFim: "no end date",
     solucoes: "Contracted solutions",
+    historicoSolucoes: "Solution history",
     ams: "AMS",
     semAms: "without AMS",
     emProjeto: "In project",
@@ -36556,6 +36657,22 @@ var empresasCadastro2 = {
     observacao: "Note",
     anexos: "Attachments",
     baixar: "Download {{nome}}"
+  },
+  historicoSolucoes: {
+    titulo: "Solution history",
+    subtitulo: "Each contract is a period. Cancelled solutions stay recorded here.",
+    solucao: "Solution",
+    inicio: "Start",
+    cancelamento: "Cancellation",
+    motivo: "Reason",
+    acoes: "Actions",
+    contratada: "Contracted",
+    vazio: "No contracted solution.",
+    editar: "Fix the {{solucao}} period started on {{inicio}}",
+    editarTitulo: "Fix the {{solucao}} period",
+    editarDescricao: "The cancellation date is the first day without the solution.",
+    cancelarNaTelaAtual: "To cancel the solution, uncheck the product on the current companies screen. Only the start date is fixed here.",
+    motivoPlaceholder: "E.g. termination signed in June"
   },
   ams: {
     titulo: "AMS and projects",
@@ -36755,6 +36872,8 @@ var empresasCadastro2 = {
     horaNormal: "Regular",
     escopo: "Scope",
     semAms: "without AMS",
+    canceladaEm: "cancelled on {{data}}",
+    naoContratada: "not contracted",
     emOutro: "in {{banco}}",
     jaEm: "Already in {{banco}}",
     todosModulos: "all modules",
@@ -38093,6 +38212,8 @@ var avisos2 = {
   empresas: {
     amsSalvos: "AMS and projects saved",
     erroAms: "Could not save AMS and projects",
+    periodoSalvo: "Solution period saved",
+    erroPeriodo: "Could not save the solution period",
     informacoesSalvas: "Information saved",
     erroInformacoes: "Could not save the information"
   },
@@ -38186,6 +38307,11 @@ var erros2 = {
     dbaNegativo: "DBA hours cannot be negative.",
     justificativaVazia: "Briefly explain the project.",
     justificativaLonga: "The project justification exceeds {{limite}} characters.",
+    periodoSemInicio: "Enter the start date.",
+    periodoSemCancelamento: "Enter the cancellation date.",
+    cancelamentoFuturo: "The cancellation date cannot be in the future.",
+    cancelamentoAntesDoInicio: "The cancellation date cannot be before the start date.",
+    motivoCancelamentoLongo: "The cancellation reason exceeds {{limite}} characters.",
     organizacaoDeOutra: "The organization {{organizacao}} already belongs to {{empresa}}.",
     organizacaoDeOutraEmpresa: "The organization {{organizacao}} already belongs to another company."
   },
@@ -38244,6 +38370,8 @@ var erros2 = {
     reordenarOsBancos: "Could not reorder the banks: {{detalhe}}",
     reordenarOsProdutos: "Could not reorder the products: {{detalhe}}",
     salvarAmsEProjetos: "Could not save AMS and projects: {{detalhe}}",
+    salvarOPeriodoDaSolucao: "Could not save the solution period: {{detalhe}}",
+    verificarOsBancosDaSolucao: "Could not check the solution banks: {{detalhe}}",
     salvarASolucao: "Could not save the solution: {{detalhe}}",
     salvarAsInformacoes: "Could not save the information: {{detalhe}}",
     salvarAsInformacoesDoContrato: "Could not save the contract information: {{detalhe}}",
@@ -39038,6 +39166,7 @@ var empresasCadastro3 = {
     vigenciaAte: "{{inicio}} \u2013 {{fim}}",
     semFim: "sin fecha de fin",
     solucoes: "Soluciones contratadas",
+    historicoSolucoes: "Historial de las soluciones",
     ams: "AMS",
     semAms: "sin AMS",
     emProjeto: "En proyecto",
@@ -39048,6 +39177,22 @@ var empresasCadastro3 = {
     observacao: "Observaci\xF3n",
     anexos: "Adjuntos",
     baixar: "Descargar {{nome}}"
+  },
+  historicoSolucoes: {
+    titulo: "Historial de las soluciones",
+    subtitulo: "Cada contrataci\xF3n es un per\xEDodo. La soluci\xF3n cancelada queda registrada aqu\xED.",
+    solucao: "Soluci\xF3n",
+    inicio: "Inicio",
+    cancelamento: "Cancelaci\xF3n",
+    motivo: "Motivo",
+    acoes: "Acciones",
+    contratada: "Contratada",
+    vazio: "Ninguna soluci\xF3n contratada.",
+    editar: "Corregir el per\xEDodo de {{solucao}} iniciado el {{inicio}}",
+    editarTitulo: "Corregir el per\xEDodo de {{solucao}}",
+    editarDescricao: "La cancelaci\xF3n es el primer d\xEDa sin la soluci\xF3n.",
+    cancelarNaTelaAtual: "Para cancelar la soluci\xF3n, desmarque el producto en la pantalla actual de empresas. Aqu\xED solo se corrige el inicio.",
+    motivoPlaceholder: "Ej.: rescisi\xF3n firmada en junio"
   },
   ams: {
     titulo: "AMS y proyectos",
@@ -39247,6 +39392,8 @@ var empresasCadastro3 = {
     horaNormal: "Normal",
     escopo: "Alcance",
     semAms: "sin AMS",
+    canceladaEm: "cancelada el {{data}}",
+    naoContratada: "no contratada",
     emOutro: "en {{banco}}",
     jaEm: "Ya est\xE1 en {{banco}}",
     todosModulos: "todos los m\xF3dulos",
@@ -40585,6 +40732,8 @@ var avisos3 = {
   empresas: {
     amsSalvos: "AMS y proyectos guardados",
     erroAms: "No fue posible guardar AMS y proyectos",
+    periodoSalvo: "Per\xEDodo de la soluci\xF3n guardado",
+    erroPeriodo: "No fue posible guardar el per\xEDodo de la soluci\xF3n",
     informacoesSalvas: "Informaci\xF3n guardada",
     erroInformacoes: "No fue posible guardar la informaci\xF3n"
   },
@@ -40678,6 +40827,11 @@ var erros3 = {
     dbaNegativo: "Las horas de DBA no pueden ser negativas.",
     justificativaVazia: "Explique brevemente el proyecto.",
     justificativaLonga: "La justificaci\xF3n del proyecto supera los {{limite}} caracteres.",
+    periodoSemInicio: "Informe la fecha de inicio.",
+    periodoSemCancelamento: "Informe la fecha de cancelaci\xF3n.",
+    cancelamentoFuturo: "La fecha de cancelaci\xF3n no puede ser futura.",
+    cancelamentoAntesDoInicio: "La fecha de cancelaci\xF3n no puede ser anterior al inicio.",
+    motivoCancelamentoLongo: "El motivo de la cancelaci\xF3n supera los {{limite}} caracteres.",
     organizacaoDeOutra: "La organizaci\xF3n {{organizacao}} ya pertenece a {{empresa}}.",
     organizacaoDeOutraEmpresa: "La organizaci\xF3n {{organizacao}} ya pertenece a otra empresa."
   },
@@ -40736,6 +40890,8 @@ var erros3 = {
     reordenarOsBancos: "No fue posible reordenar los bancos: {{detalhe}}",
     reordenarOsProdutos: "No fue posible reordenar los productos: {{detalhe}}",
     salvarAmsEProjetos: "No fue posible guardar AMS y proyectos: {{detalhe}}",
+    salvarOPeriodoDaSolucao: "No fue posible guardar el per\xEDodo de la soluci\xF3n: {{detalhe}}",
+    verificarOsBancosDaSolucao: "No fue posible verificar los bancos de la soluci\xF3n: {{detalhe}}",
     salvarASolucao: "No fue posible guardar la soluci\xF3n: {{detalhe}}",
     salvarAsInformacoes: "No fue posible guardar la informaci\xF3n: {{detalhe}}",
     salvarAsInformacoesDoContrato: "No fue posible guardar la informaci\xF3n del contrato: {{detalhe}}",
