@@ -61,7 +61,10 @@ import {
   TIPO_COBRANCA_OPTIONS,
 } from '@/types/clientBooks';
 import { Card, CardContent } from '@/components/ui/card';
-import { parametrosContratoSchema } from '@/schemas/bancoHorasSchemas';
+import {
+  parametrosContratoSchema,
+  validarInicioBancoNaVigencia,
+} from '@/schemas/bancoHorasSchemas';
 
 // Schema de validação com Zod
 const empresaSchema = z
@@ -362,7 +365,22 @@ const empresaSchema = z
       message: 'A soma dos percentuais das empresas segmentadas deve ser exatamente 100%',
       path: ['segmentacaoConfig'],
     }
-  );
+  )
+  .superRefine((data, ctx) => {
+    // D-12: banco de horas não começa antes da vigência do contrato (aviso nos dois campos)
+    const mensagem = validarInicioBancoNaVigencia(
+      data.vigenciaInicial,
+      data.inicio_vigencia_banco_horas
+    );
+    if (mensagem) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: mensagem,
+        path: ['inicio_vigencia_banco_horas'],
+      });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: mensagem, path: ['vigenciaInicial'] });
+    }
+  });
 
 interface EmpresaFormProps {
   initialData?: Partial<EmpresaFormData>;

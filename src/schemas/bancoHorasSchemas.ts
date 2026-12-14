@@ -41,6 +41,31 @@ const mesAnoFormatSchema = z
   }, 'Ano deve estar entre 2020 e 10 anos à frente');
 
 /**
+ * D-12: o banco de horas não começa antes do mês de início da vigência do contrato.
+ * O banco também barra (gatilho em empresas_clientes); aqui é para o aviso aparecer no campo.
+ *
+ * @param vigenciaInicial - Início da vigência do contrato (YYYY-MM-DD)
+ * @param inicioBanco - Início do banco de horas (MM/YYYY ou YYYY-MM-DD)
+ * @returns Mensagem de erro, ou null se as datas estão coerentes ou incompletas
+ */
+export function validarInicioBancoNaVigencia(
+  vigenciaInicial: string | undefined,
+  inicioBanco: string | undefined
+): string | null {
+  const vigencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(vigenciaInicial ?? '');
+  const banco =
+    /^(0[1-9]|1[0-2])\/(\d{4})$/.exec(inicioBanco ?? '') ??
+    /^(\d{4})-(0[1-9]|1[0-2])-\d{2}$/.exec(inicioBanco ?? '');
+  if (!vigencia || !banco) return null;
+
+  const [, anoVig, mesVig, diaVig] = vigencia;
+  const [mesBanco, anoBanco] = banco[0].includes('/') ? [banco[1], banco[2]] : [banco[2], banco[1]];
+  if (`${anoBanco}${mesBanco}` >= `${anoVig}${mesVig}`) return null;
+
+  return `O banco de horas começa em ${mesBanco}/${anoBanco}, antes do início da vigência do contrato (${diaVig}/${mesVig}/${anoVig}). Ajuste uma das duas datas.`;
+}
+
+/**
  * Schema para validação de UUID
  */
 const uuidSchema = z.string().uuid('ID deve ser um UUID válido');

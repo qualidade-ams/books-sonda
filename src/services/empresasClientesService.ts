@@ -138,6 +138,11 @@ export class EmpresasClientesService {
           'Nome da empresa já existe'
         );
       }
+      if (error.code === '23514') {
+        throw new ClientBooksError(error.message, 'EMPRESA_VALIDATION_FAILED', {
+          code: error.code,
+        });
+      }
       throw ClientBooksErrorFactory.databaseError('criar empresa', error);
     }
 
@@ -638,6 +643,12 @@ export class EmpresasClientesService {
       const { error } = await supabase.from('empresas_clientes').update(updateData).eq('id', id);
 
       if (error) {
+        // Regra recusada pelo banco (ex.: banco de horas antes da vigência): a mensagem dele já diz o que ajustar
+        if (error.code === '23514') {
+          throw new ClientBooksError(error.message, 'EMPRESA_VALIDATION_FAILED', {
+            code: error.code,
+          });
+        }
         throw ClientBooksErrorFactory.databaseError('atualizar empresa', error);
       }
 

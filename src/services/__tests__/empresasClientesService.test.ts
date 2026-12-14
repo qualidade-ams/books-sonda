@@ -317,6 +317,20 @@ describe('EmpresasClientesService', () => {
         empresasClientesService.atualizarEmpresa('1', { nomeCompleto: 'Teste' })
       ).rejects.toThrow(ClientBooksError);
     });
+
+    it('mostra a regra recusada pelo banco (check_violation) com a mensagem do banco', async () => {
+      const mensagem =
+        'O banco de horas começa em 09/2026, antes do início da vigência do contrato (07/03/2027). Ajuste uma das duas datas.';
+      const mockUpdate = vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ error: { code: '23514', message: mensagem } }),
+      });
+
+      (supabase.from as any).mockReturnValue({ update: mockUpdate });
+
+      await expect(
+        empresasClientesService.atualizarEmpresa('1', { vigenciaInicial: '2027-03-07' })
+      ).rejects.toThrow(mensagem);
+    });
   });
 
   describe('deletarEmpresa', () => {
