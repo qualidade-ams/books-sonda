@@ -10,6 +10,7 @@ import {
   calcularPeriodoFiltro,
   listarAnosComDados,
   passaFiltroBusca,
+  estatisticasDaBusca,
 } from '../InconsistenciaChamados';
 import { listarAnalistasDaAba } from '@/utils/listarAnalistasDaAba';
 import type { InconsistenciaChamado, TipoInconsistencia } from '@/types/inconsistenciasChamados';
@@ -172,6 +173,34 @@ describe('passaFiltroBusca', () => {
   it('funciona sem a lista de empresas cadastradas carregada', () => {
     const inc = criarInconsistencia({ empresa: 'STEMAC SA' });
     expect(passaFiltroBusca(inc, 'stemac', undefined)).toBe(true);
+  });
+});
+
+describe('estatisticasDaBusca', () => {
+  const empresas = [
+    { nome_abreviado: 'REXAM / BALL', nome_completo: 'BALL BEVERAGE CAN', email_gestor: null },
+  ];
+  const lista = [
+    criarInconsistencia({ id: '1', empresa: 'BALL BEVERAGE CAN', tipo_inconsistencia: 'ic_999999' }),
+    criarInconsistencia({ id: '2', empresa: 'BALL BEVERAGE CAN', tipo_inconsistencia: 'mes_diferente' }),
+    criarInconsistencia({ id: '3', empresa: 'STEMAC SA', tipo_inconsistencia: 'ic_999999' }),
+  ];
+
+  it('sem busca, os cards contam a lista inteira', () => {
+    const estatisticas = estatisticasDaBusca(lista, '', empresas);
+    expect(estatisticas.total).toBe(3);
+    expect(estatisticas.por_tipo.ic_999999).toBe(2);
+  });
+
+  it('com busca, os cards contam só os chamados encontrados (inclusive pelo nome abreviado)', () => {
+    const estatisticas = estatisticasDaBusca(lista, 'rexam', empresas);
+    expect(estatisticas.total).toBe(2);
+    expect(estatisticas.por_tipo.ic_999999).toBe(1);
+    expect(estatisticas.por_tipo.mes_diferente).toBe(1);
+  });
+
+  it('busca sem resultado zera os cards', () => {
+    expect(estatisticasDaBusca(lista, 'inexistente', empresas).total).toBe(0);
   });
 });
 
