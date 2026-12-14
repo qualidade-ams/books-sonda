@@ -120,6 +120,23 @@ describe('IdentidadeEmpresa', () => {
       screen.getByRole('link', { name: 'empresasCadastro.editarNaTelaAtual' })
     ).toHaveAttribute('href', `/admin/empresas-clientes?editar=${EMPRESA.id}`);
   });
+
+  it('histórico das soluções abre para quem só visualiza', () => {
+    const onVerHistorico = vi.fn();
+    renderizar(
+      <IdentidadeEmpresa
+        empresa={EMPRESA}
+        podeEditar={false}
+        onEditarAms={vi.fn()}
+        onVerHistorico={onVerHistorico}
+        onBaixarAnexo={vi.fn()}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'empresasCadastro.identidade.historicoSolucoes' })
+    );
+    expect(onVerHistorico).toHaveBeenCalled();
+  });
 });
 
 describe('EdicaoAmsProjetos', () => {

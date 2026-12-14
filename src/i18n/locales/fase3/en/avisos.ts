@@ -81,6 +81,8 @@ const avisos = {
   empresas: {
     amsSalvos: 'AMS and projects saved',
     erroAms: 'Could not save AMS and projects',
+    periodoSalvo: 'Solution period saved',
+    erroPeriodo: 'Could not save the solution period',
     informacoesSalvas: 'Information saved',
     erroInformacoes: 'Could not save the information',
   },

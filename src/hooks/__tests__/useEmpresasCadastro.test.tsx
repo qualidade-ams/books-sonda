@@ -22,6 +22,7 @@ vi.mock('@/services/empresasService', async (original) => ({
     carregar: vi.fn(),
     salvarSolucoes: vi.fn(),
     salvarInformacoes: vi.fn(),
+    salvarPeriodoSolucao: vi.fn(),
   },
 }));
 
@@ -110,6 +111,41 @@ describe('useEmpresaCadastro', () => {
     expect(service.salvarInformacoes).toHaveBeenCalledWith('e1', input);
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
     expect(toast).toHaveBeenCalledWith({ title: 'avisos.empresas.informacoesSalvas' });
+  });
+
+  it('salvar o período de uma solução grava, recarrega e avisa', async () => {
+    service.salvarPeriodoSolucao.mockResolvedValue(undefined);
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useEmpresaCadastro('e1'), { wrapper });
+    const original = { id: 'es1', dataCancelamento: '2025-06-30' } as any;
+    const alteracao = { dataInicio: '2024-01-01', dataCancelamento: '2025-05-31', motivo: null };
+
+    await act(() => result.current.salvarPeriodoSolucao({ original, alteracao }));
+
+    expect(service.salvarPeriodoSolucao).toHaveBeenCalledWith(original, alteracao);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.empresas.periodoSalvo' });
+  });
+
+  it('erro ao salvar o período avisa com a mensagem', async () => {
+    service.salvarPeriodoSolucao.mockRejectedValue(
+      new Error('A data de cancelamento não pode ser futura.')
+    );
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useEmpresaCadastro('e1'), { wrapper });
+
+    await act(() =>
+      result.current
+        .salvarPeriodoSolucao({ original: {} as any, alteracao: {} as any })
+        .catch(() => undefined)
+    );
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.empresas.erroPeriodo',
+      description: 'A data de cancelamento não pode ser futura.',
+      variant: 'destructive',
+    });
   });
 
   it('erro ao salvar recarrega (parte pode ter sido gravada) e avisa', async () => {

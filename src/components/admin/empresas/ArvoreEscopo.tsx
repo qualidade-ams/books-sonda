@@ -1,13 +1,15 @@
 // Escopo do banco em árvore Solução › Produto › Módulos (decisão de 21/10/2026): a solução só
 // agrupa; marca-se o produto inteiro (inclui módulos criados depois) ou módulos dele. O que outro
-// banco já cobre fica bloqueado (RN-05), e soluções sem AMS não entram em banco.
+// banco já cobre fica bloqueado (RN-05), e soluções sem AMS não entram em banco. Solução
+// cancelada (14/12/2026) só aparece com o que o banco já tem, que pode sair mas não crescer.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SelecaoEscopo } from '@/utils/bancosTela';
 import type { Catalogo } from '@/types/catalogo';
-import type { SolucaoDaEmpresa } from '@/types/empresas';
+import { formatarDia } from '@/hooks/useUltimaAlteracao';
+import type { PeriodoSolucao, SolucaoDaEmpresa } from '@/types/empresas';
 
 /** A seleção sem o produto (desmarcado por inteiro ou sem nenhum módulo) */
 const semProduto = (s: SelecaoEscopo, produtoId: string): SelecaoEscopo =>
@@ -19,6 +21,7 @@ const porOrdem = <T extends { ordem: number }>(lista: T[]) =>
 export function ArvoreEscopo({
   catalogo,
   solucoesEmpresa,
+  periodosSolucoes = [],
   cobertos,
   selecao,
   onChange,
@@ -26,29 +29,41 @@ export function ArvoreEscopo({
   catalogo: Catalogo;
   /** Soluções contratadas pela empresa; sem AMS aparecem bloqueadas */
   solucoesEmpresa: SolucaoDaEmpresa[];
+  /** Para dizer desde quando a solução cancelada que o banco ainda tem saiu */
+  periodosSolucoes?: PeriodoSolucao[];
   /** "produtoId|*" ou "produtoId|moduloId" → nome do outro banco que já cobre */
   cobertos: Record<string, string>;
   selecao: SelecaoEscopo;
   onChange: (s: SelecaoEscopo) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const e = (chave: string, valores?: Record<string, unknown>) =>
     t(`empresasCadastro.edicaoBanco.${chave}`, valores);
   const [abertos, setAbertos] = useState<string[]>([]);
-  const contratadas = porOrdem(catalogo.solucoes).filter((s) =>
-    solucoesEmpresa.some((x) => x.solucaoId === s.id)
-  );
+  const contratada = (solucaoId: string) => solucoesEmpresa.some((x) => x.solucaoId === solucaoId);
+  const noEscopo = (solucaoId: string) =>
+    catalogo.produtos.some((p) => p.solucaoId === solucaoId && selecao[p.id] !== undefined);
+  const visiveis = porOrdem(catalogo.solucoes).filter((s) => contratada(s.id) || noEscopo(s.id));
+  /** Último cancelamento da solução (YYYY-MM-DD), se houver */
+  const canceladaEm = (solucaoId: string) =>
+    periodosSolucoes
+      .filter((p) => p.solucaoId === solucaoId && p.dataCancelamento)
+      .map((p) => p.dataCancelamento!)
+      .sort()
+      .pop() ?? null;
 
   return (
     <div className="space-y-3">
-      {contratadas.map((sol) => {
-        const semAms = !solucoesEmpresa.find((x) => x.solucaoId === sol.id)?.temAms;
+      {visiveis.map((sol) => {
+        const cancelada = !contratada(sol.id);
+        const semAms = !cancelada && !solucoesEmpresa.find((x) => x.solucaoId === sol.id)?.temAms;
+        const dataCancelamento = cancelada ? canceladaEm(sol.id) : null;
         // Ativos e definitivos; o que já está no escopo continua visível
         const produtos = porOrdem(
           catalogo.produtos.filter(
             (p) =>
               p.solucaoId === sol.id &&
-              ((p.ativo && !p.aClassificar) || selecao[p.id] !== undefined)
+              (selecao[p.id] !== undefined || (!cancelada && p.ativo && !p.aClassificar))
           )
         );
         return (
@@ -58,6 +73,16 @@ export function ArvoreEscopo({
               {semAms && (
                 <span className="font-normal normal-case tracking-normal text-ds-fg-muted">
                   · {e('semAms')}
+                </span>
+              )}
+              {cancelada && (
+                <span className="font-normal normal-case tracking-normal text-ds-fg-muted">
+                  ·{' '}
+                  {dataCancelamento
+                    ? e('canceladaEm', {
+                        data: formatarDia(dataCancelamento, i18n?.language ?? 'pt-BR'),
+                      })
+                    : e('naoContratada')}
                 </span>
               )}
             </h4>
@@ -74,8 +99,10 @@ export function ArvoreEscopo({
                 const inteiroEmOutro = cobertos[`${p.id}|*`];
                 // RN-05: o produto inteiro conflita com qualquer módulo dele em outro banco
                 const moduloEmOutro = modulos.some((m) => cobertos[`${p.id}|${m.id}`]);
-                const bloqueioProduto = semAms || !!inteiroEmOutro || moduloEmOutro;
                 const total = selecionado === 'todos';
+                // Solução cancelada: o produto inteiro só pode sair
+                const bloqueioProduto =
+                  semAms || !!inteiroEmOutro || moduloEmOutro || (cancelada && !total);
                 const marcados = total
                   ? modulos.map((m) => m.id)
                   : ((selecionado as string[]) ?? []);
@@ -143,7 +170,8 @@ export function ArvoreEscopo({
                       <ul className="grid gap-x-4 bg-ds-bg-subtle px-3 py-2 sm:grid-cols-2">
                         {modulos.map((m) => {
                           const emOutro = cobertos[`${p.id}|${m.id}`] ?? inteiroEmOutro;
-                          const bloqueado = semAms || !!emOutro;
+                          const bloqueado =
+                            semAms || !!emOutro || (cancelada && !marcados.includes(m.id));
                           return (
                             <li key={m.id}>
                               <label

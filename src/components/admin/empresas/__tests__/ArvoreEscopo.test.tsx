@@ -108,6 +108,43 @@ describe('ArvoreEscopo', () => {
     ).toBe(true);
   });
 
+  it('solução cancelada aparece só com o que o banco já tem, sem aceitar marcação nova', () => {
+    const onChange = vi.fn();
+    const catalogo: Catalogo = {
+      ...CATALOGO,
+      produtos: [...CATALOGO.produtos, produto('fin', 's3', 'FIN'), produto('tes', 's3', 'TES')],
+      modulos: [...CATALOGO.modulos, modulo('m1', 'fin', 'Contas'), modulo('m2', 'fin', 'Caixa')],
+    };
+    renderizar({
+      catalogo,
+      onChange,
+      selecao: { fin: ['m1'] },
+      periodosSolucoes: [
+        {
+          id: 'es-fin',
+          solucaoId: 's3',
+          codigo: 'FINANCEIRAS',
+          nome: 'FINANCEIRAS',
+          dataInicio: '2025-01-01',
+          dataCancelamento: '2026-03-01',
+          motivoCancelamento: null,
+        },
+      ],
+    });
+
+    expect(
+      screen.getByText(/empresasCadastro.edicaoBanco.canceladaEm {"data":"01\/03\/2026"}/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('TES')).not.toBeInTheDocument();
+    // Marcar o produto inteiro seria marcação nova
+    expect(caixa('empresasCadastro.edicaoBanco.inteiro {"produto":"FIN"}')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^FIN/ }));
+    expect(caixa('Caixa')).toBeDisabled();
+    // O que já está no banco pode sair
+    fireEvent.click(caixa('Contas'));
+    expect(onChange).toHaveBeenLastCalledWith({});
+  });
+
   it('o que outro banco cobre fica bloqueado, com o nome dele', () => {
     renderizar({ cobertos: { 'fci|*': 'BANCO A', 'ce|drawback': 'BANCO B' } });
     expect(caixa('empresasCadastro.edicaoBanco.inteiro {"produto":"FCI"}')).toBeDisabled();

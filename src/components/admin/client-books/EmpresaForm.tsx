@@ -43,7 +43,9 @@ import { inativarTaxasCliente } from '@/services/taxasClientesService';
 import { useEmpresaAnexos } from '@/hooks/useEmpresaAnexos';
 import { empresaAnexosService } from '@/services/empresaAnexosService';
 import { useEmpresas } from '@/hooks/useEmpresas';
+import { useConfirmarSolucaoCancelada } from '@/hooks/useConfirmarSolucaoCancelada';
 import { SegmentacaoBaselineForm } from './SegmentacaoBaselineForm';
+import { AvisoSolucaoCancelada } from './AvisoSolucaoCancelada';
 import SecaoBaselineComHistorico from './SecaoBaselineComHistorico';
 import SecaoPercentualRepasseComHistorico from './SecaoPercentualRepasseComHistorico';
 
@@ -404,6 +406,7 @@ const EmpresaForm: React.FC<EmpresaFormProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('informacoes');
 
+  const avisoSolucao = useConfirmarSolucaoCancelada();
   const { bookTemplateOptions, loading: templatesLoading } = useBookTemplates();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -621,6 +624,17 @@ const EmpresaForm: React.FC<EmpresaFormProps> = ({
         baselineSegmentado: normalizedData.baselineSegmentado,
         segmentacaoConfig: normalizedData.segmentacaoConfig,
       });
+
+      // Desmarcar um produto encerra o período da solução: com banco ativo cobrindo a
+      // solução, avisa antes de salvar
+      if (mode === 'edit' && empresaId) {
+        const seguir = await avisoSolucao.confirmar(
+          empresaId,
+          initialData?.produtos ?? [],
+          normalizedData.produtos
+        );
+        if (!seguir) return;
+      }
 
       // Salvar a empresa primeiro
       await onSubmit(normalizedData);
@@ -2450,6 +2464,7 @@ const EmpresaForm: React.FC<EmpresaFormProps> = ({
           </div>
         </form>
       </Form>
+      <AvisoSolucaoCancelada bancos={avisoSolucao.bancos} onResponder={avisoSolucao.responder} />
     </>
   );
 };

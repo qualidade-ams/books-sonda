@@ -4,7 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '@/hooks/use-toast';
 import { textoDoErro } from '@/errors/erroTraduzivel';
 import { empresasService, totaisEmpresas } from '@/services/empresasService';
-import type { SalvarInformacoesInput, SolucaoAmsInput } from '@/types/empresas';
+import type {
+  PeriodoSolucao,
+  PeriodoSolucaoInput,
+  SalvarInformacoesInput,
+  SolucaoAmsInput,
+} from '@/types/empresas';
 
 /** Tela nova de Empresas; o legado (useEmpresas) usa a chave 'empresas' */
 const CHAVE = ['empresas-cadastro'];
@@ -60,12 +65,27 @@ export function useEmpresaCadastro(empresaId: string | undefined) {
     onSettled: recarregar,
   });
 
+  const salvarPeriodoSolucao = useMutation({
+    mutationFn: ({
+      original,
+      alteracao,
+    }: {
+      original: PeriodoSolucao;
+      alteracao: PeriodoSolucaoInput;
+    }) => empresasService.salvarPeriodoSolucao(original, alteracao),
+    onSuccess: () => toast({ title: t('avisos.empresas.periodoSalvo') }),
+    onError: avisarErro(t('avisos.empresas.erroPeriodo')),
+    onSettled: recarregar,
+  });
+
   return {
     empresa: query.data ?? null,
     isLoading: query.isLoading,
     error: query.error as Error | null,
     salvarSolucoes: salvarSolucoes.mutateAsync,
     salvarInformacoes: salvarInformacoes.mutateAsync,
-    isSalvando: salvarSolucoes.isPending || salvarInformacoes.isPending,
+    salvarPeriodoSolucao: salvarPeriodoSolucao.mutateAsync,
+    isSalvando:
+      salvarSolucoes.isPending || salvarInformacoes.isPending || salvarPeriodoSolucao.isPending,
   };
 }

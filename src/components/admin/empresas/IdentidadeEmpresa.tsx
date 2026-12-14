@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, FolderKanban, Paperclip, Pencil } from 'lucide-react';
+import { ExternalLink, FolderKanban, History, Paperclip, Pencil } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ds/Button';
 import { useDicas } from '@/components/ds/Dicas';
@@ -57,11 +57,14 @@ export function IdentidadeEmpresa({
   empresa,
   podeEditar,
   onEditarAms,
+  onVerHistorico,
   onBaixarAnexo,
 }: {
   empresa: EmpresaDetalhe;
   podeEditar: boolean;
   onEditarAms: () => void;
+  /** Períodos das soluções, inclusive as canceladas (aberto a quem só visualiza) */
+  onVerHistorico?: () => void;
   onBaixarAnexo: (anexo: Anexo) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -158,6 +161,15 @@ export function IdentidadeEmpresa({
               </ul>
             ) : (
               <Vazio />
+            )}
+            {onVerHistorico && (
+              <button
+                type="button"
+                onClick={onVerHistorico}
+                className="mt-2 inline-flex items-center gap-1 rounded text-xs font-medium text-ds-fg-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+              >
+                <History className="h-3.5 w-3.5" aria-hidden /> {r('historicoSolucoes')}
+              </button>
             )}
           </Item>
         </Grupo>
