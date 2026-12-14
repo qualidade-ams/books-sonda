@@ -356,6 +356,7 @@ export function EdicaoBanco({
                   </Rotulo>
                   <CampoHoras
                     id="baseline-horas"
+                    digitosHoras={4}
                     valor={inicial.horas}
                     onChange={(v) => setInicial((x) => ({ ...x, horas: v }))}
                   />
