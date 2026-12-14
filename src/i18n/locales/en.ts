@@ -2086,7 +2086,7 @@ const en = {
     sendDate: 'Send Date',
     sentBy: 'Sent By',
     // Filters
-    searchPlaceholder: 'Ticket number...',
+    searchPlaceholder: 'Ticket number or company...',
     allAnalysts: 'All analysts',
     origin: 'Origin',
     allOrigins: 'All',

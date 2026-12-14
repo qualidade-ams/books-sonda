@@ -9,6 +9,7 @@ import {
   montarTextoGestorIC999999,
   calcularPeriodoFiltro,
   listarAnosComDados,
+  passaFiltroBusca,
 } from '../InconsistenciaChamados';
 import { listarAnalistasDaAba } from '@/utils/listarAnalistasDaAba';
 import type { InconsistenciaChamado, TipoInconsistencia } from '@/types/inconsistenciasChamados';
@@ -128,6 +129,49 @@ describe('encontrarEmpresaCadastrada', () => {
 
   it('retorna null quando nomeEmpresa é null', () => {
     expect(encontrarEmpresaCadastrada(null, empresas)).toBeNull();
+  });
+});
+
+describe('passaFiltroBusca', () => {
+  const empresas = [
+    { nome_abreviado: 'STEMAC', nome_completo: 'STEMAC SA GRUPOS GERADORES', email_gestor: null },
+    { nome_abreviado: 'REXAM / BALL', nome_completo: 'BALL BEVERAGE CAN', email_gestor: null },
+  ];
+
+  it('passa tudo quando a busca está vazia', () => {
+    expect(passaFiltroBusca(criarInconsistencia(), '', empresas)).toBe(true);
+    expect(passaFiltroBusca(criarInconsistencia(), '   ', empresas)).toBe(true);
+  });
+
+  it('encontra pelo número do chamado, ignorando o prefixo RF/IM/PM digitado', () => {
+    const inc = criarInconsistencia({ nro_chamado: '9904898' });
+    expect(passaFiltroBusca(inc, '99048', empresas)).toBe(true);
+    expect(passaFiltroBusca(inc, 'IM 9904898', empresas)).toBe(true);
+    expect(passaFiltroBusca(inc, '1234', empresas)).toBe(false);
+  });
+
+  it('encontra pelo nome da empresa vindo do chamado, sem diferenciar caixa e acento', () => {
+    const inc = criarInconsistencia({ empresa: 'Souza Cruz Indústria' });
+    expect(passaFiltroBusca(inc, 'souza', empresas)).toBe(true);
+    expect(passaFiltroBusca(inc, 'industria', empresas)).toBe(true);
+  });
+
+  it('encontra pelo nome abreviado exibido na coluna Empresa', () => {
+    const inc = criarInconsistencia({ empresa: 'BALL BEVERAGE CAN' });
+    expect(passaFiltroBusca(inc, 'rexam', empresas)).toBe(true);
+  });
+
+  it('não passa quando nem chamado nem empresa batem', () => {
+    const inc = criarInconsistencia({
+      nro_chamado: '9904898',
+      empresa: 'STEMAC SA GRUPOS GERADORES',
+    });
+    expect(passaFiltroBusca(inc, 'souza', empresas)).toBe(false);
+  });
+
+  it('funciona sem a lista de empresas cadastradas carregada', () => {
+    const inc = criarInconsistencia({ empresa: 'STEMAC SA' });
+    expect(passaFiltroBusca(inc, 'stemac', undefined)).toBe(true);
   });
 });
 

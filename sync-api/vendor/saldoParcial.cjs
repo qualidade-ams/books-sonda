@@ -27369,7 +27369,7 @@ var ptBR = {
     sendDate: "Data Envio",
     sentBy: "Enviado Por",
     // Filters
-    searchPlaceholder: "N\xBA do chamado...",
+    searchPlaceholder: "N\xBA do chamado ou empresa...",
     allAnalysts: "Todos os analistas",
     origin: "Origem",
     allOrigins: "Todas",
@@ -29867,7 +29867,7 @@ var en = {
     sendDate: "Send Date",
     sentBy: "Sent By",
     // Filters
-    searchPlaceholder: "Ticket number...",
+    searchPlaceholder: "Ticket number or company...",
     allAnalysts: "All analysts",
     origin: "Origin",
     allOrigins: "All",
@@ -32365,7 +32365,7 @@ var es = {
     sendDate: "Fecha Env\xEDo",
     sentBy: "Enviado Por",
     // Filtros
-    searchPlaceholder: "N\xBA del llamado...",
+    searchPlaceholder: "N\xBA del llamado o empresa...",
     allAnalysts: "Todos los analistas",
     origin: "Origen",
     allOrigins: "Todas",
