@@ -182,6 +182,78 @@ describe('VigenciaComHistorico', () => {
   });
 });
 
+describe('VigenciaComHistorico: valores zerados', () => {
+  const abrirNova = async (tipo: 'baseline' | 'repasse', onNovaVigencia) => {
+    render(
+      <VigenciaComHistorico
+        tipo={tipo}
+        banco={BANCO}
+        podeEditar
+        onNovaVigencia={onNovaVigencia}
+      />
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /empresasCadastro.edicaoBanco.gerenciar/ })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /empresasCadastro.edicaoBanco.nova$/ })
+    );
+    const dialogo = within(screen.getByRole('alertdialog'));
+    fireEvent.change(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.aPartirDe/), {
+      target: { value: '2026-11' },
+    });
+    fireEvent.change(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.motivoVigencia/), {
+      target: { value: 'Sem baseline' },
+    });
+    return dialogo;
+  };
+
+  it('baseline de 0 horas digitado no campo é aceito', async () => {
+    const onNovaVigencia = vi.fn(async () => undefined);
+    const dialogo = await abrirNova('baseline', onNovaVigencia);
+    const horas = dialogo.getByLabelText(/empresasCadastro.edicaoBanco.baselineHoras/);
+    await userEvent.clear(horas);
+    await userEvent.type(horas, '0');
+    await userEvent.tab();
+    const registrar = dialogo.getByRole('button', {
+      name: 'empresasCadastro.edicaoBanco.registrar',
+    });
+    expect(registrar).toBeEnabled();
+    fireEvent.click(registrar);
+    await waitFor(() =>
+      expect(onNovaVigencia).toHaveBeenCalledWith(
+        expect.objectContaining({
+          valores: { baselineMinutos: 0, baselineTickets: null, credito: 'mensal' },
+        })
+      )
+    );
+  });
+
+  it('repasse de 0% digitado no campo é aceito', async () => {
+    const onNovaVigencia = vi.fn(async () => undefined);
+    const dialogo = await abrirNova('repasse', onNovaVigencia);
+    const mensal = dialogo.getByLabelText(/empresasCadastro.edicaoBanco.repasseMensal/);
+    await userEvent.clear(mensal);
+    await userEvent.type(mensal, '0');
+    const registrar = dialogo.getByRole('button', {
+      name: 'empresasCadastro.edicaoBanco.registrar',
+    });
+    expect(registrar).toBeEnabled();
+    fireEvent.click(registrar);
+    await waitFor(() =>
+      expect(onNovaVigencia).toHaveBeenCalledWith(
+        expect.objectContaining({
+          valores: {
+            percentualMensal: 0,
+            percentualDentroPeriodo: null,
+            percentualEntrePeriodos: null,
+          },
+        })
+      )
+    );
+  });
+});
+
 describe('VigenciaComHistorico: editar vigência', () => {
   const abrir = async (onEditarVigencia = vi.fn(async () => undefined), podeEditar = true) => {
     render(

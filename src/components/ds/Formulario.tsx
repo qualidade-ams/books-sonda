@@ -178,7 +178,11 @@ export function CampoHoras({
           placeholder="00:00"
           value={valor}
           onChange={(e) => onChange(mascaraHoras(e.target.value))}
-          onBlur={() => setTocado(true)}
+          onBlur={() => {
+            setTocado(true);
+            // Zero digitado ("0" ou "00") é um valor válido: completa como 00:00
+            if (/^0{1,2}$/.test(valor)) onChange('00:00');
+          }}
           aria-invalid={invalido}
           className={cn(campo, 'tabular-nums', texto && 'pr-14', invalido && 'border-ds-danger-fg')}
         />
