@@ -2091,7 +2091,7 @@ const ptBR = {
     sendDate: 'Data Envio',
     sentBy: 'Enviado Por',
     // Filters
-    searchPlaceholder: 'Nº do chamado...',
+    searchPlaceholder: 'Nº do chamado ou empresa...',
     allAnalysts: 'Todos os analistas',
     origin: 'Origem',
     allOrigins: 'Todas',

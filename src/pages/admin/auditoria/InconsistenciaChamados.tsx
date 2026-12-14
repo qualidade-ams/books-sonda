@@ -201,6 +201,41 @@ export function encontrarEmpresaCadastrada(
   return empresaParcial || null;
 }
 
+const normalizarBusca = (texto: string | null | undefined): string =>
+  (texto || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+/**
+ * Filtro do campo "Buscar": nº do chamado (aceita o prefixo RF/IM/PM digitado), nº da tarefa,
+ * analista e empresa — tanto o nome vindo do chamado quanto o abreviado/completo do cadastro,
+ * que é o nome exibido na coluna Empresa. Sem diferenciar caixa e acento.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- exportado para teste isolado (TDD)
+export function passaFiltroBusca(
+  inc: InconsistenciaChamado,
+  busca: string,
+  empresasCadastradas: EmpresaCadastradaResumo[] | undefined
+): boolean {
+  const termo = normalizarBusca(busca);
+  if (!termo) return true;
+
+  const termoChamado = normalizarBusca(termo.replace(/^(rf|im|pm)\s*/i, '')) || termo;
+  if (normalizarBusca(inc.nro_chamado).includes(termoChamado)) return true;
+
+  const empresa = encontrarEmpresaCadastrada(inc.empresa, empresasCadastradas || []);
+  return [
+    inc.nro_tarefa,
+    inc.analista,
+    inc.empresa,
+    empresa?.nome_abreviado,
+    empresa?.nome_completo,
+  ].some((campo) => normalizarBusca(campo).includes(termo));
+}
+
 /**
  * Converte o filtro de ano/mês no período enviado ao service. Sem ano escolhido ('all') não há
  * restrição de datas — todas as pendências aparecem e podem seguir juntas no mesmo email.
@@ -418,7 +453,13 @@ export default function InconsistenciaChamados({
   const [enviandoEmail, setEnviandoEmail] = useState(false);
 
   // Hooks de dados
-  const filtrosDaTela = React.useMemo(() => ({ ...filtros, tipos }), [filtros, tipos]);
+  // A busca (chamado ou empresa) é aplicada na tela, sobre as listas já carregadas: o nome
+  // exibido vem do cadastro de empresas, que o banco não conhece nesta consulta.
+  const { tipo_inconsistencia, origem, analista, data_inicio, data_fim, status_chamado } = filtros;
+  const filtrosDaTela = React.useMemo(
+    () => ({ tipo_inconsistencia, origem, analista, data_inicio, data_fim, status_chamado, tipos }),
+    [tipo_inconsistencia, origem, analista, data_inicio, data_fim, status_chamado, tipos]
+  );
   const { inconsistencias, isLoading, refetch } = useInconsistenciasChamados(filtrosDaTela);
   const { estatisticas, isLoading: isLoadingStats } = useInconsistenciasEstatisticas(filtrosDaTela);
   const { resolvidas, isLoading: isLoadingResolvidas } =
@@ -1072,6 +1113,7 @@ Atenciosamente.`;
 
   const inconsistenciasFiltradas = inconsistencias.filter((inc) => {
     if (!passaFiltroEnvioEmail(inc.id, enviosPorInconsistencia, filtroEnvioEmail)) return false;
+    if (!passaFiltroBusca(inc, filtros.busca, empresasCadastradas)) return false;
     // Filtro local de cód. resolução
     if (filtroCodResolucao !== 'all') {
       const codFormatado = inc.cod_resolucao
@@ -1093,16 +1135,7 @@ Atenciosamente.`;
   // Paginação - Resolvidas (usa os MESMOS filtros da Tab 1 - compartilhados)
   const resolvidasFiltradas = resolvidas.filter((inc) => {
     if (!passaFiltroEnvioEmail(inc.id, enviosPorInconsistencia, filtroEnvioEmail)) return false;
-    // Filtro de busca
-    if (filtros.busca) {
-      const busca = filtros.busca.toLowerCase();
-      const matchBusca =
-        (inc.nro_chamado || '').toLowerCase().includes(busca) ||
-        (inc.nro_tarefa || '').toLowerCase().includes(busca) ||
-        (inc.analista || '').toLowerCase().includes(busca) ||
-        (inc.empresa || '').toLowerCase().includes(busca);
-      if (!matchBusca) return false;
-    }
+    if (!passaFiltroBusca(inc, filtros.busca, empresasCadastradas)) return false;
     // Filtro de cód. resolução
     if (filtroCodResolucao !== 'all') {
       const codFormatado = inc.cod_resolucao

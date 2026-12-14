@@ -2090,7 +2090,7 @@ const es = {
     sendDate: 'Fecha Envío',
     sentBy: 'Enviado Por',
     // Filtros
-    searchPlaceholder: 'Nº del llamado...',
+    searchPlaceholder: 'Nº del llamado o empresa...',
     allAnalysts: 'Todos los analistas',
     origin: 'Origen',
     allOrigins: 'Todas',
