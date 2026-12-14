@@ -47,6 +47,20 @@ describe('CampoHoras', () => {
     expect(onChange).toHaveBeenLastCalledWith('123:45');
   });
 
+  it('zero digitado vira 00:00 ao sair do campo, sem acusar erro', () => {
+    const onChange = vi.fn();
+    render(<HorasControladas onChange={onChange} />);
+    const campo = screen.getByPlaceholderText('00:00');
+    fireEvent.change(campo, { target: { value: '0' } });
+    fireEvent.blur(campo);
+    expect(onChange).toHaveBeenLastCalledWith('00:00');
+    expect(campo).toHaveValue('00:00');
+    expect(screen.queryByText('ds.formulario.horasInvalidas')).not.toBeInTheDocument();
+    fireEvent.change(campo, { target: { value: '00' } });
+    fireEvent.blur(campo);
+    expect(onChange).toHaveBeenLastCalledWith('00:00');
+  });
+
   it('avisa minutos inválidos só depois de sair do campo', () => {
     render(<HorasControladas />);
     const campo = screen.getByPlaceholderText('00:00');
