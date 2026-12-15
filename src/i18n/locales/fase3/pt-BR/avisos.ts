@@ -15,6 +15,8 @@ const avisos = {
     erroVigencia: 'Erro ao registrar a vigência',
     vigenciaEditada: 'Vigência corrigida',
     erroEditarVigencia: 'Erro ao corrigir a vigência',
+    vigenciaExcluida: 'Vigência excluída',
+    erroExcluirVigencia: 'Erro ao excluir a vigência',
   },
   catalogo: {
     solucaoSalva: 'Solução salva',

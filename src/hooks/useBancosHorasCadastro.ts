@@ -5,6 +5,7 @@ import { textoDoErro } from '@/errors/erroTraduzivel';
 import { bancosHorasCadastroService } from '@/services/bancosHorasCadastroService';
 import type {
   EditarVigenciaInput,
+  ExcluirVigenciaInput,
   NovaVigenciaInput,
   NovoBancoInput,
   ParametrosBanco,
@@ -90,6 +91,14 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
     onSettled: recarregar,
   });
 
+  const excluirVigencia = useMutation({
+    mutationFn: (input: ExcluirVigenciaInput) =>
+      bancosHorasCadastroService.excluirVigencia(input),
+    onSuccess: () => toast({ title: t('avisos.bancos.vigenciaExcluida') }),
+    onError: avisarErro(t('avisos.bancos.erroExcluirVigencia')),
+    onSettled: recarregar,
+  });
+
   return {
     bancos: query.data ?? [],
     isLoading: query.isLoading,
@@ -102,6 +111,7 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
     reativar: reativar.mutateAsync,
     novaVigencia: novaVigencia.mutateAsync,
     editarVigencia: editarVigencia.mutateAsync,
+    excluirVigencia: excluirVigencia.mutateAsync,
     isSalvando:
       criar.isPending ||
       salvar.isPending ||
@@ -109,6 +119,7 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
       inativar.isPending ||
       reativar.isPending ||
       novaVigencia.isPending ||
-      editarVigencia.isPending,
+      editarVigencia.isPending ||
+      excluirVigencia.isPending,
   };
 }

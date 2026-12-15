@@ -15,6 +15,8 @@ const avisos = {
     erroVigencia: 'No fue posible registrar la vigencia',
     vigenciaEditada: 'Vigencia corregida',
     erroEditarVigencia: 'No fue posible corregir la vigencia',
+    vigenciaExcluida: 'Vigencia eliminada',
+    erroExcluirVigencia: 'No fue posible eliminar la vigencia',
   },
   catalogo: {
     solucaoSalva: 'Solución guardada',

@@ -33857,6 +33857,11 @@ var empresasCadastro = {
     ateMes: "At\xE9",
     emAberto: "Em aberto (vig\xEAncia atual)",
     salvarVigencia: "Salvar vig\xEAncia",
+    excluirVigencia: "Excluir a vig\xEAncia de {{inicio}}",
+    excluirVigenciaTitulo: "Excluir a vig\xEAncia de {{inicio}}?",
+    excluirParaAnterior: "Os meses dela passam para a vig\xEAncia anterior, de {{inicio}}.",
+    excluirParaSeguinte: "Os meses dela passam para a vig\xEAncia seguinte, de {{inicio}}.",
+    excluir: "Excluir vig\xEAncia",
     excedente: "Excedente",
     taxa: "Taxa do cliente",
     tipoHora: "Tipo de hora",
@@ -35137,7 +35142,9 @@ var avisos = {
     vigenciaRegistrada: "Vig\xEAncia registrada",
     erroVigencia: "Erro ao registrar a vig\xEAncia",
     vigenciaEditada: "Vig\xEAncia corrigida",
-    erroEditarVigencia: "Erro ao corrigir a vig\xEAncia"
+    erroEditarVigencia: "Erro ao corrigir a vig\xEAncia",
+    vigenciaExcluida: "Vig\xEAncia exclu\xEDda",
+    erroExcluirVigencia: "Erro ao excluir a vig\xEAncia"
   },
   catalogo: {
     solucaoSalva: "Solu\xE7\xE3o salva",
@@ -35359,6 +35366,7 @@ var erros = {
     reativarOBanco: "Falha ao reativar o banco: {{detalhe}}",
     registrarAVigencia: "Falha ao registrar a vig\xEAncia: {{detalhe}}",
     corrigirAVigencia: "Falha ao corrigir a vig\xEAncia: {{detalhe}}",
+    excluirAVigencia: "Falha ao excluir a vig\xEAncia: {{detalhe}}",
     reordenarOsBancos: "Falha ao reordenar os bancos: {{detalhe}}",
     reordenarOsProdutos: "Falha ao reordenar os produtos: {{detalhe}}",
     salvarAmsEProjetos: "Falha ao salvar AMS e projetos: {{detalhe}}",
@@ -36382,6 +36390,11 @@ var empresasCadastro2 = {
     ateMes: "Until",
     emAberto: "Open-ended (current term)",
     salvarVigencia: "Save term",
+    excluirVigencia: "Delete the term starting {{inicio}}",
+    excluirVigenciaTitulo: "Delete the term starting {{inicio}}?",
+    excluirParaAnterior: "Its months move to the previous term, starting {{inicio}}.",
+    excluirParaSeguinte: "Its months move to the next term, starting {{inicio}}.",
+    excluir: "Delete term",
     excedente: "Overage",
     taxa: "Client rate",
     tipoHora: "Hour type",
@@ -37662,7 +37675,9 @@ var avisos2 = {
     vigenciaRegistrada: "Validity period registered",
     erroVigencia: "Could not register the validity period",
     vigenciaEditada: "Validity period corrected",
-    erroEditarVigencia: "Could not correct the validity period"
+    erroEditarVigencia: "Could not correct the validity period",
+    vigenciaExcluida: "Validity period deleted",
+    erroExcluirVigencia: "Could not delete the validity period"
   },
   catalogo: {
     solucaoSalva: "Solution saved",
@@ -37884,6 +37899,7 @@ var erros2 = {
     reativarOBanco: "Could not reactivate the bank: {{detalhe}}",
     registrarAVigencia: "Could not register the validity period: {{detalhe}}",
     corrigirAVigencia: "Could not correct the validity period: {{detalhe}}",
+    excluirAVigencia: "Could not delete the validity period: {{detalhe}}",
     reordenarOsBancos: "Could not reorder the banks: {{detalhe}}",
     reordenarOsProdutos: "Could not reorder the products: {{detalhe}}",
     salvarAmsEProjetos: "Could not save AMS and projects: {{detalhe}}",
@@ -38904,6 +38920,11 @@ var empresasCadastro3 = {
     ateMes: "Hasta",
     emAberto: "Abierta (vigencia actual)",
     salvarVigencia: "Guardar vigencia",
+    excluirVigencia: "Eliminar la vigencia de {{inicio}}",
+    excluirVigenciaTitulo: "\xBFEliminar la vigencia de {{inicio}}?",
+    excluirParaAnterior: "Sus meses pasan a la vigencia anterior, de {{inicio}}.",
+    excluirParaSeguinte: "Sus meses pasan a la vigencia siguiente, de {{inicio}}.",
+    excluir: "Eliminar vigencia",
     excedente: "Excedente",
     taxa: "Tasa del cliente",
     tipoHora: "Tipo de hora",
@@ -40184,7 +40205,9 @@ var avisos3 = {
     vigenciaRegistrada: "Vigencia registrada",
     erroVigencia: "No fue posible registrar la vigencia",
     vigenciaEditada: "Vigencia corregida",
-    erroEditarVigencia: "No fue posible corregir la vigencia"
+    erroEditarVigencia: "No fue posible corregir la vigencia",
+    vigenciaExcluida: "Vigencia eliminada",
+    erroExcluirVigencia: "No fue posible eliminar la vigencia"
   },
   catalogo: {
     solucaoSalva: "Soluci\xF3n guardada",
@@ -40406,6 +40429,7 @@ var erros3 = {
     reativarOBanco: "No fue posible reactivar el banco: {{detalhe}}",
     registrarAVigencia: "No fue posible registrar la vigencia: {{detalhe}}",
     corrigirAVigencia: "No fue posible corregir la vigencia: {{detalhe}}",
+    excluirAVigencia: "No fue posible eliminar la vigencia: {{detalhe}}",
     reordenarOsBancos: "No fue posible reordenar los bancos: {{detalhe}}",
     reordenarOsProdutos: "No fue posible reordenar los productos: {{detalhe}}",
     salvarAmsEProjetos: "No fue posible guardar AMS y proyectos: {{detalhe}}",

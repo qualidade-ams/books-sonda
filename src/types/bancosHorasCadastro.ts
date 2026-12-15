@@ -119,3 +119,13 @@ export type EditarVigenciaInput =
       valores: ValoresRepasse;
       motivo: string;
     };
+
+/**
+ * Exclusão de uma vigência: os meses dela passam para a anterior (se for a primeira,
+ * para a seguinte). A última que sobrou não sai.
+ */
+export interface ExcluirVigenciaInput {
+  vigenciaId: string;
+  tipo: 'baseline' | 'repasse';
+  motivo: string;
+}

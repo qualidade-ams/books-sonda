@@ -34,6 +34,7 @@ import {
 import type {
   BancoCadastro,
   EditarVigenciaInput,
+  ExcluirVigenciaInput,
   NovaVigenciaInput,
   NovoBancoInput,
   ParametrosBanco,
@@ -67,6 +68,7 @@ export function EdicaoBanco({
   onSalvar,
   onNovaVigencia,
   onEditarVigencia,
+  onExcluirVigencia,
 }: {
   empresa: Pick<EmpresaDetalhe, 'id' | 'nomeAbreviado' | 'solucoes' | 'vigenciaInicio'> &
     Partial<Pick<EmpresaDetalhe, 'periodosSolucoes'>>;
@@ -83,6 +85,7 @@ export function EdicaoBanco({
   onSalvar: (bancoId: string, parametros: ParametrosBanco) => Promise<void>;
   onNovaVigencia: (input: NovaVigenciaInput) => Promise<void>;
   onEditarVigencia: (input: EditarVigenciaInput) => Promise<void>;
+  onExcluirVigencia?: (input: ExcluirVigenciaInput) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const e = (chave: string, valores?: Record<string, unknown>) =>
@@ -339,6 +342,7 @@ export function EdicaoBanco({
                 podeEditar
                 onNovaVigencia={onNovaVigencia}
                 onEditarVigencia={onEditarVigencia}
+                onExcluirVigencia={onExcluirVigencia}
               />
               <VigenciaComHistorico
                 tipo="repasse"
@@ -346,6 +350,7 @@ export function EdicaoBanco({
                 podeEditar
                 onNovaVigencia={onNovaVigencia}
                 onEditarVigencia={onEditarVigencia}
+                onExcluirVigencia={onExcluirVigencia}
               />
             </div>
           ) : (

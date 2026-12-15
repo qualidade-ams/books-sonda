@@ -2,10 +2,11 @@
 // nova, que começa no dia 1 do mês escolhido e fecha a anterior, e a correção de qualquer
 // vigência (valores e meses; a vizinha acompanha a fronteira). Tudo pela função do banco, com
 // o motivo. A vigência nova antes da mais antiga vai até o mês anterior a ela, e mudar o
-// primeiro mês da primeira vigência muda o início do banco (o banco acompanha).
+// primeiro mês da primeira vigência muda o início do banco (o banco acompanha). Excluir uma
+// vigência passa os meses dela para a anterior (ou, se for a primeira, para a seguinte).
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Pencil, Plus } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ds/Button';
 import { ConfirmDialog } from '@/components/ds/ConfirmDialog';
@@ -18,6 +19,7 @@ import { deMes, mesTexto, vigente } from '@/utils/bancosTela';
 import type {
   BancoCadastro,
   EditarVigenciaInput,
+  ExcluirVigenciaInput,
   NovaVigenciaInput,
   VigenciaBaselineCadastro,
   VigenciaRepasseCadastro,
@@ -316,6 +318,7 @@ export function VigenciaComHistorico({
   podeEditar,
   onNovaVigencia,
   onEditarVigencia,
+  onExcluirVigencia,
 }: {
   tipo: TipoVigencia;
   banco: BancoCadastro;
@@ -323,6 +326,8 @@ export function VigenciaComHistorico({
   onNovaVigencia: (input: NovaVigenciaInput) => Promise<void>;
   /** Sem ela, as vigências não são corrigidas aqui */
   onEditarVigencia?: (input: EditarVigenciaInput) => Promise<void>;
+  /** Sem ela, as vigências não são excluídas aqui */
+  onExcluirVigencia?: (input: ExcluirVigenciaInput) => Promise<void>;
 }) {
   const { t, i18n } = useTranslation();
   const e = (chave: string, valores?: Record<string, unknown>) =>
@@ -331,6 +336,9 @@ export function VigenciaComHistorico({
   const [aberto, setAberto] = useState(false);
   // undefined = fechado; null = vigência nova; Edicao = correção
   const [dialogo, setDialogo] = useState<Edicao | null | undefined>(undefined);
+  // Vigência a excluir e a vizinha que recebe os meses dela
+  const [exclusao, setExclusao] = useState<{ vigencia: Vigencia; vizinha: Vigencia } | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
   const rotulo = e(tipo);
   const lista: Vigencia[] = tipo === 'baseline' ? banco.baselines : banco.repasses;
   const historico = [...lista].sort((a, b) => b.dataInicio.localeCompare(a.dataInicio));
@@ -340,6 +348,21 @@ export function VigenciaComHistorico({
       ? texto.baseline(v as VigenciaBaselineCadastro)
       : texto.repasse(v as VigenciaRepasseCadastro);
   const corrige = podeEditar && !!onEditarVigencia;
+  // A última que sobrou não sai: o banco precisa de uma vigência de cada tipo
+  const exclui = podeEditar && !!onExcluirVigencia && historico.length > 1;
+  // historico vai da mais nova para a mais antiga: a anterior está em i + 1
+  const vizinhaDe = (i: number) => historico[i + 1] ?? historico[i - 1];
+
+  const excluir = async (motivo?: string) => {
+    if (!exclusao || !onExcluirVigencia) return;
+    setExcluindo(true);
+    try {
+      await onExcluirVigencia({ vigenciaId: exclusao.vigencia.id, tipo, motivo: motivo ?? '' });
+      setExclusao(null);
+    } finally {
+      setExcluindo(false);
+    }
+  };
 
   return (
     <div>
@@ -426,6 +449,20 @@ export function VigenciaComHistorico({
                       <Pencil className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   )}
+                  {exclui && (
+                    <button
+                      type="button"
+                      aria-label={e('excluirVigencia', { inicio: mesTexto(v.dataInicio) })}
+                      title={e('excluirVigencia', { inicio: mesTexto(v.dataInicio) })}
+                      onClick={() => {
+                        setAberto(false);
+                        setExclusao({ vigencia: v, vizinha: vizinhaDe(i) });
+                      }}
+                      className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ds-fg-muted hover:bg-ds-bg-subtle hover:text-ds-danger-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  )}
                 </li>
               ))}
             </ol>
@@ -442,6 +479,24 @@ export function VigenciaComHistorico({
           onFechar={() => setDialogo(undefined)}
           onNovaVigencia={onNovaVigencia}
           onEditarVigencia={onEditarVigencia}
+        />
+      )}
+      {exclusao && (
+        <ConfirmDialog
+          aberto
+          onOpenChange={(v) => !v && setExclusao(null)}
+          tom="perigo"
+          titulo={e('excluirVigenciaTitulo', { inicio: mesTexto(exclusao.vigencia.dataInicio) })}
+          descricao={
+            exclusao.vizinha.dataInicio < exclusao.vigencia.dataInicio
+              ? e('excluirParaAnterior', { inicio: mesTexto(exclusao.vizinha.dataInicio) })
+              : e('excluirParaSeguinte', { inicio: mesTexto(exclusao.vizinha.dataInicio) })
+          }
+          consequencias={[e('edicaoMesFechado')]}
+          rotuloConfirmar={e('excluir')}
+          processando={excluindo}
+          justificativa={{ rotulo: e('motivoVigencia'), placeholder: e('motivoVigenciaPlaceholder') }}
+          onConfirmar={excluir}
         />
       )}
     </div>

@@ -248,6 +248,7 @@ export default function EmpresaDetalhe() {
           onSalvar={(bancoId, parametros) => bancosHook.salvar({ bancoId, parametros })}
           onNovaVigencia={bancosHook.novaVigencia}
           onEditarVigencia={bancosHook.editarVigencia}
+          onExcluirVigencia={bancosHook.excluirVigencia}
         />
       );
 
