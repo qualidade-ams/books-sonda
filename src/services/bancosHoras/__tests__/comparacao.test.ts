@@ -6,6 +6,7 @@ import {
   diferencasDosItens,
   duracoesAlteradas,
   justificativaVale,
+  listadosSemContar,
   medidasDoLegado,
   medidasDoNovo,
   minutosDoIntervalo,
@@ -548,6 +549,57 @@ describe('diferencasDosItens', () => {
       ['a', 'retroativo_descartado', true],
       ['b', 'retroativo_aprovado', true],
     ]);
+  });
+});
+
+describe('listadosSemContar', () => {
+  // Até 03/08/2026 a lista do fechamento usava ILIKE '%MOTIVA%'; o consumo, o nome exato
+  const GARRETT = 'GARRETT MOTION INDUSTRIA AUTOMOTIVABRASIL LTDA';
+  const itemDe = (chave: string, organizacao: string | null, minutos: number) => ({
+    chave,
+    fonte: 'apontamento' as const,
+    organizacao,
+    minutos,
+  });
+  const itens = [
+    itemDe('m1', 'MOTIVA', 240),
+    itemDe('m2', 'motiva', 40),
+    itemDe('g1', GARRETT, 60),
+    itemDe('g2', GARRETT, 125),
+  ];
+
+  it('organização que só contém o nome, e o consumo bate sem ela: o legado não somou', () => {
+    expect([...listadosSemContar(itens, 'MOTIVA', 280)].sort()).toEqual(['g1', 'g2']);
+  });
+
+  it('consumo bate com a lista inteira: o legado somou, os itens ficam na comparação', () => {
+    expect(listadosSemContar(itens, 'MOTIVA', 465).size).toBe(0);
+  });
+
+  it('consumo não bate com nenhuma das somas: não tira nada', () => {
+    expect(listadosSemContar(itens, 'MOTIVA', 300).size).toBe(0);
+  });
+
+  it('organização sem o nome da empresa (mudou no Aranda) não é desse caso', () => {
+    const r = listadosSemContar(
+      [itemDe('m1', 'MOTIVA', 240), itemDe('x', 'OUTRA', 30)],
+      'MOTIVA',
+      240
+    );
+    expect(r.size).toBe(0);
+  });
+
+  it('ticket e item sem organização ficam de fora da regra', () => {
+    const r = listadosSemContar(
+      [
+        itemDe('m1', 'MOTIVA', 240),
+        { chave: 't1', fonte: 'ticket', organizacao: GARRETT, minutos: 0 },
+        itemDe('legado:EXT', null, 0),
+      ],
+      'MOTIVA',
+      240
+    );
+    expect(r.size).toBe(0);
   });
 });
 
