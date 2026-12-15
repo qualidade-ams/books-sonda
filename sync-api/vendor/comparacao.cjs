@@ -968,6 +968,14 @@ function porData(a, b) {
   }
   return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0;
 }
+function listadosSemContar(itens, nomeLegado, consumoLegado) {
+  const apontamentos = itens.filter((i) => i.fonte === "apontamento");
+  const soContemONome = (o) => !!o && !casaComoIlike(o, nomeLegado) && casaComoIlike(o, `%${nomeLegado.trim()}%`);
+  const fora = apontamentos.filter((i) => soContemONome(i.organizacao));
+  if (fora.length === 0) return /* @__PURE__ */ new Set();
+  const somaDosOutros = apontamentos.filter((i) => !soContemONome(i.organizacao)).reduce((s, i) => s + i.minutos, 0);
+  return somaDosOutros === consumoLegado ? new Set(fora.map((i) => i.chave)) : /* @__PURE__ */ new Set();
+}
 function duracoesAlteradas(legado, novo, dados, ctx, consumoLegado) {
   const nenhum = { itens: [], minutos: 0 };
   const apontamentos = legado.filter((i) => i.fonte === "apontamento");
@@ -1185,7 +1193,13 @@ async function itensDoMes({ sombra }, motor, empresa, f, consumoLegado, bancosDo
     const status = contexto.retroativos.get(`${d.fonte}:${d.idLegado}`);
     if (status) retroativosDoLegado.set(d.chave, status);
   }
-  const legado = doLegado.filter((d) => !retroativosDoLegado.has(d.chave)).map((d) => ({
+  const contados = doLegado.filter((d) => !retroativosDoLegado.has(d.chave));
+  const semContar = listadosSemContar(
+    contados.map((d) => ({ ...d, minutos: d.fonte === "apontamento" ? d.minutosTexto : 0 })),
+    empresa.nomeLegado,
+    consumoLegado
+  );
+  const legado = contados.filter((d) => !semContar.has(d.chave)).map((d) => ({
     chave: d.chave,
     fonte: d.fonte,
     minutos: d.fonte === "apontamento" ? d.minutosTexto : 0,
