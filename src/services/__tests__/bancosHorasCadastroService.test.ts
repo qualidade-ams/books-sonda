@@ -125,6 +125,7 @@ function cenario() {
       bancos_horas_inativar: () => null,
       bancos_horas_nova_vigencia: () => 'v-novo',
       bancos_horas_editar_vigencia: () => null,
+      bancos_horas_excluir_vigencia: () => null,
     }
   );
 }
@@ -481,6 +482,36 @@ describe('BancosHorasCadastroService — ordem, situação e vigências', () => 
         },
       },
     ]);
+  });
+
+  it('excluir vigência pela função do banco, com o motivo limpo', async () => {
+    const fake = cenario();
+    await new BancosHorasCadastroService(fake as any).excluirVigencia({
+      vigenciaId: 'v2',
+      tipo: 'baseline',
+      motivo: ' Lançada em duplicidade ',
+    });
+    expect(fake.chamadasRpc).toEqual([
+      {
+        nome: 'bancos_horas_excluir_vigencia',
+        args: { p_vigencia_id: 'v2', p_tipo: 'baseline', p_motivo: 'Lançada em duplicidade' },
+      },
+    ]);
+  });
+
+  it('excluir vigência repassa a recusa do banco', async () => {
+    const fake = cenario();
+    fake.rpc = async () => ({
+      data: null,
+      error: { message: 'O banco precisa de ao menos uma vigência de baseline.' },
+    });
+    await expect(
+      new BancosHorasCadastroService(fake as any).excluirVigencia({
+        vigenciaId: 'v1',
+        tipo: 'baseline',
+        motivo: 'x',
+      })
+    ).rejects.toThrow('O banco precisa de ao menos uma vigência de baseline.');
   });
 
   it('editar vigência repassa a recusa do banco', async () => {

@@ -14,6 +14,7 @@ import type {
   BancoCadastro,
   EscopoBancoCadastro,
   EditarVigenciaInput,
+  ExcluirVigenciaInput,
   NovaVigenciaInput,
   NovoBancoInput,
   ParametrosBanco,
@@ -360,6 +361,16 @@ export class BancosHorasCadastroService {
       p_motivo: input.motivo.trim(),
     });
     if (error) throw falha('corrigir a vigência', error);
+  }
+
+  /** Exclui uma vigência; os meses dela passam para a vizinha (função do banco) */
+  async excluirVigencia(input: ExcluirVigenciaInput): Promise<void> {
+    const { error } = await this.cliente.rpc('bancos_horas_excluir_vigencia', {
+      p_vigencia_id: input.vigenciaId,
+      p_tipo: input.tipo,
+      p_motivo: input.motivo.trim(),
+    });
+    if (error) throw falha('excluir a vigência', error);
   }
 }
 

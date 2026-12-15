@@ -26,6 +26,7 @@ vi.mock('@/services/bancosHorasCadastroService', () => ({
     reativar: vi.fn(),
     novaVigencia: vi.fn(),
     editarVigencia: vi.fn(),
+    excluirVigencia: vi.fn(),
   },
 }));
 
@@ -147,6 +148,21 @@ describe('useBancosHorasCadastro', () => {
 
     expect(service.editarVigencia).toHaveBeenCalledWith(edicao);
     expect(toast).toHaveBeenCalledWith({ title: 'avisos.bancos.vigenciaEditada' });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['bancos-horas-cadastro', 'e1'] });
+  });
+
+  it('excluir vigência grava pelo service, avisa e recarrega os bancos', async () => {
+    service.excluirVigencia.mockResolvedValue(undefined);
+    service.listar.mockResolvedValue([]);
+    const { client, wrapper } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useBancosHorasCadastro('e1'), { wrapper });
+    const exclusao = { vigenciaId: 'v2', tipo: 'baseline', motivo: 'Duplicada' } as const;
+
+    await act(() => result.current.excluirVigencia(exclusao));
+
+    expect(service.excluirVigencia).toHaveBeenCalledWith(exclusao);
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.bancos.vigenciaExcluida' });
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['bancos-horas-cadastro', 'e1'] });
   });
 

@@ -252,6 +252,78 @@ describe('VigenciaComHistorico: vigência anterior ao início do banco', () => {
   });
 });
 
+describe('VigenciaComHistorico: excluir vigência', () => {
+  const abrir = async (
+    tipo: 'baseline' | 'repasse' = 'baseline',
+    onExcluirVigencia = vi.fn(async () => undefined),
+    podeEditar = true
+  ) => {
+    render(
+      <VigenciaComHistorico
+        tipo={tipo}
+        banco={BANCO}
+        podeEditar={podeEditar}
+        onNovaVigencia={vi.fn()}
+        onEditarVigencia={vi.fn()}
+        onExcluirVigencia={onExcluirVigencia}
+      />
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /empresasCadastro.edicaoBanco.gerenciar/ })
+    );
+    return onExcluirVigencia;
+  };
+  const lixeira = (inicio: string) =>
+    screen.queryByRole('button', {
+      name: `empresasCadastro.edicaoBanco.excluirVigencia {"inicio":"${inicio}"}`,
+    });
+
+  it('a última que sobrou e quem só vê não excluem', async () => {
+    await abrir('repasse');
+    expect(lixeira('01/2026')).not.toBeInTheDocument();
+  });
+
+  it('quem só vê não exclui', async () => {
+    await abrir('baseline', vi.fn(), false);
+    expect(lixeira('01/2026')).not.toBeInTheDocument();
+    expect(lixeira('06/2026')).not.toBeInTheDocument();
+  });
+
+  it('excluir uma vigência: os meses vão para a anterior; pede o motivo', async () => {
+    const onExcluirVigencia = await abrir();
+    await userEvent.click(lixeira('06/2026')!);
+    const dialogo = within(
+      screen.getByRole('alertdialog', {
+        name: 'empresasCadastro.edicaoBanco.excluirVigenciaTitulo {"inicio":"06/2026"}',
+      })
+    );
+    expect(
+      dialogo.getByText('empresasCadastro.edicaoBanco.excluirParaAnterior {"inicio":"01/2026"}')
+    ).toBeInTheDocument();
+    fireEvent.change(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.motivoVigencia/), {
+      target: { value: 'Lançada em duplicidade' },
+    });
+    fireEvent.click(
+      dialogo.getByRole('button', { name: 'empresasCadastro.edicaoBanco.excluir' })
+    );
+    await waitFor(() =>
+      expect(onExcluirVigencia).toHaveBeenCalledWith({
+        vigenciaId: 'v2',
+        tipo: 'baseline',
+        motivo: 'Lançada em duplicidade',
+      })
+    );
+  });
+
+  it('excluir a primeira: os meses vão para a seguinte', async () => {
+    await abrir();
+    await userEvent.click(lixeira('01/2026')!);
+    expect(
+      screen.getByText('empresasCadastro.edicaoBanco.excluirParaSeguinte {"inicio":"06/2026"}')
+    ).toBeInTheDocument();
+  });
+});
+
 describe('VigenciaComHistorico: valores zerados', () => {
   const abrirNova = async (tipo: 'baseline' | 'repasse', onNovaVigencia) => {
     render(

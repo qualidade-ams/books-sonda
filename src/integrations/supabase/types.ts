@@ -6844,6 +6844,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      bancos_horas_excluir_vigencia: {
+        Args: {
+          p_motivo: string
+          p_tipo: string
+          p_vigencia_id: string
+        }
+        Returns: undefined
+      }
       bancos_horas_nova_vigencia: {
         Args: {
           p_banco_id: string

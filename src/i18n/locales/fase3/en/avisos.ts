@@ -15,6 +15,8 @@ const avisos = {
     erroVigencia: 'Could not register the validity period',
     vigenciaEditada: 'Validity period corrected',
     erroEditarVigencia: 'Could not correct the validity period',
+    vigenciaExcluida: 'Validity period deleted',
+    erroExcluirVigencia: 'Could not delete the validity period',
   },
   catalogo: {
     solucaoSalva: 'Solution saved',

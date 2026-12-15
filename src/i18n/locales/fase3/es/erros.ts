@@ -98,6 +98,7 @@ const erros = {
     reativarOBanco: 'No fue posible reactivar el banco: {{detalhe}}',
     registrarAVigencia: 'No fue posible registrar la vigencia: {{detalhe}}',
     corrigirAVigencia: 'No fue posible corregir la vigencia: {{detalhe}}',
+    excluirAVigencia: 'No fue posible eliminar la vigencia: {{detalhe}}',
     reordenarOsBancos: 'No fue posible reordenar los bancos: {{detalhe}}',
     reordenarOsProdutos: 'No fue posible reordenar los productos: {{detalhe}}',
     salvarAmsEProjetos: 'No fue posible guardar AMS y proyectos: {{detalhe}}',
