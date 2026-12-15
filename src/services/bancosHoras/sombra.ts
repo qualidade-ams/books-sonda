@@ -20,6 +20,7 @@ import {
   diferencasDosItens,
   duracoesAlteradas,
   justificativaVale,
+  listadosSemContar,
   medidasDoLegado,
   medidasDoNovo,
   type ConsumoDoBanco,
@@ -257,8 +258,15 @@ async function itensDoMes(
     const status = contexto.retroativos.get(`${d.fonte}:${d.idLegado}`);
     if (status) retroativosDoLegado.set(d.chave, status);
   }
-  const legado: ItemLado[] = doLegado
-    .filter((d) => !retroativosDoLegado.has(d.chave))
+  // (menos os de outra organização que só contém o nome: estão na lista, não no consumo)
+  const contados = doLegado.filter((d) => !retroativosDoLegado.has(d.chave));
+  const semContar = listadosSemContar(
+    contados.map((d) => ({ ...d, minutos: d.fonte === 'apontamento' ? d.minutosTexto : 0 })),
+    empresa.nomeLegado,
+    consumoLegado
+  );
+  const legado: ItemLado[] = contados
+    .filter((d) => !semContar.has(d.chave))
     .map((d) => ({
       chave: d.chave,
       fonte: d.fonte,

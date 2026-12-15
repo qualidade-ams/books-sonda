@@ -483,6 +483,34 @@ function porData(a: DiferencaItem, b: DiferencaItem): number {
 }
 
 /**
+ * Até 03/08/2026 (a4cbf479) o legado montava a lista de apontamentos do fechamento com
+ * ILIKE '%nome%', mas o consumo com o nome exato: uma organização que só contém o nome
+ * (GARRETT MOTION INDUSTRIA AUTOMOTIVABRASIL para MOTIVA) entrava na lista sem entrar no
+ * consumo. Devolve as chaves desses apontamentos quando o consumo gravado bate com a soma
+ * dos outros. Se não bater, o legado pode tê-los somado, e eles ficam na comparação.
+ */
+export function listadosSemContar(
+  itens: {
+    chave: string;
+    fonte: 'apontamento' | 'ticket';
+    organizacao: string | null;
+    minutos: number;
+  }[],
+  nomeLegado: string,
+  consumoLegado: number
+): Set<string> {
+  const apontamentos = itens.filter((i) => i.fonte === 'apontamento');
+  const soContemONome = (o: string | null) =>
+    !!o && !casaComoIlike(o, nomeLegado) && casaComoIlike(o, `%${nomeLegado.trim()}%`);
+  const fora = apontamentos.filter((i) => soContemONome(i.organizacao));
+  if (fora.length === 0) return new Set();
+  const somaDosOutros = apontamentos
+    .filter((i) => !soContemONome(i.organizacao))
+    .reduce((s, i) => s + i.minutos, 0);
+  return somaDosOutros === consumoLegado ? new Set(fora.map((i) => i.chave)) : new Set();
+}
+
+/**
  * O legado guarda só os ids dos apontamentos do mês, não a duração de cada um. Se a soma
  * de hoje desses mesmos apontamentos não bate com o consumo que o legado gravou, alguma
  * duração mudou no Aranda depois do fechamento. A duração antiga não fica guardada: os

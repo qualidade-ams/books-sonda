@@ -362,6 +362,32 @@ describe('processarEmpresa', () => {
     expect(r.situacao).toBe('explicada');
   });
 
+  it('apontamento de organização que só contém o nome, fora do consumo do legado: sai do lado legado', async () => {
+    // Caso MOTIVA, Mai/2025: até 03/08/2026 a lista do fechamento usava ILIKE '%nome%' e trouxe
+    // a GARRETT ...AUTOMOTIVABRASIL; o consumo gravado (10:00) soma só a própria empresa
+    const empresa = { id: 'e1', nomeLegado: 'ALFA' };
+    const m = motor({ itens: { '1/2026': [item('u1', 600), item('u3', 45)] } });
+    const s = sombra({
+      empresas: [empresa],
+      legado: [
+        fechamentoLegado(JAN, snapshot(600, 1800, 900), { apontamentosIds: ['EXT1', 'EXT2'] }),
+      ],
+      itensDoLegado: [
+        { ...dados('u1', { minutosTexto: 600, organizacao: 'ALFA' }), idLegado: 'EXT1' },
+        { ...dados('u2', { minutosTexto: 185, organizacao: 'BETALFA LTDA' }), idLegado: 'EXT2' },
+      ],
+      dadosNovos: [dados('u3', { organizacao: 'ALFA', sincronizadoEm: '2026-02-10T00:00:00Z' })],
+    });
+    const r = await processarEmpresa({ motor: m.repo, sombra: s.repo }, empresa, {
+      hoje: HOJE,
+      fecharDesde: null,
+    });
+
+    const [mes] = s.gravados[0].meses;
+    expect(mes.itens.map((i) => [i.chave, i.motivo])).toEqual([['u3', 'depois_do_fechamento']]);
+    expect(r.situacao).toBe('explicada');
+  });
+
   it('busca a troca de código dos chamados que estão só de um lado', async () => {
     const m = motor({ itens: { '1/2026': [item('u1', 600), item('u2', 60)] } });
     const s = sombra({
