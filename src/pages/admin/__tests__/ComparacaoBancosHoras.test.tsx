@@ -368,7 +368,9 @@ describe('ComparacaoBancosHoras: detalhe', () => {
       const confirmar = dialogo.getByRole('button', {
         name: 'comparacaoBancosHoras.justificativa.explicar',
       });
-      expect(confirmar).toBeDisabled();
+      expect(confirmar).toBeEnabled();
+      fireEvent.click(confirmar);
+      expect(dialogo.getByText('ds.justificativaObrigatoria')).toBeInTheDocument();
       fireEvent.change(dialogo.getByLabelText(/comparacaoBancosHoras.justificativa.texto/), {
         target: { value: 'Comex criado depois' },
       });
@@ -468,7 +470,9 @@ describe('ComparacaoBancosHoras: detalhe', () => {
     fireEvent.click(screen.getByRole('button', { name: 'comparacaoBancosHoras.acoes.desfazer' }));
     const dialogo = within(screen.getByRole('alertdialog'));
     const confirmar = dialogo.getByRole('button', { name: 'comparacaoBancosHoras.acoes.desfazer' });
-    expect(confirmar).toBeDisabled();
+    expect(confirmar).toBeEnabled();
+    fireEvent.click(confirmar);
+    expect(dialogo.getByText('ds.justificativaObrigatoria')).toBeInTheDocument();
     fireEvent.change(dialogo.getByLabelText(/comparacaoBancosHoras.desfazer.motivo/), {
       target: { value: 'Book retificado' },
     });
@@ -548,7 +552,9 @@ describe('ComparacaoBancosHoras: detalhe', () => {
     const dialogo = within(screen.getByRole('alertdialog'));
     expect(dialogo.getByText(/comparacaoBancosHoras.voltar.lancamentos/)).toBeInTheDocument();
     const confirmar = dialogo.getByRole('button', { name: 'comparacaoBancosHoras.acoes.voltar' });
-    expect(confirmar).toBeDisabled();
+    expect(confirmar).toBeEnabled();
+    fireEvent.click(confirmar);
+    expect(dialogo.getByText('ds.justificativaObrigatoria')).toBeInTheDocument();
     fireEvent.change(dialogo.getByLabelText(/comparacaoBancosHoras.voltar.motivo/), {
       target: { value: 'Banco errado' },
     });

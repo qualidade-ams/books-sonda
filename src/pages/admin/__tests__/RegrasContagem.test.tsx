@@ -128,7 +128,10 @@ describe('RegrasContagem', () => {
     const dialogo = screen.getByRole('alertdialog', { name: 'regrasContagem.confirmar.titulo' });
     expect(within(dialogo).getByText('RegrasContagem.mudancas.filtros')).toBeInTheDocument();
     const salvar = within(dialogo).getByRole('button', { name: 'ds.formulario.salvar' });
-    expect(salvar).toBeDisabled();
+    expect(salvar).toBeEnabled();
+    fireEvent.click(salvar);
+    expect(hook.salvar).not.toHaveBeenCalled();
+    expect(within(dialogo).getByText('ds.justificativaObrigatoria')).toBeInTheDocument();
     fireEvent.change(within(dialogo).getByLabelText(/regrasContagem.confirmar.motivo/), {
       target: { value: 'Tickets abertos passam a contar' },
     });
