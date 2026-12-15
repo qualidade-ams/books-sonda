@@ -80,6 +80,7 @@ const ptBR = {
     previousPeriod: 'Período anterior',
     nextPeriod: 'Próximo período',
     cancel: 'Cancelar',
+    justificativaObrigatoria: 'Preencha este campo para confirmar.',
     paginacao: {
       mostrar: 'Mostrar',
       itensPorPagina: 'Itens por página: {{quantidade}}',

@@ -182,6 +182,76 @@ describe('VigenciaComHistorico', () => {
   });
 });
 
+describe('VigenciaComHistorico: vigência anterior ao início do banco', () => {
+  const abrirNova = async (onNovaVigencia) => {
+    render(
+      <VigenciaComHistorico
+        tipo="baseline"
+        banco={BANCO}
+        podeEditar
+        onNovaVigencia={onNovaVigencia}
+      />
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /empresasCadastro.edicaoBanco.gerenciar/ })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /empresasCadastro.edicaoBanco.nova$/ })
+    );
+    return within(screen.getByRole('alertdialog'));
+  };
+
+  it('aceita mês antes do início do banco e mostra até quando ela vai', async () => {
+    const onNovaVigencia = vi.fn(async () => undefined);
+    const dialogo = await abrirNova(onNovaVigencia);
+    const inicio = dialogo.getByLabelText(/empresasCadastro.edicaoBanco.aPartirDe/);
+    expect(inicio).not.toHaveAttribute('min');
+    expect(
+      dialogo.queryByText(/empresasCadastro.edicaoBanco.anteriorAoBanco/)
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(inicio, { target: { value: '2024-12' } });
+    expect(
+      dialogo.getByText(
+        'empresasCadastro.edicaoBanco.anteriorAoBanco {"fim":"12/2025","inicio":"12/2024"}'
+      )
+    ).toBeInTheDocument();
+    fireEvent.change(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.baselineHoras/), {
+      target: { value: '36:00' },
+    });
+    fireEvent.change(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.motivoVigencia/), {
+      target: { value: 'Contrato anterior' },
+    });
+    fireEvent.click(
+      dialogo.getByRole('button', { name: 'empresasCadastro.edicaoBanco.registrar' })
+    );
+    await waitFor(() =>
+      expect(onNovaVigencia).toHaveBeenCalledWith({
+        bancoId: 'b1',
+        tipo: 'baseline',
+        desde: '2024-12-01',
+        valores: { baselineMinutos: 2160, baselineTickets: null, credito: 'mensal' },
+        motivo: 'Contrato anterior',
+      })
+    );
+  });
+
+  it('com os campos prontos e sem motivo, o botão fica habilitado e pede o motivo', async () => {
+    const onNovaVigencia = vi.fn(async () => undefined);
+    const dialogo = await abrirNova(onNovaVigencia);
+    fireEvent.change(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.aPartirDe/), {
+      target: { value: '2026-11' },
+    });
+    const registrar = dialogo.getByRole('button', {
+      name: 'empresasCadastro.edicaoBanco.registrar',
+    });
+    expect(registrar).toBeEnabled();
+    fireEvent.click(registrar);
+    expect(onNovaVigencia).not.toHaveBeenCalled();
+    expect(dialogo.getByText('ds.justificativaObrigatoria')).toBeInTheDocument();
+  });
+});
+
 describe('VigenciaComHistorico: valores zerados', () => {
   const abrirNova = async (tipo: 'baseline' | 'repasse', onNovaVigencia) => {
     render(
@@ -284,14 +354,13 @@ describe('VigenciaComHistorico: editar vigência', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('vigência anterior: corrige o valor e o último mês; a primeira começa no início do banco', async () => {
+  it('vigência anterior: corrige o valor e o último mês', async () => {
     const onEditarVigencia = await abrir();
     await editar('01/2026');
     const dialogo = within(screen.getByRole('alertdialog'));
     expect(dialogo.getByText('empresasCadastro.edicaoBanco.edicaoMesFechado')).toBeInTheDocument();
     const inicio = dialogo.getByLabelText(/empresasCadastro.edicaoBanco.aPartirDe/);
     expect(inicio).toHaveValue('2026-01');
-    expect(inicio).toBeDisabled();
     expect(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.ateMes/)).toHaveValue('2026-05');
     expect(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.baselineHoras/)).toHaveValue(
       '10:00'
@@ -347,6 +416,37 @@ describe('VigenciaComHistorico: editar vigência', () => {
         motivo: 'Começou em abril',
       })
     );
+  });
+
+  it('primeira vigência: o primeiro mês é editável e avisa que o início do banco acompanha', async () => {
+    const onEditarVigencia = await abrir();
+    await editar('01/2026');
+    const dialogo = within(screen.getByRole('alertdialog'));
+    const inicio = dialogo.getByLabelText(/empresasCadastro.edicaoBanco.aPartirDe/);
+    expect(inicio).toBeEnabled();
+    expect(inicio).not.toHaveAttribute('min');
+    expect(dialogo.getByText('empresasCadastro.edicaoBanco.primeiraMoveBanco')).toBeInTheDocument();
+
+    fireEvent.change(inicio, { target: { value: '2025-01' } });
+    fireEvent.change(dialogo.getByLabelText(/empresasCadastro.edicaoBanco.motivoVigencia/), {
+      target: { value: 'Contrato começou em 2025' },
+    });
+    fireEvent.click(
+      dialogo.getByRole('button', { name: 'empresasCadastro.edicaoBanco.salvarVigencia' })
+    );
+    await waitFor(() =>
+      expect(onEditarVigencia).toHaveBeenCalledWith(
+        expect.objectContaining({ vigenciaId: 'v1', desde: '2025-01-01', ate: '2026-05-01' })
+      )
+    );
+  });
+
+  it('as outras vigências não avisam sobre o início do banco', async () => {
+    await abrir();
+    await editar('06/2026');
+    expect(
+      screen.queryByText('empresasCadastro.edicaoBanco.primeiraMoveBanco')
+    ).not.toBeInTheDocument();
   });
 
   it('último mês antes do primeiro não salva', async () => {

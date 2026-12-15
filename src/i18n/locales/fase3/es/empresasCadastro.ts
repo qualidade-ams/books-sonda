@@ -313,6 +313,10 @@ const empresasCadastro = {
       'Corrige los valores y los meses de esta vigencia. La vigencia vecina acompaña el cambio de mes.',
     edicaoMesFechado:
       'Los meses cerrados mantienen el resultado congelado hasta la rectificación del Book; los meses abiertos ya usan el valor nuevo.',
+    primeiraMoveBanco:
+      'Es la primera vigencia: cambiar este mes también cambia el inicio del banco (hasta el inicio del contrato de la empresa).',
+    anteriorAoBanco:
+      'Vigencia anterior a la más antigua: va de {{inicio}} a {{fim}}, y el banco pasa a comenzar en {{inicio}}.',
     ateMes: 'Hasta',
     emAberto: 'Abierta (vigencia actual)',
     salvarVigencia: 'Guardar vigencia',

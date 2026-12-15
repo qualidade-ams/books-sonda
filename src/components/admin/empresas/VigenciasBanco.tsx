@@ -1,7 +1,8 @@
 // Baseline e repasse do banco na edição: o valor vigente, o histórico das vigências, a vigência
 // nova, que começa no dia 1 do mês escolhido e fecha a anterior, e a correção de qualquer
 // vigência (valores e meses; a vizinha acompanha a fronteira). Tudo pela função do banco, com
-// o motivo.
+// o motivo. A vigência nova antes da mais antiga vai até o mês anterior a ela, e mudar o
+// primeiro mês da primeira vigência muda o início do banco (o banco acompanha).
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Pencil, Plus } from 'lucide-react';
@@ -36,6 +37,13 @@ interface Edicao {
 }
 
 const HORAS = /^\d{1,4}:[0-5]\d$/;
+
+/** Dia 1 do mês anterior ("2026-01-01" → "2025-12-01") */
+function mesAnterior(data: string): string {
+  const ano = Number(data.slice(0, 4));
+  const mes = Number(data.slice(5, 7));
+  return mes === 1 ? `${ano - 1}-12-01` : `${ano}-${String(mes - 1).padStart(2, '0')}-01`;
+}
 const percentualValido = (v: string) => v !== '' && Number(v) >= 0 && Number(v) <= 100;
 
 /** Campos do diálogo: na vigência nova, pré-preenchidos com a vigente; na correção, com ela */
@@ -89,6 +97,13 @@ function DialogoVigencia({
   const comTickets = banco.tipoContrato !== 'horas';
   const porPeriodo = banco.repasseEspecial === 'por_periodo';
   const comFim = !!edicao && !edicao.ultima;
+  // Vigência nova antes da mais antiga: vai até o mês anterior a ela, e o início do banco acompanha
+  const lista: Vigencia[] = tipo === 'baseline' ? banco.baselines : banco.repasses;
+  const maisAntiga = lista.map((v) => v.dataInicio).sort()[0];
+  const anterior = !edicao && !!f.mes && !!maisAntiga && deMes(f.mes)! < maisAntiga;
+  // A primeira vigência e a vigência nova podem começar antes do banco (o banco acompanha)
+  const minimo =
+    edicao && !edicao.primeira ? banco.inicioVigencia.slice(0, 7) : undefined;
 
   const mesesValidos = !!f.mes && (!comFim || (!!f.ate && f.ate >= f.mes));
   const valido =
@@ -166,11 +181,21 @@ function DialogoVigencia({
             id={`${id}-mes`}
             type="month"
             value={f.mes}
-            min={banco.inicioVigencia.slice(0, 7)}
-            disabled={edicao?.primeira}
+            min={minimo}
             onChange={(ev) => mudar({ mes: ev.target.value })}
             className={campo}
           />
+          {edicao?.primeira && (
+            <p className="mt-1 text-xs text-ds-fg-muted">{e('primeiraMoveBanco')}</p>
+          )}
+          {anterior && (
+            <p className="mt-1 text-xs text-ds-fg-muted">
+              {e('anteriorAoBanco', {
+                fim: mesTexto(mesAnterior(maisAntiga)),
+                inicio: mesTexto(deMes(f.mes)),
+              })}
+            </p>
+          )}
         </div>
         {edicao &&
           (comFim ? (

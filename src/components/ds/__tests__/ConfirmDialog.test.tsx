@@ -68,7 +68,7 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Mover' })).toBeEnabled();
   });
 
-  it('só habilita a confirmação depois de preencher a justificativa', () => {
+  it('deixa o botão habilitado e pede a justificativa só quando clica sem ela', () => {
     const onConfirmar = vi.fn();
     render(
       <ConfirmDialog
@@ -82,14 +82,20 @@ describe('ConfirmDialog', () => {
       />
     );
     const confirmar = screen.getByRole('button', { name: 'Descartar' });
-    expect(confirmar).toBeDisabled();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Justificativa' }), {
-      target: { value: '   ' },
-    });
-    expect(confirmar).toBeDisabled();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Justificativa' }), {
-      target: { value: 'Lançamento duplicado' },
-    });
+    const campo = screen.getByRole('textbox', { name: 'Justificativa' });
+    expect(confirmar).toBeEnabled();
+    expect(screen.queryByText('ds.justificativaObrigatoria')).not.toBeInTheDocument();
+
+    fireEvent.change(campo, { target: { value: '   ' } });
+    fireEvent.click(confirmar);
+    expect(onConfirmar).not.toHaveBeenCalled();
+    expect(screen.getByText('ds.justificativaObrigatoria')).toBeInTheDocument();
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(campo).toHaveFocus();
+
+    // O aviso some assim que começa a escrever
+    fireEvent.change(campo, { target: { value: 'Lançamento duplicado' } });
+    expect(screen.queryByText('ds.justificativaObrigatoria')).not.toBeInTheDocument();
     fireEvent.click(confirmar);
     expect(onConfirmar).toHaveBeenCalledWith('Lançamento duplicado');
   });

@@ -312,6 +312,10 @@ const empresasCadastro = {
       'Corrects the values and months of this term. The neighboring term follows the month change.',
     edicaoMesFechado:
       'Closed months keep their frozen result until the Book is rectified; open months already use the new value.',
+    primeiraMoveBanco:
+      'This is the first period: changing this month also changes the bank start (no earlier than the company contract start).',
+    anteriorAoBanco:
+      'Period before the oldest one: it runs from {{inicio}} to {{fim}}, and the bank now starts in {{inicio}}.',
     ateMes: 'Until',
     emAberto: 'Open-ended (current term)',
     salvarVigencia: 'Save term',
