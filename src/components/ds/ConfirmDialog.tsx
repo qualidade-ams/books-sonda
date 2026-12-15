@@ -22,7 +22,10 @@ interface ConfirmDialogProps {
   consequencias?: string[];
   rotuloConfirmar: string;
   tom?: 'padrao' | 'perigo';
-  /** Exige texto antes de confirmar (ex.: aprovar ou descartar ajuste retroativo) */
+  /**
+   * Exige texto para confirmar (ex.: aprovar ou descartar ajuste retroativo). O botão fica
+   * habilitado: clicar sem o texto mostra o aviso no campo, em vez de confirmar.
+   */
   justificativa?: { rotulo: string; placeholder?: string };
   processando?: boolean;
   /** Campo próprio da confirmação (ex.: produto de destino ao mover um módulo) */
@@ -49,13 +52,29 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
   const idJustificativa = React.useId();
+  const idAviso = React.useId();
+  const campoJustificativa = React.useRef<HTMLTextAreaElement>(null);
   const [texto, setTexto] = React.useState('');
+  const [avisar, setAvisar] = React.useState(false);
 
   React.useEffect(() => {
-    if (!aberto) setTexto('');
+    if (!aberto) {
+      setTexto('');
+      setAvisar(false);
+    }
   }, [aberto]);
 
   const faltaJustificativa = !!justificativa && texto.trim() === '';
+  const mostrarAviso = avisar && faltaJustificativa;
+
+  const confirmar = () => {
+    if (faltaJustificativa) {
+      setAvisar(true);
+      campoJustificativa.current?.focus();
+      return;
+    }
+    onConfirmar(justificativa ? texto.trim() : undefined);
+  };
 
   return (
     <AlertDialog open={aberto} onOpenChange={onOpenChange}>
@@ -94,14 +113,25 @@ export function ConfirmDialog({
               </span>
             </label>
             <textarea
+              ref={campoJustificativa}
               id={idJustificativa}
               aria-required
+              aria-invalid={mostrarAviso}
+              aria-describedby={mostrarAviso ? idAviso : undefined}
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               placeholder={justificativa.placeholder}
               rows={3}
-              className="w-full rounded-lg border border-ds-border-strong bg-ds-bg-surface px-3 py-2 text-base text-ds-fg placeholder:text-ds-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus md:text-sm"
+              className={cn(
+                'w-full rounded-lg border border-ds-border-strong bg-ds-bg-surface px-3 py-2 text-base text-ds-fg placeholder:text-ds-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus md:text-sm',
+                mostrarAviso && 'border-ds-danger-fg'
+              )}
             />
+            {mostrarAviso && (
+              <p id={idAviso} role="alert" className="mt-1 text-xs text-ds-danger-fg">
+                {t('ds.justificativaObrigatoria')}
+              </p>
+            )}
           </div>
         )}
 
@@ -114,8 +144,8 @@ export function ConfirmDialog({
           </AlertDialogCancel>
           <Button
             variante={tom === 'perigo' ? 'perigo' : 'primario'}
-            disabled={processando || faltaJustificativa || confirmarDesabilitado}
-            onClick={() => onConfirmar(justificativa ? texto.trim() : undefined)}
+            disabled={processando || confirmarDesabilitado}
+            onClick={confirmar}
           >
             {processando && <Loader2 className="animate-spin" />}
             {rotuloConfirmar}

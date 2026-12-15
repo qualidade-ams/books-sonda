@@ -80,6 +80,7 @@ const en = {
     previousPeriod: 'Previous period',
     nextPeriod: 'Next period',
     cancel: 'Cancel',
+    justificativaObrigatoria: 'Fill in this field to confirm.',
     paginacao: {
       mostrar: 'Show',
       itensPorPagina: 'Items per page: {{quantidade}}',

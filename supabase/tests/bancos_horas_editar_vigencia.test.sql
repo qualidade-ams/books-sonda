@@ -103,15 +103,16 @@ BEGIN
   -- -------------------------------------------------------------------
   -- 4. Recusas
   -- -------------------------------------------------------------------
-  -- A primeira começa no início do banco
+  -- A primeira leva junto o início do banco, que não começa antes do contrato
+  -- (desde 20261215000002; o caminho feliz está em vigencias_antes_do_inicio_do_banco.test.sql)
   v_falhou := false;
   BEGIN
-    PERFORM bancos_horas_editar_vigencia(v_a, 'baseline', '2025-03-01', '2025-08-01',
+    PERFORM bancos_horas_editar_vigencia(v_a, 'baseline', '2024-12-01', '2025-08-01',
       '{"baseline_minutos": 1800}'::jsonb, 'x');
   EXCEPTION WHEN OTHERS THEN v_falhou := true; v_msg := SQLERRM;
   END;
-  IF NOT v_falhou OR v_msg NOT ILIKE '%início do banco%' THEN
-    RAISE EXCEPTION 'A primeira vigência não pode sair do início do banco (veio: %)', v_msg;
+  IF NOT v_falhou OR v_msg NOT ILIKE '%contrato%' THEN
+    RAISE EXCEPTION 'A primeira vigência não pode começar antes do contrato (veio: %)', v_msg;
   END IF;
   -- A última fica em aberto
   v_falhou := false;
