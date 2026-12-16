@@ -77,6 +77,37 @@ export interface EmpresaLista {
   nomeCs: string | null;
   nomeComercial: string | null;
   observacao: string | null;
+  /** O resto do cadastro, para a planilha (exportar e importar) */
+  cadastro: CadastroEmpresa;
+}
+
+/** Campos do cadastro que só a planilha usa (Fase 6, Modelagem seção 7) */
+export interface CadastroEmpresa {
+  grupoEmpresarial: string | null;
+  emailTm: string | null;
+  /** YYYY-MM-DD */
+  vigenciaInicio: string | null;
+  vigenciaFim: string | null;
+  tipoCobranca: TipoCobranca;
+  taxaGallery: boolean;
+  tipoBook: BookEmpresa['tipoBook'];
+  templatePadrao: string | null;
+  linkSharepoint: string | null;
+  bookPersonalizado: boolean;
+  bookAnexo: boolean;
+  consolidadoraId: string | null;
+  metaSlaPercentual: number | null;
+  quantidadeMinimaChamadosSla: number | null;
+  /** Grupos de responsáveis */
+  grupos: { id: string; nome: string }[];
+}
+
+/** Uma linha da planilha pronta para gravar; empresaId nulo cria a empresa */
+export interface EmpresaImportada {
+  empresaId: string | null;
+  /** Nome abreviado, para o aviso de erro */
+  nome: string;
+  input: SalvarEmpresaInput;
 }
 
 export interface TotaisEmpresas {

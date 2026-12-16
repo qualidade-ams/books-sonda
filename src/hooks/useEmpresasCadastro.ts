@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '@/hooks/use-toast';
 import { textoDoErro } from '@/errors/erroTraduzivel';
 import { empresasService, totaisEmpresas } from '@/services/empresasService';
+import { plural } from '@/utils/plural';
 import type {
+  EmpresaImportada,
   PeriodoSolucao,
   PeriodoSolucaoInput,
   SalvarEmpresaInput,
@@ -146,6 +148,29 @@ export function useCriarEmpresa() {
   });
 
   return { criar: criar.mutateAsync, isCriando: criar.isPending };
+}
+
+/** Importação da planilha de empresas (Fase 6, seção 7) */
+export function useImportarEmpresas() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { t } = useTranslation();
+
+  const importar = useMutation({
+    mutationFn: (itens: EmpresaImportada[]) => empresasService.importar(itens),
+    onSuccess: (_r, itens) =>
+      toast({ title: plural(t, 'avisos.empresas.importadas', itens.length) }),
+    onError: (err: Error) =>
+      toast({
+        title: t('avisos.empresas.erroImportar'),
+        description: textoDoErro(err, t),
+        variant: 'destructive',
+      }),
+    // No erro, as linhas anteriores ficam gravadas
+    onSettled: () => queryClient.invalidateQueries({ queryKey: CHAVE }),
+  });
+
+  return { importar: importar.mutateAsync };
 }
 
 /** Diferenças entre o cadastro novo e o atual (aviso da tela; P8) */

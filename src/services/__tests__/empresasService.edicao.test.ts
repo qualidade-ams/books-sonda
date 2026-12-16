@@ -242,6 +242,32 @@ describe('EmpresasService.alterarStatus', () => {
   });
 });
 
+describe('EmpresasService.importar (planilha)', () => {
+  const nova = {
+    empresaId: null,
+    nome: 'NOVA',
+    input: {
+      dados: { nomeCompleto: 'NOVA LTDA', nomeAbreviado: 'NOVA', emailCs: 'cs@exemplo.com' },
+      solucoes: [{ codigo: 'COMEX', contratada: true }],
+    },
+  };
+  const alfa = { empresaId: 'e1', nome: 'ALFA', input: { dados: { observacao: 'x' } } };
+
+  it('grava cada empresa pelo salvar_empresa, na ordem da planilha', async () => {
+    const { fake, s } = servico({ salvar_empresa: ({ p_empresa_id }) => p_empresa_id ?? 'n1' });
+    await s.importar([nova, alfa]);
+    expect(fake.chamadasRpc.map((c) => c.args.p_empresa_id)).toEqual([null, 'e1']);
+    expect(fake.chamadasRpc[0].args.p_dados).toMatchObject({ nome_abreviado: 'NOVA' });
+  });
+
+  it('para no primeiro erro e diz de qual empresa (as anteriores ficam gravadas)', async () => {
+    const { fake, s } = comErroNoRpc({ message: 'Sem permissão para editar empresas.' });
+    const erro = await s.importar([alfa, nova]).catch((e) => e);
+    expect(erro).toMatchObject({ chave: 'erros.daLinha', valores: { linha: 'ALFA' } });
+    expect(fake.chamadasRpc).toHaveLength(1);
+  });
+});
+
 describe('EmpresasService.conferirSincronizacao', () => {
   it('devolve as divergências entre o cadastro novo e o atual', async () => {
     const { s } = servico({

@@ -95,6 +95,11 @@ const avisos = {
     erroSalvarEmpresa: 'No fue posible guardar la empresa',
     empresaCriada: 'Empresa creada',
     erroCriarEmpresa: 'No fue posible crear la empresa',
+    importadas: {
+      um: '{{n}} empresa importada',
+      varios: '{{n}} empresas importadas',
+    },
+    erroImportar: 'No fue posible importar las empresas',
     empresaInativada: 'Empresa inactivada',
     empresaReativada: 'Empresa reactivada',
     erroStatus: 'No fue posible cambiar el estado de la empresa',

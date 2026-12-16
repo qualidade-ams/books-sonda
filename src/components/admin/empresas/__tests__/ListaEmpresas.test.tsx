@@ -34,6 +34,8 @@ const empresa = (id: string, extra: Partial<EmpresaLista> = {}): EmpresaLista =>
   nomeCs: null,
   nomeComercial: null,
   observacao: null,
+  // A lista não mostra o resto do cadastro
+  cadastro: {} as EmpresaLista['cadastro'],
   ...extra,
 });
 const ALFA = empresa('alfa', {

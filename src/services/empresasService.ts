@@ -9,10 +9,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { ErroTraduzivel, falhaDoBanco } from '@/errors/erroTraduzivel';
 import type {
   BancoCobrindoSolucao,
+  CadastroEmpresa,
   ContratoFiscal,
   DadosEmpresaInput,
   DivergenciaSincronizacao,
   EmpresaDetalhe,
+  EmpresaImportada,
   EmpresaLista,
   InformacoesContrato,
   ModeloEmpresa,
@@ -362,10 +364,36 @@ function erroAoSalvar(erro: { message: string; code?: string }): Error {
 
 const COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo, email_gestor,
   email_comercial, observacao, em_projeto,
+  grupo_empresarial, email_tm, vigencia_inicio, vigencia_fim, tipo_cobranca, taxa_gallery,
+  tipo_book, template_padrao, link_sharepoint, book_personalizado, book_anexo,
+  empresa_consolidadora_id, meta_sla_percentual, quantidade_minima_chamados_sla,
   empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
   empresas_informacoes_contrato(*),
   empresas_organizacoes_aranda(ativo),
-  bancos_horas(ativo)`;
+  bancos_horas(ativo),
+  empresa_grupos(grupos_responsaveis(id, nome))`;
+
+/** O resto do cadastro, para a planilha; ausente fica com o padrão do banco */
+const cadastroDaLinha = (e: Linha): CadastroEmpresa => ({
+  grupoEmpresarial: e.grupo_empresarial ?? null,
+  emailTm: e.email_tm ?? null,
+  vigenciaInicio: e.vigencia_inicio ?? null,
+  vigenciaFim: e.vigencia_fim ?? null,
+  tipoCobranca: e.tipo_cobranca ?? 'banco_horas',
+  taxaGallery: !!e.taxa_gallery,
+  tipoBook: e.tipo_book ?? 'nao_tem_book',
+  templatePadrao: e.template_padrao ?? null,
+  linkSharepoint: e.link_sharepoint ?? null,
+  bookPersonalizado: !!e.book_personalizado,
+  bookAnexo: !!e.book_anexo,
+  consolidadoraId: e.empresa_consolidadora_id ?? null,
+  metaSlaPercentual: numeroOuNulo(e.meta_sla_percentual),
+  quantidadeMinimaChamadosSla: numeroOuNulo(e.quantidade_minima_chamados_sla),
+  grupos: ((e.empresa_grupos ?? []) as Linha[])
+    .map((g) => umOuNulo<Linha>(g.grupos_responsaveis))
+    .filter(Boolean)
+    .map((g) => ({ id: g.id, nome: g.nome })),
+});
 
 const COLUNAS_SOLUCAO = `id, solucao_id, tem_ams, em_projeto, justificativa_projeto,
   data_inicio, data_cancelamento, motivo_cancelamento, solucoes(codigo, nome, ordem)`;
@@ -428,6 +456,7 @@ export class EmpresasService {
         nomeCs: nomeDe(e.email_gestor),
         nomeComercial: nomeDe(e.email_comercial),
         observacao: e.observacao,
+        cadastro: cadastroDaLinha(e),
       };
     });
   }
@@ -565,6 +594,24 @@ export class EmpresasService {
     });
     if (error) throw erroAoSalvar(error);
     return data as string;
+  }
+
+  /**
+   * Importação da planilha: uma chamada do salvar_empresa por empresa, na ordem. Para no
+   * primeiro erro, dizendo de qual empresa; as anteriores ficam gravadas.
+   */
+  async importar(itens: EmpresaImportada[]): Promise<void> {
+    for (const item of itens) {
+      try {
+        await this.salvarEmpresa(item.empresaId, item.input);
+      } catch (erro) {
+        throw new ErroTraduzivel(
+          'erros.daLinha',
+          { linha: item.nome, erro },
+          `${item.nome}: ${(erro as Error).message}`
+        );
+      }
+    }
   }
 
   /** Inativar exige justificativa e inativa os contatos e encerra as taxas (no banco) */

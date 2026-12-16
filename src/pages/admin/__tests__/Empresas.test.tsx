@@ -8,6 +8,7 @@ import { useAtualizarAoAbrir } from '@/hooks/useAtualizarAoAbrir';
 import EmpresaDetalhe from '../EmpresaDetalhe';
 import type { EmpresaDetalhe as Detalhe, EmpresaLista } from '@/types/empresas';
 import { exportarTabela } from '@/utils/exportarTabela';
+import { lerPlanilha } from '@/utils/importarPlanilha';
 
 vi.mock('@/hooks/useAtualizarAoAbrir', () => ({ useAtualizarAoAbrir: vi.fn() }));
 vi.mock('react-i18next', () => ({
@@ -41,6 +42,23 @@ const lista = (id: string, extra: Partial<EmpresaLista> = {}): EmpresaLista => (
   nomeCs: null,
   nomeComercial: null,
   observacao: null,
+  cadastro: {
+    grupoEmpresarial: null,
+    emailTm: null,
+    vigenciaInicio: null,
+    vigenciaFim: null,
+    tipoCobranca: 'banco_horas',
+    taxaGallery: false,
+    tipoBook: 'nao_tem_book',
+    templatePadrao: null,
+    linkSharepoint: null,
+    bookPersonalizado: false,
+    bookAnexo: false,
+    consolidadoraId: null,
+    metaSlaPercentual: null,
+    quantidadeMinimaChamadosSla: null,
+    grupos: [],
+  },
   ...extra,
 });
 const listaHook = {
@@ -156,6 +174,12 @@ vi.mock('@/hooks/useEmpresasCadastro', () => ({
   useEmpresaCadastro: () => detalheHook,
   useCriarEmpresa: () => criarHook,
   useConferenciaSincronizacao: () => conferenciaHook,
+  useImportarEmpresas: () => importarHook,
+}));
+const importarHook = { importar: vi.fn(async () => undefined) };
+vi.mock('@/utils/importarPlanilha', async (original) => ({
+  ...(await original<typeof import('@/utils/importarPlanilha')>()),
+  lerPlanilha: vi.fn(),
 }));
 vi.mock('@/hooks/useEmpresaAnexos', () => ({ useEmpresaAnexos: () => anexosHook }));
 vi.mock('@/hooks/useGruposResponsaveis', () => ({
@@ -352,6 +376,41 @@ describe('Empresas (lista)', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'ds.exportar.excel' }));
     const [exportacao] = vi.mocked(exportarTabela).mock.calls[0];
     expect((exportacao.abas[0].linhas as EmpresaLista[]).map((e) => e.id)).toEqual(['beta']);
+  });
+
+  it('importa a planilha: a empresa existente pelo id, só com o que muda', async () => {
+    vi.mocked(lerPlanilha).mockResolvedValue([
+      [
+        'empresasCadastro.exportar.colunas.id',
+        'empresasCadastro.exportar.colunas.abreviado',
+        'empresasCadastro.exportar.colunas.completo',
+        'empresasCadastro.exportar.colunas.observacao',
+      ],
+      ['beta', 'BETA', 'BETA LTDA', 'Nova observação'],
+      ['alfa', 'ALFA', 'ALFA LTDA', ''],
+    ]);
+    renderizar('/admin/empresas');
+    fireEvent.click(screen.getByRole('button', { name: 'ds.importar.botao' }));
+    fireEvent.change(screen.getByLabelText(/ds.importar.escolher/), {
+      target: { files: [new File(['x'], 'empresas.xlsx')] },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'ds.importar.importarN.um {"n":1}' })
+    );
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ds.importar.botao' })
+    );
+    await waitFor(() =>
+      expect(importarHook.importar).toHaveBeenCalledWith([
+        { empresaId: 'beta', nome: 'BETA', input: { dados: { observacao: 'Nova observação' } } },
+      ])
+    );
+  });
+
+  it('quem só vê não importa', () => {
+    permissoes = ['empresas:view'];
+    renderizar('/admin/empresas');
+    expect(screen.queryByRole('button', { name: 'ds.importar.botao' })).not.toBeInTheDocument();
   });
 });
 

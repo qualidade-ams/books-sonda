@@ -12,26 +12,31 @@ import { Indicador, TituloFaixa } from '@/components/ds/Formulario';
 import { atraso } from '@/components/ds/Visual';
 import { botaoPrimarioTopo } from '@/components/ds/estilos';
 import { MenuExportar } from '@/components/ds/MenuExportar';
+import { BotaoImportar, TelaImportacao } from '@/components/ds/TelaImportacao';
 import { ListaEmpresas } from '@/components/admin/empresas/ListaEmpresas';
 import { EdicaoIdentidade } from '@/components/admin/empresas/EdicaoIdentidade';
 import {
   useConferenciaSincronizacao,
   useCriarEmpresa,
   useEmpresasCadastro,
+  useImportarEmpresas,
 } from '@/hooks/useEmpresasCadastro';
 import { useEmpresaAnexos } from '@/hooks/useEmpresaAnexos';
 import { useGruposResponsaveis } from '@/hooks/useGruposResponsaveis';
 import { useCatalogo } from '@/hooks/useCatalogo';
+import { useBookTemplates } from '@/hooks/useBookTemplates';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAtualizarAoAbrir } from '@/hooks/useAtualizarAoAbrir';
 import { exportarTabela } from '@/utils/exportarTabela';
 import { plural } from '@/utils/plural';
+import { filtrarEmpresas, SEM_FILTRO_EMPRESAS, type FiltroEmpresas } from '@/utils/empresasTela';
 import {
+  colunasPlanilhaEmpresas,
+  conferirEmpresas,
+  empresasImportadas,
   exportacaoEmpresas,
-  filtrarEmpresas,
-  SEM_FILTRO_EMPRESAS,
-  type FiltroEmpresas,
-} from '@/utils/empresasTela';
+  type ContextoPlanilha,
+} from '@/utils/empresasPlanilha';
 import type { SalvarEmpresaInput } from '@/types/empresas';
 
 /** Quantas diferenças da conferência aparecem no aviso */
@@ -49,9 +54,18 @@ export default function Empresas() {
   const anexos = useEmpresaAnexos();
   const { grupos } = useGruposResponsaveis();
   const { solucoes } = useCatalogo();
+  const { bookTemplateOptions } = useBookTemplates();
+  const { importar } = useImportarEmpresas();
   const [filtro, setFiltro] = useState<FiltroEmpresas>(SEM_FILTRO_EMPRESAS);
   const [criando, setCriando] = useState(false);
+  const [importando, setImportando] = useState(false);
   const paraExportar = filtrarEmpresas(empresas, filtro);
+  const planilha: ContextoPlanilha = {
+    empresas,
+    solucoes: solucoes.filter((s) => s.ativo).map((s) => s.codigo),
+    templates: bookTemplateOptions.map((o) => ({ valor: o.value, rotulo: o.label })),
+    grupos: grupos.map((g) => ({ id: g.id, nome: g.nome })),
+  };
 
   const fecharCriacao = () => {
     anexos.limparPendentes();
@@ -66,6 +80,45 @@ export default function Empresas() {
       navigate(`/admin/empresas/${id}`);
     }
   };
+
+  if (importando)
+    return (
+      <AdminLayout>
+        <div className="min-h-screen bg-ds-bg-page">
+          <DsPage className="px-4 py-4 md:px-6">
+            <TelaImportacao
+              voltarPara={t('empresasCadastro.titulo')}
+              titulo={t('empresasCadastro.importar.titulo')}
+              colunas={colunasPlanilhaEmpresas(t)}
+              regras={[
+                t('empresasCadastro.importar.regras.chave'),
+                t('empresasCadastro.importar.regras.vazia'),
+                t('empresasCadastro.importar.regras.solucoes'),
+                t('empresasCadastro.importar.regras.foraDaPlanilha'),
+              ]}
+              modelo={{
+                arquivo: t('empresasCadastro.importar.modelo'),
+                exemplo: [
+                  {
+                    abreviado: 'EMPRESA EXEMPLO',
+                    completo: 'EMPRESA EXEMPLO LTDA',
+                    solucoes: 'COMEX, FISCAIS',
+                    ams: 'COMEX',
+                    cs: 'cs@sonda.com',
+                    vigenciaInicio: '01/01/2027',
+                    tipoCobranca: t('empresasCadastro.book.cobranca.banco_horas'),
+                    tipoBook: t('empresasCadastro.book.tipo.nao_tem_book'),
+                  },
+                ],
+              }}
+              conferir={(linhas) => conferirEmpresas(linhas, planilha, t)}
+              onImportar={(linhas) => importar(empresasImportadas(linhas, planilha, t))}
+              onFechar={() => setImportando(false)}
+            />
+          </DsPage>
+        </div>
+      </AdminLayout>
+    );
 
   if (criando)
     return (
@@ -117,10 +170,13 @@ export default function Empresas() {
                     <Plus className="h-4 w-4" /> {t('empresasCadastro.novaEmpresa')}
                   </button>
                 )}
+                {podeEditar && (
+                  <BotaoImportar onClick={() => setImportando(true)} desabilitado={isLoading} />
+                )}
                 <MenuExportar
                   descricao={plural(t, 'empresasCadastro.exportar.descricao', paraExportar.length)}
                   onExportar={(formato) =>
-                    exportarTabela(exportacaoEmpresas(paraExportar, t), formato)
+                    exportarTabela(exportacaoEmpresas(paraExportar, planilha, t), formato)
                   }
                 />
               </div>

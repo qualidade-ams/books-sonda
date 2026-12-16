@@ -7,6 +7,7 @@ import {
   useCriarEmpresa,
   useEmpresaCadastro,
   useEmpresasCadastro,
+  useImportarEmpresas,
 } from '../useEmpresasCadastro';
 import { empresasService } from '@/services/empresasService';
 
@@ -31,6 +32,7 @@ vi.mock('@/services/empresasService', async (original) => ({
     salvarEmpresa: vi.fn(),
     alterarStatus: vi.fn(),
     conferirSincronizacao: vi.fn(),
+    importar: vi.fn(),
   },
 }));
 
@@ -289,6 +291,44 @@ describe('useCriarEmpresa', () => {
       description: 'Informe o e-mail do Customer Success.',
       variant: 'destructive',
     });
+  });
+});
+
+describe('useImportarEmpresas', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const itens = [
+    { empresaId: 'e1', nome: 'ALFA', input: { dados: { observacao: 'x' } } },
+    { empresaId: null, nome: 'NOVA', input: { dados: { nomeAbreviado: 'NOVA' } } },
+  ];
+
+  it('grava as linhas, recarrega e dá um aviso só', async () => {
+    service.importar.mockResolvedValue(undefined);
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useImportarEmpresas(), { wrapper });
+
+    await act(() => result.current.importar(itens));
+
+    expect(service.importar).toHaveBeenCalledWith(itens);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.empresas.importadas.varios {"n":2}' });
+  });
+
+  it('erro avisa e recarrega (as anteriores ficam gravadas)', async () => {
+    service.importar.mockRejectedValue(new Error('NOVA: sem permissão'));
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useImportarEmpresas(), { wrapper });
+
+    await act(() => result.current.importar(itens).catch(() => undefined));
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.empresas.erroImportar',
+      description: 'NOVA: sem permissão',
+      variant: 'destructive',
+    });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
   });
 });
 
