@@ -34905,7 +34905,10 @@ var apontamentosRetroativos = {
     noFechamento: "No fechamento",
     comRetroativos: "Com os retroativos",
     diferenca: "Diferen\xE7a",
-    ticketsN: "{{n}} tickets",
+    ticketsN: {
+      um: "{{n}} ticket",
+      varios: "{{n}} tickets"
+    },
     consultoresAvisados: "Consultores avisados",
     aprovar: "Aprovar",
     descartar: "Descartar",
@@ -37459,7 +37462,10 @@ var apontamentosRetroativos2 = {
     noFechamento: "At closing",
     comRetroativos: "With the retroactive entries",
     diferenca: "Difference",
-    ticketsN: "{{n}} tickets",
+    ticketsN: {
+      um: "{{n}} ticket",
+      varios: "{{n}} tickets"
+    },
     consultoresAvisados: "Consultants notified",
     aprovar: "Approve",
     descartar: "Discard",
@@ -40010,7 +40016,10 @@ var apontamentosRetroativos3 = {
     noFechamento: "En el cierre",
     comRetroativos: "Con los retroactivos",
     diferenca: "Diferencia",
-    ticketsN: "{{n}} tickets",
+    ticketsN: {
+      um: "{{n}} ticket",
+      varios: "{{n}} tickets"
+    },
     consultoresAvisados: "Consultores avisados",
     aprovar: "Aprobar",
     descartar: "Descartar",
