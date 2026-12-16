@@ -21135,7 +21135,7 @@ function bancoDoRequerimento(r, classificador, bancosDoMes) {
 async function calcularEmpresaMes(repo, empresaId, mes, opcoes = {}) {
   const todos = await repo.bancos(empresaId);
   const vigentes = todos.filter((b) => b.ativo && estaVigente(b, mes)).sort((a, b) => a.ordem - b.ordem);
-  const vazio = {
+  const vazio2 = {
     empresaId,
     mes,
     bancos: [],
@@ -21143,7 +21143,7 @@ async function calcularEmpresaMes(repo, empresaId, mes, opcoes = {}) {
     semBanco: { minutos: 0, tickets: 0 },
     alertas: []
   };
-  if (vigentes.length === 0) return vazio;
+  if (vigentes.length === 0) return vazio2;
   const inicioMaisAntigo = Math.min(...vigentes.map((b) => indice(inicioDoCiclo(b, mes))));
   const fechados = await repo.fechamentos(
     vigentes.map((b) => b.bancoId),
@@ -21173,7 +21173,7 @@ async function calcularEmpresaMes(repo, empresaId, mes, opcoes = {}) {
   }
   const abertos = vigentes.filter((b) => partida.has(b.bancoId));
   if (abertos.length === 0) {
-    return { ...vazio, bancos: congelados };
+    return { ...vazio2, bancos: congelados };
   }
   const primeiro = Math.min(...abertos.map((b) => partida.get(b.bancoId).inicio));
   const [dePara, reajustes, taxas] = await Promise.all([
@@ -21778,6 +21778,101 @@ function validarInformacoes(i) {
     );
   }
 }
+var LIMITE_OBSERVACAO = 500;
+var COLUNAS_DADOS = {
+  nomeCompleto: "nome_completo",
+  nomeAbreviado: "nome_abreviado",
+  grupoEmpresarial: "grupo_empresarial",
+  emailCs: "email_gestor",
+  emailComercial: "email_comercial",
+  emailTm: "email_tm",
+  vigenciaInicio: "vigencia_inicio",
+  vigenciaFim: "vigencia_fim",
+  observacao: "observacao",
+  tipoCobranca: "tipo_cobranca",
+  taxaGallery: "taxa_gallery",
+  tipoBook: "tipo_book",
+  templatePadrao: "template_padrao",
+  linkSharepoint: "link_sharepoint",
+  bookPersonalizado: "book_personalizado",
+  bookAnexo: "book_anexo",
+  consolidadoraId: "empresa_consolidadora_id",
+  metaSlaPercentual: "meta_sla_percentual",
+  quantidadeMinimaChamadosSla: "quantidade_minima_chamados_sla"
+};
+var vazio = (valor) => typeof valor === "string" && valor.trim() === "";
+var dadosParaBanco = (dados) => Object.fromEntries(
+  Object.entries(dados).filter(([campo, valor]) => valor !== void 0 && campo in COLUNAS_DADOS).map(([campo, valor]) => [
+    COLUNAS_DADOS[campo],
+    vazio(valor) ? null : valor
+  ])
+);
+var solucaoParaBanco = (s) => {
+  const linha = { codigo: s.codigo, contratada: s.contratada };
+  if (s.temAms !== void 0) linha.tem_ams = s.temAms;
+  if (s.emProjeto !== void 0) linha.em_projeto = s.emProjeto;
+  if (s.justificativaProjeto !== void 0) linha.justificativa_projeto = s.justificativaProjeto;
+  if (s.motivoCancelamento !== void 0) linha.motivo_cancelamento = s.motivoCancelamento;
+  return linha;
+};
+var OBRIGATORIOS = [
+  ["nomeCompleto", "erros.empresas.nomeCompletoVazio", "Informe o nome completo da empresa."],
+  ["nomeAbreviado", "erros.empresas.nomeAbreviadoVazio", "Informe o nome abreviado da empresa."],
+  ["emailCs", "erros.empresas.emailCsVazio", "Informe o e-mail do Customer Success."]
+];
+function validarEmpresa(criando, { dados, solucoes = [] }) {
+  for (const [campo, chave3, mensagem] of OBRIGATORIOS) {
+    const valor = dados[campo];
+    if ((criando || valor !== void 0) && (valor == null || vazio(valor)))
+      throw new ErroTraduzivel(chave3, {}, mensagem);
+  }
+  if ((dados.observacao?.length ?? 0) > LIMITE_OBSERVACAO) {
+    throw new ErroTraduzivel(
+      "erros.empresas.observacaoLonga",
+      { limite: LIMITE_OBSERVACAO },
+      `A observa\xE7\xE3o passa de ${LIMITE_OBSERVACAO} caracteres.`
+    );
+  }
+  for (const s of solucoes) {
+    if (!s.contratada) {
+      const motivo = s.motivoCancelamento?.trim() ?? "";
+      if (!motivo)
+        throw new ErroTraduzivel(
+          "erros.empresas.motivoCancelamentoVazio",
+          { solucao: s.codigo },
+          `Informe o motivo do cancelamento de ${s.codigo}.`
+        );
+      if (motivo.length > LIMITE_JUSTIFICATIVA)
+        throw new ErroTraduzivel(
+          "erros.empresas.motivoCancelamentoLongo",
+          { limite: LIMITE_JUSTIFICATIVA },
+          `O motivo do cancelamento passa de ${LIMITE_JUSTIFICATIVA} caracteres.`
+        );
+    } else if (s.emProjeto) {
+      const justificativa = s.justificativaProjeto?.trim() ?? "";
+      if (!justificativa)
+        throw new ErroTraduzivel(
+          "erros.empresas.justificativaVazia",
+          {},
+          "Explique brevemente o projeto."
+        );
+      if (justificativa.length > LIMITE_JUSTIFICATIVA)
+        throw new ErroTraduzivel(
+          "erros.empresas.justificativaLonga",
+          { limite: LIMITE_JUSTIFICATIVA },
+          `A justificativa do projeto passa de ${LIMITE_JUSTIFICATIVA} caracteres.`
+        );
+    }
+  }
+}
+function erroAoSalvar(erro) {
+  const repetido = erro.code === "23505" && /nome (completo|abreviado) "(.*)"/.exec(erro.message);
+  if (repetido) {
+    const chave3 = repetido[1] === "completo" ? "erros.empresas.nomeCompletoRepetido" : "erros.empresas.nomeAbreviadoRepetido";
+    return new ErroTraduzivel(chave3, { nome: repetido[2] }, erro.message);
+  }
+  return falha("salvar a empresa", erro);
+}
 var COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo, email_gestor,
   email_comercial, observacao, em_projeto,
   empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
@@ -21877,6 +21972,9 @@ var EmpresasService = class {
       observacao: e.observacao ?? null,
       emProjeto: e.em_projeto,
       idAranda: e.id_aranda ?? null,
+      tipoCobranca: e.tipo_cobranca ?? "banco_horas",
+      taxaGallery: !!e.taxa_gallery,
+      descricaoStatus: e.descricao_status ?? null,
       solucoes: listaSolucoes,
       periodosSolucoes: periodosDaLinha(solucoes.data),
       informacoes,
@@ -21915,6 +22013,49 @@ var EmpresasService = class {
       atualizadoEm: e.updated_at,
       atualizadoPor: e.updated_by
     };
+  }
+  /**
+   * Cria (empresaId nulo) ou edita a empresa numa transação só: identidade, Book, soluções e
+   * grupos. O cadastro atual acompanha pela sincronização invertida. Devolve o id.
+   */
+  async salvarEmpresa(empresaId, input) {
+    validarEmpresa(empresaId === null, input);
+    const { data, error } = await this.cliente.rpc("salvar_empresa", {
+      p_empresa_id: empresaId,
+      p_dados: dadosParaBanco(input.dados),
+      p_solucoes: input.solucoes ? input.solucoes.map(solucaoParaBanco) : null,
+      p_grupos: input.grupos ?? null
+    });
+    if (error) throw erroAoSalvar(error);
+    return data;
+  }
+  /** Inativar exige justificativa e inativa os contatos e encerra as taxas (no banco) */
+  async alterarStatus(empresaId, status, justificativa) {
+    const texto = justificativa?.trim() || null;
+    if (status === "inativo" && !texto)
+      throw new ErroTraduzivel(
+        "erros.empresas.justificativaInativacao",
+        {},
+        "Informe a justificativa da inativa\xE7\xE3o."
+      );
+    const { error } = await this.cliente.rpc("alterar_status_empresa", {
+      p_empresa_id: empresaId,
+      p_status: status,
+      p_justificativa: texto
+    });
+    if (error) throw falha("alterar o status da empresa", error);
+  }
+  /** Diferenças entre o cadastro novo e o atual, para o aviso da tela */
+  async conferirSincronizacao() {
+    const { data, error } = await this.cliente.rpc("conferir_sincronizacao_empresas");
+    if (error) throw falha("conferir a sincroniza\xE7\xE3o", error);
+    return (data ?? []).map((d) => ({
+      empresaId: d.empresa_id,
+      nomeAbreviado: d.nome_abreviado,
+      campo: d.campo,
+      valorNovo: d.valor_novo ?? null,
+      valorAtual: d.valor_atual ?? null
+    }));
   }
   /** AMS e projeto por solução; quais soluções a empresa contrata vem da tela atual */
   async salvarSolucoes(solucoes) {
@@ -35244,7 +35385,14 @@ var avisos = {
     periodoSalvo: "Per\xEDodo da solu\xE7\xE3o salvo",
     erroPeriodo: "Erro ao salvar o per\xEDodo da solu\xE7\xE3o",
     informacoesSalvas: "Informa\xE7\xF5es salvas",
-    erroInformacoes: "Erro ao salvar as informa\xE7\xF5es"
+    erroInformacoes: "Erro ao salvar as informa\xE7\xF5es",
+    empresaSalva: "Empresa salva",
+    erroSalvarEmpresa: "Erro ao salvar a empresa",
+    empresaCriada: "Empresa criada",
+    erroCriarEmpresa: "Erro ao criar a empresa",
+    empresaInativada: "Empresa inativada",
+    empresaReativada: "Empresa reativada",
+    erroStatus: "Erro ao alterar o status da empresa"
   },
   menu: {
     salvo: "Menu salvo",
@@ -35342,7 +35490,16 @@ var erros = {
     cancelamentoAntesDoInicio: "A data de cancelamento n\xE3o pode ser anterior ao in\xEDcio.",
     motivoCancelamentoLongo: "O motivo do cancelamento passa de {{limite}} caracteres.",
     organizacaoDeOutra: "A organiza\xE7\xE3o {{organizacao}} j\xE1 pertence \xE0 {{empresa}}.",
-    organizacaoDeOutraEmpresa: "A organiza\xE7\xE3o {{organizacao}} j\xE1 pertence a outra empresa."
+    organizacaoDeOutraEmpresa: "A organiza\xE7\xE3o {{organizacao}} j\xE1 pertence a outra empresa.",
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: "Informe o nome completo da empresa.",
+    nomeAbreviadoVazio: "Informe o nome abreviado da empresa.",
+    emailCsVazio: "Informe o e-mail do Customer Success.",
+    observacaoLonga: "A observa\xE7\xE3o passa de {{limite}} caracteres.",
+    motivoCancelamentoVazio: "Informe o motivo do cancelamento de {{solucao}}.",
+    justificativaInativacao: "Informe a justificativa da inativa\xE7\xE3o.",
+    nomeCompletoRepetido: 'J\xE1 existe uma empresa com o nome completo "{{nome}}".',
+    nomeAbreviadoRepetido: 'J\xE1 existe uma empresa com o nome abreviado "{{nome}}".'
   },
   controle: {
     reajusteVazio: "Informe as horas ou os tickets do reajuste.",
@@ -35454,7 +35611,11 @@ var erros = {
     carregarOsLancamentosDoControleNovo: "Falha ao carregar os lan\xE7amentos do Controle novo: {{detalhe}}",
     gravarOConsumoDoBook: "Falha ao gravar o consumo do Book: {{detalhe}}",
     liberarAEmpresa: "Falha ao liberar a empresa: {{detalhe}}",
-    voltarAEmpresaParaOLegado: "Falha ao voltar a empresa para o legado: {{detalhe}}"
+    voltarAEmpresaParaOLegado: "Falha ao voltar a empresa para o legado: {{detalhe}}",
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: "Falha ao salvar a empresa: {{detalhe}}",
+    alterarOStatusDaEmpresa: "Falha ao alterar o status da empresa: {{detalhe}}",
+    conferirASincronizacao: "Falha ao conferir a sincroniza\xE7\xE3o: {{detalhe}}"
   }
 };
 var erros_default = erros;
@@ -37798,7 +37959,14 @@ var avisos2 = {
     periodoSalvo: "Solution period saved",
     erroPeriodo: "Could not save the solution period",
     informacoesSalvas: "Information saved",
-    erroInformacoes: "Could not save the information"
+    erroInformacoes: "Could not save the information",
+    empresaSalva: "Company saved",
+    erroSalvarEmpresa: "Could not save the company",
+    empresaCriada: "Company created",
+    erroCriarEmpresa: "Could not create the company",
+    empresaInativada: "Company deactivated",
+    empresaReativada: "Company reactivated",
+    erroStatus: "Could not change the company's status"
   },
   menu: {
     salvo: "Menu saved",
@@ -37896,7 +38064,16 @@ var erros2 = {
     cancelamentoAntesDoInicio: "The cancellation date cannot be before the start date.",
     motivoCancelamentoLongo: "The cancellation reason exceeds {{limite}} characters.",
     organizacaoDeOutra: "The organization {{organizacao}} already belongs to {{empresa}}.",
-    organizacaoDeOutraEmpresa: "The organization {{organizacao}} already belongs to another company."
+    organizacaoDeOutraEmpresa: "The organization {{organizacao}} already belongs to another company.",
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: "Enter the company's full name.",
+    nomeAbreviadoVazio: "Enter the company's short name.",
+    emailCsVazio: "Enter the Customer Success e-mail.",
+    observacaoLonga: "The note exceeds {{limite}} characters.",
+    motivoCancelamentoVazio: "Enter the reason for cancelling {{solucao}}.",
+    justificativaInativacao: "Enter the reason for deactivating.",
+    nomeCompletoRepetido: 'A company with the full name "{{nome}}" already exists.',
+    nomeAbreviadoRepetido: 'A company with the short name "{{nome}}" already exists.'
   },
   controle: {
     reajusteVazio: "Enter the hours or tickets of the adjustment.",
@@ -38008,7 +38185,11 @@ var erros2 = {
     carregarOsLancamentosDoControleNovo: "Could not load the entries of the new Control: {{detalhe}}",
     gravarOConsumoDoBook: "Could not save the Book usage: {{detalhe}}",
     liberarAEmpresa: "Could not release the company: {{detalhe}}",
-    voltarAEmpresaParaOLegado: "Could not return the company to the legacy: {{detalhe}}"
+    voltarAEmpresaParaOLegado: "Could not return the company to the legacy: {{detalhe}}",
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: "Could not save the company: {{detalhe}}",
+    alterarOStatusDaEmpresa: "Could not change the company's status: {{detalhe}}",
+    conferirASincronizacao: "Could not check the synchronization: {{detalhe}}"
   }
 };
 var erros_default2 = erros2;
@@ -40349,7 +40530,14 @@ var avisos3 = {
     periodoSalvo: "Per\xEDodo de la soluci\xF3n guardado",
     erroPeriodo: "No fue posible guardar el per\xEDodo de la soluci\xF3n",
     informacoesSalvas: "Informaci\xF3n guardada",
-    erroInformacoes: "No fue posible guardar la informaci\xF3n"
+    erroInformacoes: "No fue posible guardar la informaci\xF3n",
+    empresaSalva: "Empresa guardada",
+    erroSalvarEmpresa: "No fue posible guardar la empresa",
+    empresaCriada: "Empresa creada",
+    erroCriarEmpresa: "No fue posible crear la empresa",
+    empresaInativada: "Empresa inactivada",
+    empresaReativada: "Empresa reactivada",
+    erroStatus: "No fue posible cambiar el estado de la empresa"
   },
   menu: {
     salvo: "Men\xFA guardado",
@@ -40447,7 +40635,16 @@ var erros3 = {
     cancelamentoAntesDoInicio: "La fecha de cancelaci\xF3n no puede ser anterior al inicio.",
     motivoCancelamentoLongo: "El motivo de la cancelaci\xF3n supera los {{limite}} caracteres.",
     organizacaoDeOutra: "La organizaci\xF3n {{organizacao}} ya pertenece a {{empresa}}.",
-    organizacaoDeOutraEmpresa: "La organizaci\xF3n {{organizacao}} ya pertenece a otra empresa."
+    organizacaoDeOutraEmpresa: "La organizaci\xF3n {{organizacao}} ya pertenece a otra empresa.",
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: "Informe el nombre completo de la empresa.",
+    nomeAbreviadoVazio: "Informe el nombre abreviado de la empresa.",
+    emailCsVazio: "Informe el e-mail de Customer Success.",
+    observacaoLonga: "La observaci\xF3n supera los {{limite}} caracteres.",
+    motivoCancelamentoVazio: "Informe el motivo de la cancelaci\xF3n de {{solucao}}.",
+    justificativaInativacao: "Informe la justificaci\xF3n de la inactivaci\xF3n.",
+    nomeCompletoRepetido: 'Ya existe una empresa con el nombre completo "{{nome}}".',
+    nomeAbreviadoRepetido: 'Ya existe una empresa con el nombre abreviado "{{nome}}".'
   },
   controle: {
     reajusteVazio: "Informe las horas o los tickets del reajuste.",
@@ -40559,7 +40756,11 @@ var erros3 = {
     carregarOsLancamentosDoControleNovo: "No fue posible cargar los registros del nuevo Control: {{detalhe}}",
     gravarOConsumoDoBook: "No fue posible guardar el consumo del Book: {{detalhe}}",
     liberarAEmpresa: "No fue posible liberar la empresa: {{detalhe}}",
-    voltarAEmpresaParaOLegado: "No fue posible volver la empresa al legado: {{detalhe}}"
+    voltarAEmpresaParaOLegado: "No fue posible volver la empresa al legado: {{detalhe}}",
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: "No fue posible guardar la empresa: {{detalhe}}",
+    alterarOStatusDaEmpresa: "No fue posible cambiar el estado de la empresa: {{detalhe}}",
+    conferirASincronizacao: "No fue posible verificar la sincronizaci\xF3n: {{detalhe}}"
   }
 };
 var erros_default3 = erros3;
