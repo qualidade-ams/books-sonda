@@ -196,6 +196,9 @@ function cenario(rpcs: Record<string, (args: any) => any> = {}) {
           observacao: 'Janela trimestral',
           em_projeto: false,
           id_aranda: '123',
+          tipo_cobranca: 'ticket',
+          taxa_gallery: true,
+          descricao_status: 'Reativada em 2026',
           tipo_book: 'qualidade',
           template_padrao: 'portugues',
           link_sharepoint: 'https://exemplo.sharepoint.com/alfa',
@@ -378,6 +381,9 @@ describe('EmpresasService.carregar', () => {
       vigenciaFim: null,
       emailCs: 'CS.Alfa@sonda.com',
       idAranda: '123',
+      tipoCobranca: 'ticket',
+      taxaGallery: true,
+      descricaoStatus: 'Reativada em 2026',
       organizacoes: [{ id: 'o1', nome: 'EMPRESA ALFA S.A.' }],
       contatos: [
         {

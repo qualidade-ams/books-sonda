@@ -3370,9 +3370,11 @@ export type Database = {
           quantidade_minima_chamados_sla: number | null
           sincronizado_em: string | null
           status: string
+          taxa_gallery: boolean
           tem_ams: boolean
           template_padrao: string | null
           tipo_book: string
+          tipo_cobranca: string
           updated_at: string
           updated_by: string | null
           vigencia_fim: string | null
@@ -3392,7 +3394,7 @@ export type Database = {
           empresa_consolidadora_id?: string | null
           excluida_no_legado_em?: string | null
           grupo_empresarial?: string | null
-          id: string
+          id?: string
           id_aranda?: string | null
           link_sharepoint?: string | null
           meta_sla_percentual?: number | null
@@ -3405,9 +3407,11 @@ export type Database = {
           quantidade_minima_chamados_sla?: number | null
           sincronizado_em?: string | null
           status?: string
+          taxa_gallery?: boolean
           tem_ams?: boolean
           template_padrao?: string | null
           tipo_book?: string
+          tipo_cobranca?: string
           updated_at?: string
           updated_by?: string | null
           vigencia_fim?: string | null
@@ -3440,9 +3444,11 @@ export type Database = {
           quantidade_minima_chamados_sla?: number | null
           sincronizado_em?: string | null
           status?: string
+          taxa_gallery?: boolean
           tem_ams?: boolean
           template_padrao?: string | null
           tipo_book?: string
+          tipo_cobranca?: string
           updated_at?: string
           updated_by?: string | null
           vigencia_fim?: string | null
@@ -6762,6 +6768,14 @@ export type Database = {
         }
         Returns: Json
       }
+      alterar_status_empresa: {
+        Args: {
+          p_empresa_id: string
+          p_justificativa?: string
+          p_status: string
+        }
+        Returns: undefined
+      }
       assign_user_to_group: {
         Args: {
           assigned_by_uuid: string
@@ -6997,6 +7011,16 @@ export type Database = {
       catalogo_excluir: {
         Args: { p_id: string; p_tipo: string }
         Returns: undefined
+      }
+      conferir_sincronizacao_empresas: {
+        Args: never
+        Returns: {
+          campo: string
+          empresa_id: string
+          nome_abreviado: string
+          valor_atual: string
+          valor_novo: string
+        }[]
       }
       consumo_bancos_do_book: {
         Args: { p_book_id: string }
@@ -7523,6 +7547,15 @@ export type Database = {
       requerimento_destinos: {
         Args: { p_empresa_id: string; p_requerimento_id?: string }
         Returns: Json
+      }
+      salvar_empresa: {
+        Args: {
+          p_dados: Json
+          p_empresa_id: string
+          p_grupos?: string[]
+          p_solucoes?: Json
+        }
+        Returns: string
       }
       salvar_menu: {
         Args: { p_aparencia?: Json; p_itens: Json }

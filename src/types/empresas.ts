@@ -166,6 +166,10 @@ export interface EmpresaDetalhe extends Autoria {
   observacao: string | null;
   emProjeto: boolean;
   idAranda: string | null;
+  tipoCobranca: TipoCobranca;
+  taxaGallery: boolean;
+  /** Justificativa do status (inativação) */
+  descricaoStatus: string | null;
   /** Soluções contratadas hoje (período aberto) */
   solucoes: SolucaoDaEmpresa[];
   /** Todos os períodos, abertos e cancelados, por solução e do mais recente ao mais antigo */
@@ -185,6 +189,63 @@ export interface SolucaoAmsInput {
   temAms: boolean;
   emProjeto: boolean;
   justificativaProjeto: string | null;
+}
+
+export type TipoCobranca = 'banco_horas' | 'ticket' | 'outros';
+
+/**
+ * Identidade e Book da empresa (Fase 6). Só os campos presentes são gravados; texto vazio
+ * limpa o campo opcional.
+ */
+export interface DadosEmpresaInput {
+  nomeCompleto?: string;
+  nomeAbreviado?: string;
+  grupoEmpresarial?: string | null;
+  emailCs?: string;
+  emailComercial?: string | null;
+  emailTm?: string | null;
+  /** YYYY-MM-DD */
+  vigenciaInicio?: string | null;
+  vigenciaFim?: string | null;
+  observacao?: string | null;
+  tipoCobranca?: TipoCobranca;
+  /** Solução FISCAIS com taxa GALLERY (produto GALLERY no cadastro atual, até a Fase 7) */
+  taxaGallery?: boolean;
+  tipoBook?: BookEmpresa['tipoBook'];
+  templatePadrao?: string | null;
+  linkSharepoint?: string | null;
+  bookPersonalizado?: boolean;
+  bookAnexo?: boolean;
+  consolidadoraId?: string | null;
+  metaSlaPercentual?: number | null;
+  quantidadeMinimaChamadosSla?: number | null;
+}
+
+/** Contratar, cancelar ou ajustar AMS e projeto de uma solução, pelo código */
+export interface SolucaoContratoInput {
+  codigo: string;
+  contratada: boolean;
+  temAms?: boolean;
+  emProjeto?: boolean;
+  justificativaProjeto?: string | null;
+  motivoCancelamento?: string | null;
+}
+
+export interface SalvarEmpresaInput {
+  dados: DadosEmpresaInput;
+  /** Ausente: não mexe nas soluções */
+  solucoes?: SolucaoContratoInput[];
+  /** Ausente: não mexe nos grupos; uma lista troca o conjunto */
+  grupos?: string[];
+}
+
+/** Diferença entre o cadastro novo e o atual (conferir_sincronizacao_empresas) */
+export interface DivergenciaSincronizacao {
+  empresaId: string;
+  nomeAbreviado: string;
+  campo: string;
+  valorNovo: string | null;
+  valorAtual: string | null;
 }
 
 export interface SalvarInformacoesInput {

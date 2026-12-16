@@ -43,6 +43,15 @@ const erros = {
     motivoCancelamentoLongo: 'O motivo do cancelamento passa de {{limite}} caracteres.',
     organizacaoDeOutra: 'A organização {{organizacao}} já pertence à {{empresa}}.',
     organizacaoDeOutraEmpresa: 'A organização {{organizacao}} já pertence a outra empresa.',
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: 'Informe o nome completo da empresa.',
+    nomeAbreviadoVazio: 'Informe o nome abreviado da empresa.',
+    emailCsVazio: 'Informe o e-mail do Customer Success.',
+    observacaoLonga: 'A observação passa de {{limite}} caracteres.',
+    motivoCancelamentoVazio: 'Informe o motivo do cancelamento de {{solucao}}.',
+    justificativaInativacao: 'Informe a justificativa da inativação.',
+    nomeCompletoRepetido: 'Já existe uma empresa com o nome completo "{{nome}}".',
+    nomeAbreviadoRepetido: 'Já existe uma empresa com o nome abreviado "{{nome}}".',
   },
   controle: {
     reajusteVazio: 'Informe as horas ou os tickets do reajuste.',
@@ -158,6 +167,10 @@ const erros = {
     gravarOConsumoDoBook: 'Falha ao gravar o consumo do Book: {{detalhe}}',
     liberarAEmpresa: 'Falha ao liberar a empresa: {{detalhe}}',
     voltarAEmpresaParaOLegado: 'Falha ao voltar a empresa para o legado: {{detalhe}}',
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: 'Falha ao salvar a empresa: {{detalhe}}',
+    alterarOStatusDaEmpresa: 'Falha ao alterar o status da empresa: {{detalhe}}',
+    conferirASincronizacao: 'Falha ao conferir a sincronização: {{detalhe}}',
   },
 };
 

@@ -7,6 +7,7 @@ import { empresasService, totaisEmpresas } from '@/services/empresasService';
 import type {
   PeriodoSolucao,
   PeriodoSolucaoInput,
+  SalvarEmpresaInput,
   SalvarInformacoesInput,
   SolucaoAmsInput,
 } from '@/types/empresas';
@@ -65,6 +66,33 @@ export function useEmpresaCadastro(empresaId: string | undefined) {
     onSettled: recarregar,
   });
 
+  const salvarEmpresa = useMutation({
+    mutationFn: (input: SalvarEmpresaInput) => empresasService.salvarEmpresa(empresaId!, input),
+    onSuccess: () => toast({ title: t('avisos.empresas.empresaSalva') }),
+    onError: avisarErro(t('avisos.empresas.erroSalvarEmpresa')),
+    onSettled: recarregar,
+  });
+
+  const alterarStatus = useMutation({
+    mutationFn: ({
+      status,
+      justificativa,
+    }: {
+      status: 'ativo' | 'inativo';
+      justificativa: string | null;
+    }) => empresasService.alterarStatus(empresaId!, status, justificativa),
+    onSuccess: (_r, { status }) =>
+      toast({
+        title: t(
+          status === 'inativo'
+            ? 'avisos.empresas.empresaInativada'
+            : 'avisos.empresas.empresaReativada'
+        ),
+      }),
+    onError: avisarErro(t('avisos.empresas.erroStatus')),
+    onSettled: recarregar,
+  });
+
   const salvarPeriodoSolucao = useMutation({
     mutationFn: ({
       original,
@@ -85,7 +113,49 @@ export function useEmpresaCadastro(empresaId: string | undefined) {
     salvarSolucoes: salvarSolucoes.mutateAsync,
     salvarInformacoes: salvarInformacoes.mutateAsync,
     salvarPeriodoSolucao: salvarPeriodoSolucao.mutateAsync,
+    salvarEmpresa: salvarEmpresa.mutateAsync,
+    alterarStatus: alterarStatus.mutateAsync,
     isSalvando:
-      salvarSolucoes.isPending || salvarInformacoes.isPending || salvarPeriodoSolucao.isPending,
+      salvarSolucoes.isPending ||
+      salvarInformacoes.isPending ||
+      salvarPeriodoSolucao.isPending ||
+      salvarEmpresa.isPending ||
+      alterarStatus.isPending,
+  };
+}
+
+/** Nova empresa pela tela nova (nasce no modelo múltiplo); devolve o id */
+export function useCriarEmpresa() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { t } = useTranslation();
+
+  const criar = useMutation({
+    mutationFn: (input: SalvarEmpresaInput) => empresasService.salvarEmpresa(null, input),
+    onSuccess: () => {
+      toast({ title: t('avisos.empresas.empresaCriada') });
+      return queryClient.invalidateQueries({ queryKey: CHAVE });
+    },
+    onError: (err: Error) =>
+      toast({
+        title: t('avisos.empresas.erroCriarEmpresa'),
+        description: textoDoErro(err, t),
+        variant: 'destructive',
+      }),
+  });
+
+  return { criar: criar.mutateAsync, isCriando: criar.isPending };
+}
+
+/** Diferenças entre o cadastro novo e o atual (aviso da tela; P8) */
+export function useConferenciaSincronizacao() {
+  const query = useQuery({
+    queryKey: [...CHAVE, 'conferencia'],
+    queryFn: () => empresasService.conferirSincronizacao(),
+    staleTime: 5 * 60 * 1000,
+  });
+  return {
+    divergencias: useMemo(() => query.data ?? [], [query.data]),
+    error: query.error as Error | null,
   };
 }

@@ -43,6 +43,15 @@ const erros = {
     organizacaoDeOutra: 'The organization {{organizacao}} already belongs to {{empresa}}.',
     organizacaoDeOutraEmpresa:
       'The organization {{organizacao}} already belongs to another company.',
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: "Enter the company's full name.",
+    nomeAbreviadoVazio: "Enter the company's short name.",
+    emailCsVazio: 'Enter the Customer Success e-mail.',
+    observacaoLonga: 'The note exceeds {{limite}} characters.',
+    motivoCancelamentoVazio: 'Enter the reason for cancelling {{solucao}}.',
+    justificativaInativacao: 'Enter the reason for deactivating.',
+    nomeCompletoRepetido: 'A company with the full name "{{nome}}" already exists.',
+    nomeAbreviadoRepetido: 'A company with the short name "{{nome}}" already exists.',
   },
   controle: {
     reajusteVazio: 'Enter the hours or tickets of the adjustment.',
@@ -158,6 +167,10 @@ const erros = {
     gravarOConsumoDoBook: 'Could not save the Book usage: {{detalhe}}',
     liberarAEmpresa: 'Could not release the company: {{detalhe}}',
     voltarAEmpresaParaOLegado: 'Could not return the company to the legacy: {{detalhe}}',
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: 'Could not save the company: {{detalhe}}',
+    alterarOStatusDaEmpresa: "Could not change the company's status: {{detalhe}}",
+    conferirASincronizacao: 'Could not check the synchronization: {{detalhe}}',
   },
 };
 
