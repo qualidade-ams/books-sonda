@@ -1,6 +1,8 @@
 # Modelagem da Fase 6: telas novas para todos e virada do cadastro de empresas
 
-Versão 0.1, 16/12/2026, para aprovação. Nenhuma migration foi escrita ainda. As perguntas da seção 12 trazem uma proposta cada.
+Versão 0.2, 16/12/2026: aprovada. As perguntas da seção 12 foram todas respondidas conforme a proposta em 16/12/2026; na P1, Administradores e Qualidade editam e Coordenadores e Gerentes veem.
+
+Andamento: etapa A (migration `20261216000002_fase6_permissoes_telas_novas` + teste `fase6_01`), validada no PGlite com as permissões reais de produção.
 
 Base:
 
