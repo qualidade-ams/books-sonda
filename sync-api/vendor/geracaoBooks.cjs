@@ -21511,6 +21511,8 @@ function valorExcedente(quantidade2, unidade, taxa) {
 }
 
 // src/services/bancosHoras/classificacao.ts
+var antes = (a, b) => a.ano < b.ano || a.ano === b.ano && a.mes < b.mes;
+var escopoDoMes = (escopo, mes) => escopo.filter((e) => !(e.inicio && antes(mes, e.inicio)) && !(e.fim && antes(e.fim, mes)));
 var SEM_VINCULO = [{ produtoId: null, moduloId: null }];
 var normalizar = (texto) => (texto ?? "").trim().toLowerCase();
 function atendeEscopo(banco, produtoId, moduloId) {
@@ -21528,7 +21530,11 @@ function atendeFiltro(banco, itemConfiguracao) {
   return banco.filtroIc.operador === "igual" ? item === valor : item.includes(valor);
 }
 function criarClassificador(bancos, dePara, mes) {
-  const vigentes = bancos.filter((b) => b.ativo && estaVigente(b, mes));
+  const vigentes = bancos.filter((b) => b.ativo && estaVigente(b, mes)).flatMap((b) => {
+    if (b.escopo.length === 0) return [b];
+    const doMes = escopoDoMes(b.escopo, mes);
+    return doMes.length ? [{ ...b, escopo: doMes }] : [];
+  });
   const solto = vigentes.find((b) => !b.padrao && b.escopo.length === 0 && !b.filtroIc);
   if (solto) {
     throw new Error(
@@ -21952,7 +21958,7 @@ function parametrosDoBanco(b, mes) {
     visivel_cliente: b.visivelCliente,
     padrao: b.padrao,
     ordem: b.ordem,
-    escopo: b.escopo,
+    escopo: escopoDoMes(b.escopo, mes),
     filtro_ic: b.filtroIc,
     baseline: baselineDoMes(b.baselines, mes),
     percentuais: percentualDoMes(b.repasses, mes)
@@ -22147,7 +22153,12 @@ function criarRepositorioSupabase(cliente2) {
         duracaoPeriodoMeses: b.duracao_periodo_meses,
         periodosAteZerar: b.periodos_ate_zerar,
         consomeOutrosBancos: b.consome_outros_bancos,
-        escopo: escopos.filter((e) => e.banco_id === b.id).map((e) => ({ produtoId: e.produto_id, moduloId: e.modulo_id })),
+        escopo: escopos.filter((e) => e.banco_id === b.id).map((e) => ({
+          produtoId: e.produto_id,
+          moduloId: e.modulo_id,
+          inicio: e.inicio_vigencia ? mesAno(e.inicio_vigencia) : null,
+          fim: e.fim_vigencia ? mesAno(e.fim_vigencia) : null
+        })),
         filtroIc: b.filtro_ic_operador ? { operador: b.filtro_ic_operador, valor: b.filtro_ic_valor } : null,
         baselines: baselines.filter((v) => v.banco_id === b.id).map((v) => ({
           dataInicio: v.data_inicio,
@@ -22665,14 +22676,14 @@ var EmpresasService = class {
     ).eq("id", original.id);
     if (error) throw falha("salvar o per\xEDodo da solu\xE7\xE3o", error);
   }
-  /** Bancos ativos da empresa cujo escopo tem produto de alguma das soluções */
+  /** Bancos ativos da empresa cujo escopo em aberto tem produto de alguma das soluções */
   async bancosQueCobremSolucoes(empresaId, codigos) {
     if (codigos.length === 0) return [];
-    const { data, error } = await this.cliente.from("bancos_horas").select("nome, ordem, bancos_horas_escopo(produtos(solucoes(codigo)))").eq("empresa_id", empresaId).eq("ativo", true).order("ordem");
+    const { data, error } = await this.cliente.from("bancos_horas").select("nome, ordem, bancos_horas_escopo(fim_vigencia, produtos(solucoes(codigo)))").eq("empresa_id", empresaId).eq("ativo", true).order("ordem");
     if (error) throw falha("verificar os bancos da solu\xE7\xE3o", error);
     return data.flatMap((banco) => {
       const cobertas = new Set(
-        (banco.bancos_horas_escopo ?? []).map((e) => umOuNulo(umOuNulo(e.produtos)?.solucoes)?.codigo).filter(Boolean)
+        (banco.bancos_horas_escopo ?? []).filter((e) => e.fim_vigencia == null).map((e) => umOuNulo(umOuNulo(e.produtos)?.solucoes)?.codigo).filter(Boolean)
       );
       return codigos.filter((c) => cobertas.has(c)).map((c) => ({ banco: banco.nome, solucao: c }));
     });
@@ -34375,6 +34386,21 @@ var empresasCadastro = {
     valorPlaceholder: "Ex.: NIQUEL",
     semEscopo: "Escolha ao menos um produto, m\xF3dulo ou filtro.",
     semConflito: "Sem conflito com os outros bancos.",
+    vigenciasEscopo: "Vig\xEAncia do escopo",
+    encerrarItem: "Encerrar {{item}}",
+    encerrar: "Encerrar",
+    reabrirItem: "Nova vig\xEAncia de {{item}}",
+    novaVigenciaItem: "Nova vig\xEAncia",
+    encerrarTitulo: "Encerrar {{item}}?",
+    encerrarDescricao: "O item cobre at\xE9 o \xFAltimo m\xEAs escolhido. Depois dele, as horas v\xE3o para o pr\xF3ximo banco que cobre o produto ou para o Banco padr\xE3o.",
+    escopoMesFechado: "M\xEAs j\xE1 fechado no banco n\xE3o muda: escolha um m\xEAs depois dele.",
+    encerrarQual: "O que encerrar",
+    produtoInteiro: "Produto inteiro",
+    ultimoMes: "\xDAltimo m\xEAs coberto",
+    motivoEncerrar: "Motivo",
+    motivoEncerrarPlaceholder: "Ex.: m\xF3dulo saiu do contrato",
+    reabrirTitulo: "Nova vig\xEAncia de {{item}}",
+    reabrirDescricao: "O item volta a cobrir a partir do m\xEAs escolhido, depois de {{fim}}.",
     consumo: "Consumo entre bancos",
     consome: "Ao zerar, consumir saldo dos outros bancos",
     nenhumElegivel: "Nenhum outro banco tem o mesmo tipo de contrato e a mesma apura\xE7\xE3o.",
@@ -35634,7 +35660,11 @@ var avisos = {
     vigenciaEditada: "Vig\xEAncia corrigida",
     erroEditarVigencia: "Erro ao corrigir a vig\xEAncia",
     vigenciaExcluida: "Vig\xEAncia exclu\xEDda",
-    erroExcluirVigencia: "Erro ao excluir a vig\xEAncia"
+    erroExcluirVigencia: "Erro ao excluir a vig\xEAncia",
+    escopoEncerrado: "Escopo encerrado",
+    erroEncerrarEscopo: "Erro ao encerrar o escopo",
+    escopoReaberto: "Nova vig\xEAncia do escopo registrada",
+    erroReabrirEscopo: "Erro ao registrar a nova vig\xEAncia do escopo"
   },
   catalogo: {
     solucaoSalva: "Solu\xE7\xE3o salva",
@@ -35857,6 +35887,8 @@ var erros = {
     registrarAVigencia: "Falha ao registrar a vig\xEAncia: {{detalhe}}",
     corrigirAVigencia: "Falha ao corrigir a vig\xEAncia: {{detalhe}}",
     excluirAVigencia: "Falha ao excluir a vig\xEAncia: {{detalhe}}",
+    encerrarOItemDoEscopo: "Falha ao encerrar o item do escopo: {{detalhe}}",
+    incluirAVigenciaDoEscopo: "Falha ao incluir a vig\xEAncia do escopo: {{detalhe}}",
     reordenarOsBancos: "Falha ao reordenar os bancos: {{detalhe}}",
     reordenarOsProdutos: "Falha ao reordenar os produtos: {{detalhe}}",
     salvarAmsEProjetos: "Falha ao salvar AMS e projetos: {{detalhe}}",
@@ -36908,6 +36940,21 @@ var empresasCadastro2 = {
     valorPlaceholder: "E.g.: NIQUEL",
     semEscopo: "Choose at least one product, module or filter.",
     semConflito: "No conflict with the other banks.",
+    vigenciasEscopo: "Scope terms",
+    encerrarItem: "End {{item}}",
+    encerrar: "End",
+    reabrirItem: "New term for {{item}}",
+    novaVigenciaItem: "New term",
+    encerrarTitulo: "End {{item}}?",
+    encerrarDescricao: "The item covers up to the chosen last month. After it, hours go to the next bank that covers the product or to the Default bank.",
+    escopoMesFechado: "A month already closed in the bank does not change: choose a later month.",
+    encerrarQual: "What to end",
+    produtoInteiro: "Whole product",
+    ultimoMes: "Last covered month",
+    motivoEncerrar: "Reason",
+    motivoEncerrarPlaceholder: "E.g.: module left the contract",
+    reabrirTitulo: "New term for {{item}}",
+    reabrirDescricao: "The item is covered again from the chosen month, after {{fim}}.",
     consumo: "Usage between banks",
     consome: "When it runs out, use the balance of the other banks",
     nenhumElegivel: "No other bank has the same contract type and calculation period.",
@@ -38167,7 +38214,11 @@ var avisos2 = {
     vigenciaEditada: "Validity period corrected",
     erroEditarVigencia: "Could not correct the validity period",
     vigenciaExcluida: "Validity period deleted",
-    erroExcluirVigencia: "Could not delete the validity period"
+    erroExcluirVigencia: "Could not delete the validity period",
+    escopoEncerrado: "Scope ended",
+    erroEncerrarEscopo: "Could not end the scope",
+    escopoReaberto: "New scope validity period registered",
+    erroReabrirEscopo: "Could not register the new scope validity period"
   },
   catalogo: {
     solucaoSalva: "Solution saved",
@@ -38390,6 +38441,8 @@ var erros2 = {
     registrarAVigencia: "Could not register the validity period: {{detalhe}}",
     corrigirAVigencia: "Could not correct the validity period: {{detalhe}}",
     excluirAVigencia: "Could not delete the validity period: {{detalhe}}",
+    encerrarOItemDoEscopo: "Could not end the scope item: {{detalhe}}",
+    incluirAVigenciaDoEscopo: "Could not add the scope validity period: {{detalhe}}",
     reordenarOsBancos: "Could not reorder the banks: {{detalhe}}",
     reordenarOsProdutos: "Could not reorder the products: {{detalhe}}",
     salvarAmsEProjetos: "Could not save AMS and projects: {{detalhe}}",
@@ -39438,6 +39491,21 @@ var empresasCadastro3 = {
     valorPlaceholder: "Ej.: NIQUEL",
     semEscopo: "Elija al menos un producto, m\xF3dulo o filtro.",
     semConflito: "Sin conflicto con los otros bancos.",
+    vigenciasEscopo: "Vigencia del alcance",
+    encerrarItem: "Finalizar {{item}}",
+    encerrar: "Finalizar",
+    reabrirItem: "Nueva vigencia de {{item}}",
+    novaVigenciaItem: "Nueva vigencia",
+    encerrarTitulo: "\xBFFinalizar {{item}}?",
+    encerrarDescricao: "El \xEDtem cubre hasta el \xFAltimo mes elegido. Despu\xE9s, las horas van al siguiente banco que cubre el producto o al Banco predeterminado.",
+    escopoMesFechado: "Un mes ya cerrado en el banco no cambia: elija un mes posterior.",
+    encerrarQual: "Qu\xE9 finalizar",
+    produtoInteiro: "Producto completo",
+    ultimoMes: "\xDAltimo mes cubierto",
+    motivoEncerrar: "Motivo",
+    motivoEncerrarPlaceholder: "Ej.: el m\xF3dulo sali\xF3 del contrato",
+    reabrirTitulo: "Nueva vigencia de {{item}}",
+    reabrirDescricao: "El \xEDtem vuelve a cubrirse a partir del mes elegido, despu\xE9s de {{fim}}.",
     consumo: "Consumo entre bancos",
     consome: "Al agotarse, consumir saldo de los otros bancos",
     nenhumElegivel: "Ning\xFAn otro banco tiene el mismo tipo de contrato y la misma apuraci\xF3n.",
@@ -40697,7 +40765,11 @@ var avisos3 = {
     vigenciaEditada: "Vigencia corregida",
     erroEditarVigencia: "No fue posible corregir la vigencia",
     vigenciaExcluida: "Vigencia eliminada",
-    erroExcluirVigencia: "No fue posible eliminar la vigencia"
+    erroExcluirVigencia: "No fue posible eliminar la vigencia",
+    escopoEncerrado: "Alcance cerrado",
+    erroEncerrarEscopo: "No fue posible cerrar el alcance",
+    escopoReaberto: "Nueva vigencia del alcance registrada",
+    erroReabrirEscopo: "No fue posible registrar la nueva vigencia del alcance"
   },
   catalogo: {
     solucaoSalva: "Soluci\xF3n guardada",
@@ -40920,6 +40992,8 @@ var erros3 = {
     registrarAVigencia: "No fue posible registrar la vigencia: {{detalhe}}",
     corrigirAVigencia: "No fue posible corregir la vigencia: {{detalhe}}",
     excluirAVigencia: "No fue posible eliminar la vigencia: {{detalhe}}",
+    encerrarOItemDoEscopo: "No fue posible cerrar el \xEDtem del alcance: {{detalhe}}",
+    incluirAVigenciaDoEscopo: "No fue posible incluir la vigencia del alcance: {{detalhe}}",
     reordenarOsBancos: "No fue posible reordenar los bancos: {{detalhe}}",
     reordenarOsProdutos: "No fue posible reordenar los productos: {{detalhe}}",
     salvarAmsEProjetos: "No fue posible guardar AMS y proyectos: {{detalhe}}",

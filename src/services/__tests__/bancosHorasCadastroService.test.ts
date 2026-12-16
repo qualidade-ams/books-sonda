@@ -81,6 +81,16 @@ function cenario() {
         { id: 'x1', banco_id: 'b-edocs', produto_id: 'p-comply', modulo_id: 'm-nfe' },
         { id: 'x2', banco_id: 'b-edocs', produto_id: 'p-edocs', modulo_id: null },
         { id: 'x3', banco_id: 'b-antigo', produto_id: 'p-ce', modulo_id: null },
+        // Encerrado: fica no histórico, fora do escopo em aberto
+        {
+          id: 'x4',
+          banco_id: 'b-edocs',
+          produto_id: 'p-ce',
+          modulo_id: null,
+          inicio_vigencia: '2026-08-01',
+          fim_vigencia: '2026-09-01',
+          motivo_encerramento: 'Saiu do contrato',
+        },
       ],
       bancos_horas_baseline: [
         {
@@ -126,6 +136,7 @@ function cenario() {
       bancos_horas_nova_vigencia: () => 'v-novo',
       bancos_horas_editar_vigencia: () => null,
       bancos_horas_excluir_vigencia: () => null,
+      bancos_horas_escopo_encerrar: () => null,
     }
   );
 }
@@ -175,6 +186,12 @@ describe('validarParametros', () => {
     ).not.toThrow();
     expect(() => validarParametros({ ...PARAMETROS, padrao: true, escopo: [] })).not.toThrow();
   });
+
+  it('sem nada em aberto, mas com itens encerrados, é aceito (o banco não vira "sem escopo")', () => {
+    expect(() =>
+      validarParametros({ ...PARAMETROS, escopo: [] }, { comEscopoEncerrado: true })
+    ).not.toThrow();
+  });
 });
 
 describe('conflitoDeEscopo (RN-05)', () => {
@@ -217,6 +234,19 @@ describe('BancosHorasCadastroService.listar', () => {
       espelhaLegado: false,
       atualizadoEm: '2026-10-22T12:00:00Z',
     });
+    // Todos os períodos do escopo, para o histórico e as ações de encerrar e reabrir
+    expect(bancos[0].vigenciasEscopo).toEqual([
+      { id: 'x1', produtoId: 'p-comply', moduloId: 'm-nfe', inicio: null, fim: null, motivo: null },
+      { id: 'x2', produtoId: 'p-edocs', moduloId: null, inicio: null, fim: null, motivo: null },
+      {
+        id: 'x4',
+        produtoId: 'p-ce',
+        moduloId: null,
+        inicio: '2026-08-01',
+        fim: '2026-09-01',
+        motivo: 'Saiu do contrato',
+      },
+    ]);
     expect(bancos[0].baselines.map((v) => v.id)).toEqual(['v2', 'v1']);
     expect(bancos[0].repasses[0]).toMatchObject({ percentualMensal: 100, motivo: 'Carga' });
     expect(bancos[1]).toMatchObject({
@@ -326,13 +356,51 @@ describe('BancosHorasCadastroService.salvar', () => {
       filtro_ic_valor: null,
       inicio_vigencia: '2026-10-01',
     });
-    const escopo = fake.tabelas.bancos_horas_escopo.filter((e) => e.banco_id === 'b-edocs');
+    const escopo = fake.tabelas.bancos_horas_escopo.filter(
+      (e) => e.banco_id === 'b-edocs' && e.fim_vigencia == null
+    );
     expect(escopo.map((e) => `${e.produto_id}|${e.modulo_id}`).sort()).toEqual([
       'p-comply|m-cte',
       'p-edocs|null',
     ]);
-    // A linha que continuou é a mesma
+    // A linha que continuou é a mesma; o item encerrado fica como estava
     expect(escopo.some((e) => e.id === 'x2')).toBe(true);
+    expect(fake.tabelas.bancos_horas_escopo.find((e) => e.id === 'x4')).toMatchObject({
+      fim_vigencia: '2026-09-01',
+    });
+  });
+
+  it('marcar de novo um produto encerrado inclui um período novo (o banco escolhe o início)', async () => {
+    const fake = cenario();
+    await new BancosHorasCadastroService(fake as any).salvar(
+      { id: 'b-edocs', empresaId: 'e1' },
+      {
+        ...PARAMETROS,
+        escopo: [
+          { produtoId: 'p-comply', moduloId: 'm-nfe' },
+          { produtoId: 'p-edocs', moduloId: null },
+          { produtoId: 'p-ce', moduloId: null },
+        ],
+      }
+    );
+    const ce = fake.tabelas.bancos_horas_escopo.filter(
+      (e) => e.banco_id === 'b-edocs' && e.produto_id === 'p-ce'
+    );
+    expect(ce).toHaveLength(2);
+    expect(ce.find((e) => e.id !== 'x4')).not.toHaveProperty('inicio_vigencia');
+  });
+
+  it('sem nada em aberto, com itens encerrados, não pede escopo', async () => {
+    const fake = cenario();
+    await expect(
+      new BancosHorasCadastroService(fake as any).salvar(
+        { id: 'b-edocs', empresaId: 'e1' },
+        { ...PARAMETROS, filtroIc: null, escopo: [] }
+      )
+    ).resolves.toBeUndefined();
+    expect(
+      fake.tabelas.bancos_horas_escopo.filter((e) => e.banco_id === 'b-edocs').map((e) => e.id)
+    ).toEqual(['x4']);
   });
 
   it('o próprio escopo não conta como conflito', async () => {
@@ -551,6 +619,82 @@ describe('BancosHorasCadastroService — ordem, situação e vigências', () => 
         motivo: 'x',
       })
     ).rejects.toThrow('O mês 12/2026 está fechado: a vigência nova começa depois dele.');
+  });
+});
+
+describe('BancosHorasCadastroService — vigência do escopo (decisão de 16/12/2026)', () => {
+  it('encerra produto ou módulo pela função do banco, com o motivo limpo', async () => {
+    const fake = cenario();
+    await new BancosHorasCadastroService(fake as any).encerrarEscopo({
+      bancoId: 'b-edocs',
+      produtoId: 'p-comply',
+      moduloId: 'm-nfe',
+      ultimoMes: '2026-12-01',
+      motivo: ' Saiu do contrato ',
+    });
+    expect(fake.chamadasRpc).toEqual([
+      {
+        nome: 'bancos_horas_escopo_encerrar',
+        args: {
+          p_banco_id: 'b-edocs',
+          p_produto_id: 'p-comply',
+          p_modulo_id: 'm-nfe',
+          p_ultimo_mes: '2026-12-01',
+          p_motivo: 'Saiu do contrato',
+        },
+      },
+    ]);
+  });
+
+  it('encerrar exige motivo e repassa a recusa do banco', async () => {
+    const fake = cenario();
+    const s = new BancosHorasCadastroService(fake as any);
+    const entrada = {
+      bancoId: 'b-edocs',
+      produtoId: 'p-edocs',
+      moduloId: null,
+      ultimoMes: '2026-05-01',
+      motivo: ' ',
+    };
+    await expect(s.encerrarEscopo(entrada)).rejects.toMatchObject({ chave: 'erros.motivo' });
+    expect(fake.chamadasRpc).toHaveLength(0);
+
+    fake.rpc = async () => ({
+      data: null,
+      error: { message: 'O mês 06/2026 está fechado no banco "e-DOCS" e não muda.' },
+    });
+    await expect(s.encerrarEscopo({ ...entrada, motivo: 'x' })).rejects.toMatchObject({
+      chave: 'erros.falhas.encerrarOItemDoEscopo',
+      valores: { detalhe: 'O mês 06/2026 está fechado no banco "e-DOCS" e não muda.' },
+    });
+  });
+
+  it('nova vigência inclui o período a partir do mês escolhido', async () => {
+    const fake = cenario();
+    await new BancosHorasCadastroService(fake as any).novaVigenciaEscopo({
+      bancoId: 'b-edocs',
+      produtoId: 'p-ce',
+      moduloId: null,
+      desde: '2027-01-01',
+    });
+    expect(fake.tabelas.bancos_horas_escopo.at(-1)).toMatchObject({
+      banco_id: 'b-edocs',
+      produto_id: 'p-ce',
+      modulo_id: null,
+      inicio_vigencia: '2027-01-01',
+    });
+  });
+
+  it('nova vigência no dia 1 do mês', async () => {
+    const fake = cenario();
+    await expect(
+      new BancosHorasCadastroService(fake as any).novaVigenciaEscopo({
+        bancoId: 'b-edocs',
+        produtoId: 'p-ce',
+        moduloId: null,
+        desde: '2027-01-15',
+      })
+    ).rejects.toMatchObject({ chave: 'erros.bancos.vigenciaDiaUm' });
   });
 });
 

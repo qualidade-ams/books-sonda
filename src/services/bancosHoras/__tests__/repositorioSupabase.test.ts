@@ -68,6 +68,13 @@ function cenario() {
       ],
       bancos_horas_escopo: [
         { banco_id: 'b1', produto_id: 'COMEX', modulo_id: null },
+        {
+          banco_id: 'b1',
+          produto_id: 'FISCAL',
+          modulo_id: 'EDOCS',
+          inicio_vigencia: '2026-03-01',
+          fim_vigencia: '2026-05-01',
+        },
         { banco_id: 'b3', produto_id: 'X', modulo_id: null },
       ],
       bancos_horas_baseline: [
@@ -261,7 +268,16 @@ describe('criarRepositorioSupabase', () => {
       nome: 'Banco COMEX',
       inicioVigencia: { mes: 1, ano: 2026 },
       fimVigencia: { mes: 6, ano: 2026 },
-      escopo: [{ produtoId: 'COMEX', moduloId: null }],
+      // Vigência do item em mês; sem ela, desde o início do banco e em aberto
+      escopo: [
+        { produtoId: 'COMEX', moduloId: null, inicio: null, fim: null },
+        {
+          produtoId: 'FISCAL',
+          moduloId: 'EDOCS',
+          inicio: { mes: 3, ano: 2026 },
+          fim: { mes: 5, ano: 2026 },
+        },
+      ],
       filtroIc: { operador: 'contem', valor: 'NIQUEL' },
       consomeOutrosBancos: true,
       baselines: [

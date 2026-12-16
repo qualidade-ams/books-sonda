@@ -44,6 +44,35 @@ export const escopoDaSelecao = (s: SelecaoEscopo): EscopoBancoCadastro[] =>
     v === 'todos' ? [{ produtoId, moduloId: null }] : v.map((moduloId) => ({ produtoId, moduloId }))
   );
 
+/**
+ * Seleção da árvore depois de encerrar um item no banco: sem isso, salvar o banco reabriria o
+ * item. Encerrar um módulo de produto inteiro deixa os outros módulos ativos (como o banco faz).
+ */
+export function selecaoAposEncerrar(
+  selecao: SelecaoEscopo,
+  produtoId: string,
+  moduloId: string | null,
+  modulosAtivos: string[]
+): SelecaoEscopo {
+  const { [produtoId]: atual, ...resto } = selecao;
+  if (moduloId === null || atual === undefined) return resto;
+  const restantes = (atual === 'todos' ? modulosAtivos : atual).filter((m) => m !== moduloId);
+  return restantes.length ? { ...resto, [produtoId]: restantes } : resto;
+}
+
+/** Seleção da árvore depois de abrir uma vigência nova do item */
+export function selecaoAposNovaVigencia(
+  selecao: SelecaoEscopo,
+  produtoId: string,
+  moduloId: string | null
+): SelecaoEscopo {
+  const atual = selecao[produtoId];
+  if (moduloId === null) return { ...selecao, [produtoId]: 'todos' };
+  if (atual === 'todos') return selecao;
+  const lista = atual ?? [];
+  return lista.includes(moduloId) ? selecao : { ...selecao, [produtoId]: [...lista, moduloId] };
+}
+
 /** "produtoId|*" (produto inteiro) ou "produtoId|moduloId" → nome do outro banco ativo que já cobre */
 export function cobertosPorOutros(
   bancos: BancoCadastro[],

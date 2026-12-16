@@ -14,7 +14,9 @@ import type {
   BancoCadastro,
   EscopoBancoCadastro,
   EditarVigenciaInput,
+  EncerrarEscopoInput,
   ExcluirVigenciaInput,
+  NovaVigenciaEscopoInput,
   NovaVigenciaInput,
   NovoBancoInput,
   ParametrosBanco,
@@ -33,8 +35,14 @@ const numeroOuNulo = (valor: unknown) =>
 // Regras puras
 // ---------------------------------------------------------------------------
 
-/** O que dá para conferir antes de gravar; o resto fica com os gatilhos */
-export function validarParametros(p: ParametrosBanco): void {
+/**
+ * O que dá para conferir antes de gravar; o resto fica com os gatilhos. Banco com itens de
+ * escopo encerrados não fica "sem escopo" mesmo sem nada em aberto (não passa a cobrir tudo).
+ */
+export function validarParametros(
+  p: ParametrosBanco,
+  opcoes: { comEscopoEncerrado?: boolean } = {}
+): void {
   if (!p.nome.trim()) throw new ErroTraduzivel('erros.bancos.nome', {}, 'Informe o nome do banco.');
   if (p.filtroIc && !p.filtroIc.valor.trim())
     throw new ErroTraduzivel('erros.bancos.valorFiltro', {}, 'Informe o valor do filtro.');
@@ -45,7 +53,7 @@ export function validarParametros(p: ParametrosBanco): void {
       'O Banco padrão não tem escopo nem filtro: recebe o que não se encaixa nos outros.'
     );
   }
-  if (!p.padrao && p.escopo.length === 0 && !p.filtroIc) {
+  if (!p.padrao && p.escopo.length === 0 && !p.filtroIc && !opcoes.comEscopoEncerrado) {
     throw new ErroTraduzivel(
       'erros.bancos.escopoVazio',
       {},
@@ -169,6 +177,18 @@ export class BancosHorasCadastroService {
     const erro = escopos.error ?? baselines.error ?? repasses.error;
     if (erro) throw falha('carregar os bancos', erro);
 
+    const escopoDe = (bancoId: string) =>
+      escopos.data
+        .filter((e) => e.banco_id === bancoId)
+        .map((e) => ({
+          id: e.id,
+          produtoId: e.produto_id,
+          moduloId: e.modulo_id,
+          inicio: e.inicio_vigencia ?? null,
+          fim: e.fim_vigencia ?? null,
+          motivo: e.motivo_encerramento ?? null,
+        }));
+
     return (bancos as Linha[]).map((b) => ({
       id: b.id,
       empresaId: b.empresa_id,
@@ -194,9 +214,11 @@ export class BancosHorasCadastroService {
         ? { operador: b.filtro_ic_operador, valor: b.filtro_ic_valor }
         : null,
       espelhaLegado: b.espelha_legado,
-      escopo: escopos.data
-        .filter((e) => e.banco_id === b.id)
-        .map((e) => ({ produtoId: e.produto_id, moduloId: e.modulo_id })),
+      // A árvore marca o que está em aberto; o histórico tem todos os períodos
+      escopo: escopoDe(b.id)
+        .filter((e) => e.fim === null)
+        .map((e) => ({ produtoId: e.produtoId, moduloId: e.moduloId })),
+      vigenciasEscopo: escopoDe(b.id),
       baselines: baselines.data
         .filter((v) => v.banco_id === b.id)
         .map((v) => ({
@@ -268,9 +290,20 @@ export class BancosHorasCadastroService {
     return data as string;
   }
 
-  /** Parâmetros e escopo de um banco existente; baseline e repasse mudam por novaVigencia */
+  /**
+   * Parâmetros e escopo de um banco existente; baseline e repasse mudam por novaVigencia. O
+   * escopo da árvore mexe só nos itens em aberto: desmarcar tira o item (o banco recusa se ele
+   * já conta em mês fechado; aí é encerrar) e marcar inclui um período novo, cujo início o
+   * banco escolhe. Os encerrados ficam como estão.
+   */
   async salvar(banco: { id: string; empresaId: string }, p: ParametrosBanco): Promise<void> {
-    validarParametros(p);
+    const { data: todos, error: erroEscopo } = await this.cliente
+      .from('bancos_horas_escopo')
+      .select('id, produto_id, modulo_id, fim_vigencia')
+      .eq('banco_id', banco.id);
+    if (erroEscopo) throw falha('salvar o escopo', erroEscopo);
+
+    validarParametros(p, { comEscopoEncerrado: todos.some((e) => e.fim_vigencia != null) });
     await this.exigirSemConflito(banco.empresaId, banco.id, p.escopo);
 
     const { error } = await this.cliente
@@ -279,12 +312,7 @@ export class BancosHorasCadastroService {
       .eq('id', banco.id);
     if (error) throw falha('salvar o banco', error);
 
-    const { data: atuais, error: erroEscopo } = await this.cliente
-      .from('bancos_horas_escopo')
-      .select('id, produto_id, modulo_id')
-      .eq('banco_id', banco.id);
-    if (erroEscopo) throw falha('salvar o escopo', erroEscopo);
-
+    const atuais = todos.filter((e) => e.fim_vigencia == null);
     const desejados = new Set(p.escopo.map(chaveEscopo));
     const chaveAtual = (e: Linha) =>
       chaveEscopo({ produtoId: e.produto_id, moduloId: e.modulo_id });
@@ -307,6 +335,38 @@ export class BancosHorasCadastroService {
         );
       if (erro) throw falha('salvar o escopo', erro);
     }
+  }
+
+  /** Encerra produto ou módulo do escopo no último mês informado (função do banco) */
+  async encerrarEscopo(input: EncerrarEscopoInput): Promise<void> {
+    const motivo = input.motivo.trim();
+    if (!motivo) throw new ErroTraduzivel('erros.motivo', {}, 'Informe o motivo da alteração.');
+    const { error } = await this.cliente.rpc('bancos_horas_escopo_encerrar', {
+      p_banco_id: input.bancoId,
+      p_produto_id: input.produtoId,
+      p_modulo_id: input.moduloId,
+      p_ultimo_mes: input.ultimoMes,
+      p_motivo: motivo,
+    });
+    if (error) throw falha('encerrar o item do escopo', error);
+  }
+
+  /** Período novo do produto/módulo a partir do mês escolhido; o banco valida sobreposição */
+  async novaVigenciaEscopo(input: NovaVigenciaEscopoInput): Promise<void> {
+    if (!input.desde.endsWith('-01')) {
+      throw new ErroTraduzivel(
+        'erros.bancos.vigenciaDiaUm',
+        {},
+        'O início da vigência é no dia 1 do mês.'
+      );
+    }
+    const { error } = await this.cliente.from('bancos_horas_escopo').insert({
+      banco_id: input.bancoId,
+      produto_id: input.produtoId,
+      modulo_id: input.moduloId,
+      inicio_vigencia: input.desde,
+    });
+    if (error) throw falha('incluir a vigência do escopo', error);
   }
 
   /** A posição na lista é a prioridade na classificação (RN-06) */

@@ -12,7 +12,7 @@
  */
 
 import { baselineDoMes, percentualDoMes } from './vigencias';
-import { criarClassificador } from './classificacao';
+import { criarClassificador, escopoDoMes } from './classificacao';
 import type { MesAno } from './calculo';
 import {
   bancoDoRequerimento,
@@ -101,7 +101,7 @@ function parametrosDoBanco(b: BancoCadastro, mes: MesAno) {
     visivel_cliente: b.visivelCliente,
     padrao: b.padrao,
     ordem: b.ordem,
-    escopo: b.escopo,
+    escopo: escopoDoMes(b.escopo, mes),
     filtro_ic: b.filtroIc,
     baseline: baselineDoMes(b.baselines, mes),
     percentuais: percentualDoMes(b.repasses, mes),

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   criarClassificador,
   distribuirPorBanco,
+  escopoDoMes,
   type BancoClassificavel,
   type GrupoDePara,
 } from '../classificacao';
@@ -257,6 +258,123 @@ describe('classificação — bancos que participam', () => {
         MES
       )
     ).toThrow(/sem escopo e sem filtro/);
+  });
+});
+
+describe('classificação — vigência do item do escopo (decisão de 16/12/2026)', () => {
+  const padrao = banco({ bancoId: 'p', ordem: 9, padrao: true });
+  const cambio = 'AMS APL - CAMBIO - N2';
+
+  it('item sem início vale desde o início do banco; sem fim, em aberto', () => {
+    const c = criarClassificador(
+      [banco({ bancoId: 'comex', escopo: [{ produtoId: 'COMEX', moduloId: null }] }), padrao],
+      deParaExemplo,
+      MES
+    );
+    expect(c.porGrupo(cambio, null)).toBe('comex');
+  });
+
+  it('item que ainda não começou ou já terminou não cobre o produto no mês', () => {
+    const antes = banco({
+      bancoId: 'comex',
+      escopo: [{ produtoId: 'COMEX', moduloId: null, inicio: { mes: 10, ano: 2026 } }],
+    });
+    const depois = banco({
+      bancoId: 'comex',
+      escopo: [{ produtoId: 'COMEX', moduloId: null, fim: { mes: 8, ano: 2026 } }],
+    });
+    expect(criarClassificador([antes, padrao], deParaExemplo, MES).porGrupo(cambio, null)).toBe(
+      'p'
+    );
+    expect(criarClassificador([depois, padrao], deParaExemplo, MES).porGrupo(cambio, null)).toBe(
+      'p'
+    );
+  });
+
+  it('no último mês coberto o item ainda vale', () => {
+    const c = criarClassificador(
+      [
+        banco({
+          bancoId: 'comex',
+          escopo: [{ produtoId: 'COMEX', moduloId: null, fim: { mes: 9, ano: 2026 } }],
+        }),
+        padrao,
+      ],
+      deParaExemplo,
+      MES
+    );
+    expect(c.porGrupo(cambio, null)).toBe('comex');
+  });
+
+  it('depois do fim, o produto vai para o próximo banco na ordem que o cobre', () => {
+    const c = criarClassificador(
+      [
+        banco({
+          bancoId: 'antigo',
+          ordem: 1,
+          escopo: [{ produtoId: 'COMEX', moduloId: null, fim: { mes: 8, ano: 2026 } }],
+        }),
+        banco({
+          bancoId: 'novo',
+          ordem: 2,
+          escopo: [{ produtoId: 'COMEX', moduloId: 'CAMBIO', inicio: { mes: 9, ano: 2026 } }],
+        }),
+        padrao,
+      ],
+      deParaExemplo,
+      MES
+    );
+    expect(c.porGrupo(cambio, null)).toBe('novo');
+    expect(c.porProdutoModulo('COMEX', 'IMPORTACAO', null)).toBe('p');
+  });
+
+  it('banco com todo o escopo fora do mês não vira "sem escopo": sai dos candidatos', () => {
+    const encerrado = banco({
+      bancoId: 'encerrado',
+      ordem: 1,
+      escopo: [{ produtoId: 'COMEX', moduloId: null, fim: { mes: 8, ano: 2026 } }],
+    });
+    const c = criarClassificador([encerrado, padrao], deParaExemplo, MES);
+    expect(c.porGrupo('AMS APL - E-DOCS - N2', null)).toBe('p');
+    expect(c.porGrupo('AMS T&M - TIME & MATERIAL', null)).toBe('p');
+  });
+
+  it('banco com filtro e todo o escopo fora do mês também sai (não vira "filtro cobre tudo")', () => {
+    const c = criarClassificador(
+      [
+        banco({
+          bancoId: 'niquel',
+          ordem: 1,
+          escopo: [{ produtoId: 'COMEX', moduloId: null, fim: { mes: 8, ano: 2026 } }],
+          filtroIc: { operador: 'contem', valor: 'NIQUEL' },
+        }),
+        padrao,
+      ],
+      deParaExemplo,
+      MES
+    );
+    expect(c.porGrupo('AMS APL - E-DOCS - N2', 'NIQUEL')).toBe('p');
+  });
+});
+
+describe('escopoDoMes', () => {
+  it('fica só com os itens vigentes no mês', () => {
+    expect(
+      escopoDoMes(
+        [
+          { produtoId: 'A', moduloId: null },
+          { produtoId: 'B', moduloId: null, fim: { mes: 8, ano: 2026 } },
+          {
+            produtoId: 'C',
+            moduloId: 'X',
+            inicio: { mes: 9, ano: 2026 },
+            fim: { mes: 9, ano: 2026 },
+          },
+          { produtoId: 'D', moduloId: null, inicio: { mes: 10, ano: 2026 } },
+        ],
+        MES
+      ).map((e) => e.produtoId)
+    ).toEqual(['A', 'C']);
   });
 });
 

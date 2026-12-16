@@ -17,6 +17,10 @@ const avisos = {
     erroEditarVigencia: 'No fue posible corregir la vigencia',
     vigenciaExcluida: 'Vigencia eliminada',
     erroExcluirVigencia: 'No fue posible eliminar la vigencia',
+    escopoEncerrado: 'Alcance cerrado',
+    erroEncerrarEscopo: 'No fue posible cerrar el alcance',
+    escopoReaberto: 'Nueva vigencia del alcance registrada',
+    erroReabrirEscopo: 'No fue posible registrar la nueva vigencia del alcance',
   },
   catalogo: {
     solucaoSalva: 'Solución guardada',

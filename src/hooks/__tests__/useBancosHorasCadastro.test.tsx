@@ -27,6 +27,8 @@ vi.mock('@/services/bancosHorasCadastroService', () => ({
     novaVigencia: vi.fn(),
     editarVigencia: vi.fn(),
     excluirVigencia: vi.fn(),
+    encerrarEscopo: vi.fn(),
+    novaVigenciaEscopo: vi.fn(),
   },
 }));
 
@@ -164,6 +166,45 @@ describe('useBancosHorasCadastro', () => {
     expect(service.excluirVigencia).toHaveBeenCalledWith(exclusao);
     expect(toast).toHaveBeenCalledWith({ title: 'avisos.bancos.vigenciaExcluida' });
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['bancos-horas-cadastro', 'e1'] });
+  });
+
+  it('encerrar e reabrir item do escopo gravam pelo service, avisam e recarregam', async () => {
+    service.encerrarEscopo.mockResolvedValue(undefined);
+    service.novaVigenciaEscopo.mockResolvedValue(undefined);
+    const { client, wrapper } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useBancosHorasCadastro('e1'), { wrapper });
+    const encerramento = {
+      bancoId: 'b1',
+      produtoId: 'p1',
+      moduloId: null,
+      ultimoMes: '2026-12-01',
+      motivo: 'Saiu',
+    };
+    const nova = { bancoId: 'b1', produtoId: 'p1', moduloId: null, desde: '2027-03-01' };
+
+    await act(() => result.current.encerrarEscopo(encerramento));
+    await act(() => result.current.novaVigenciaEscopo(nova));
+
+    expect(service.encerrarEscopo).toHaveBeenCalledWith(encerramento);
+    expect(service.novaVigenciaEscopo).toHaveBeenCalledWith(nova);
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.bancos.escopoEncerrado' });
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.bancos.escopoReaberto' });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['bancos-horas-cadastro', 'e1'] });
+  });
+
+  it('erro ao encerrar item do escopo aparece no aviso', async () => {
+    service.encerrarEscopo.mockRejectedValue(new Error('O mês 06/2026 está fechado'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useBancosHorasCadastro('e1'), { wrapper });
+
+    await act(() => result.current.encerrarEscopo({} as any).catch(() => undefined));
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.bancos.erroEncerrarEscopo',
+      description: 'O mês 06/2026 está fechado',
+      variant: 'destructive',
+    });
   });
 
   it('erro aparece no aviso e recarrega (parte pode ter sido gravada)', async () => {

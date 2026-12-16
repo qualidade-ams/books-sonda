@@ -114,7 +114,12 @@ export function criarRepositorioSupabase(cliente: ClienteSupabase): RepositorioF
         consomeOutrosBancos: b.consome_outros_bancos,
         escopo: escopos
           .filter((e) => e.banco_id === b.id)
-          .map((e) => ({ produtoId: e.produto_id, moduloId: e.modulo_id })),
+          .map((e) => ({
+            produtoId: e.produto_id,
+            moduloId: e.modulo_id,
+            inicio: e.inicio_vigencia ? mesAno(e.inicio_vigencia) : null,
+            fim: e.fim_vigencia ? mesAno(e.fim_vigencia) : null,
+          })),
         filtroIc: b.filtro_ic_operador
           ? { operador: b.filtro_ic_operador, valor: b.filtro_ic_valor }
           : null,

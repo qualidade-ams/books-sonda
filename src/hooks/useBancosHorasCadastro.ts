@@ -5,7 +5,9 @@ import { textoDoErro } from '@/errors/erroTraduzivel';
 import { bancosHorasCadastroService } from '@/services/bancosHorasCadastroService';
 import type {
   EditarVigenciaInput,
+  EncerrarEscopoInput,
   ExcluirVigenciaInput,
+  NovaVigenciaEscopoInput,
   NovaVigenciaInput,
   NovoBancoInput,
   ParametrosBanco,
@@ -92,10 +94,24 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
   });
 
   const excluirVigencia = useMutation({
-    mutationFn: (input: ExcluirVigenciaInput) =>
-      bancosHorasCadastroService.excluirVigencia(input),
+    mutationFn: (input: ExcluirVigenciaInput) => bancosHorasCadastroService.excluirVigencia(input),
     onSuccess: () => toast({ title: t('avisos.bancos.vigenciaExcluida') }),
     onError: avisarErro(t('avisos.bancos.erroExcluirVigencia')),
+    onSettled: recarregar,
+  });
+
+  const encerrarEscopo = useMutation({
+    mutationFn: (input: EncerrarEscopoInput) => bancosHorasCadastroService.encerrarEscopo(input),
+    onSuccess: () => toast({ title: t('avisos.bancos.escopoEncerrado') }),
+    onError: avisarErro(t('avisos.bancos.erroEncerrarEscopo')),
+    onSettled: recarregar,
+  });
+
+  const novaVigenciaEscopo = useMutation({
+    mutationFn: (input: NovaVigenciaEscopoInput) =>
+      bancosHorasCadastroService.novaVigenciaEscopo(input),
+    onSuccess: () => toast({ title: t('avisos.bancos.escopoReaberto') }),
+    onError: avisarErro(t('avisos.bancos.erroReabrirEscopo')),
     onSettled: recarregar,
   });
 
@@ -112,6 +128,8 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
     novaVigencia: novaVigencia.mutateAsync,
     editarVigencia: editarVigencia.mutateAsync,
     excluirVigencia: excluirVigencia.mutateAsync,
+    encerrarEscopo: encerrarEscopo.mutateAsync,
+    novaVigenciaEscopo: novaVigenciaEscopo.mutateAsync,
     isSalvando:
       criar.isPending ||
       salvar.isPending ||
@@ -120,6 +138,8 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
       reativar.isPending ||
       novaVigencia.isPending ||
       editarVigencia.isPending ||
-      excluirVigencia.isPending,
+      excluirVigencia.isPending ||
+      encerrarEscopo.isPending ||
+      novaVigenciaEscopo.isPending,
   };
 }

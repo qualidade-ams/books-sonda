@@ -487,7 +487,7 @@ export class EmpresasService {
     if (error) throw falha('salvar o período da solução', error);
   }
 
-  /** Bancos ativos da empresa cujo escopo tem produto de alguma das soluções */
+  /** Bancos ativos da empresa cujo escopo em aberto tem produto de alguma das soluções */
   async bancosQueCobremSolucoes(
     empresaId: string,
     codigos: string[]
@@ -495,7 +495,7 @@ export class EmpresasService {
     if (codigos.length === 0) return [];
     const { data, error } = await this.cliente
       .from('bancos_horas')
-      .select('nome, ordem, bancos_horas_escopo(produtos(solucoes(codigo)))')
+      .select('nome, ordem, bancos_horas_escopo(fim_vigencia, produtos(solucoes(codigo)))')
       .eq('empresa_id', empresaId)
       .eq('ativo', true)
       .order('ordem');
@@ -504,6 +504,7 @@ export class EmpresasService {
     return (data as Linha[]).flatMap((banco) => {
       const cobertas = new Set<string>(
         (banco.bancos_horas_escopo ?? [])
+          .filter((e: Linha) => e.fim_vigencia == null)
           .map((e: Linha) => umOuNulo<Linha>(umOuNulo<Linha>(e.produtos)?.solucoes)?.codigo)
           .filter(Boolean)
       );

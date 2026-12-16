@@ -98,6 +98,8 @@ const erros = {
     registrarAVigencia: 'Falha ao registrar a vigência: {{detalhe}}',
     corrigirAVigencia: 'Falha ao corrigir a vigência: {{detalhe}}',
     excluirAVigencia: 'Falha ao excluir a vigência: {{detalhe}}',
+    encerrarOItemDoEscopo: 'Falha ao encerrar o item do escopo: {{detalhe}}',
+    incluirAVigenciaDoEscopo: 'Falha ao incluir a vigência do escopo: {{detalhe}}',
     reordenarOsBancos: 'Falha ao reordenar os bancos: {{detalhe}}',
     reordenarOsProdutos: 'Falha ao reordenar os produtos: {{detalhe}}',
     salvarAmsEProjetos: 'Falha ao salvar AMS e projetos: {{detalhe}}',

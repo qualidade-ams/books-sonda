@@ -249,6 +249,8 @@ export default function EmpresaDetalhe() {
           onNovaVigencia={bancosHook.novaVigencia}
           onEditarVigencia={bancosHook.editarVigencia}
           onExcluirVigencia={bancosHook.excluirVigencia}
+          onEncerrarEscopo={bancosHook.encerrarEscopo}
+          onNovaVigenciaEscopo={bancosHook.novaVigenciaEscopo}
         />
       );
 

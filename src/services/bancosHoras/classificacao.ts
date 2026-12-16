@@ -13,7 +13,17 @@ export interface EscopoBanco {
   produtoId: string;
   /** Nulo = produto inteiro */
   moduloId: string | null;
+  /** Primeiro mês do item; ausente = desde o início do banco */
+  inicio?: MesAno | null;
+  /** Último mês coberto; ausente = em aberto (decisão de 16/12/2026) */
+  fim?: MesAno | null;
 }
+
+const antes = (a: MesAno, b: MesAno) => a.ano < b.ano || (a.ano === b.ano && a.mes < b.mes);
+
+/** Os itens do escopo vigentes no mês */
+export const escopoDoMes = <T extends EscopoBanco>(escopo: T[], mes: MesAno): T[] =>
+  escopo.filter((e) => !(e.inicio && antes(mes, e.inicio)) && !(e.fim && antes(e.fim, mes)));
 
 export interface FiltroItemConfiguracao {
   operador: 'contem' | 'igual';
@@ -82,13 +92,21 @@ function atendeFiltro(banco: BancoClassificavel, itemConfiguracao: string | null
 /**
  * Monta o classificador de uma empresa num mês. Só participam bancos ativos e
  * vigentes no mês; depois do fim da vigência, o consumo vai para o padrão.
+ * Do escopo, só os itens vigentes no mês; banco com escopo mas nenhum item
+ * vigente sai dos candidatos (não vira "sem escopo", que cobriria tudo).
  */
 export function criarClassificador(
   bancos: BancoClassificavel[],
   dePara: GrupoDePara[],
   mes: MesAno
 ): Classificador {
-  const vigentes = bancos.filter((b) => b.ativo && estaVigente(b, mes));
+  const vigentes = bancos
+    .filter((b) => b.ativo && estaVigente(b, mes))
+    .flatMap((b) => {
+      if (b.escopo.length === 0) return [b];
+      const doMes = escopoDoMes(b.escopo, mes);
+      return doMes.length ? [{ ...b, escopo: doMes }] : [];
+    });
 
   const solto = vigentes.find((b) => !b.padrao && b.escopo.length === 0 && !b.filtroIc);
   if (solto) {

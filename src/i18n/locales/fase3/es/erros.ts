@@ -99,6 +99,8 @@ const erros = {
     registrarAVigencia: 'No fue posible registrar la vigencia: {{detalhe}}',
     corrigirAVigencia: 'No fue posible corregir la vigencia: {{detalhe}}',
     excluirAVigencia: 'No fue posible eliminar la vigencia: {{detalhe}}',
+    encerrarOItemDoEscopo: 'No fue posible cerrar el ítem del alcance: {{detalhe}}',
+    incluirAVigenciaDoEscopo: 'No fue posible incluir la vigencia del alcance: {{detalhe}}',
     reordenarOsBancos: 'No fue posible reordenar los bancos: {{detalhe}}',
     reordenarOsProdutos: 'No fue posible reordenar los productos: {{detalhe}}',
     salvarAmsEProjetos: 'No fue posible guardar AMS y proyectos: {{detalhe}}',

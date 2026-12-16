@@ -28,13 +28,17 @@ import {
   novoBanco,
   paraMes,
   parametrosDoBanco,
+  selecaoAposEncerrar,
+  selecaoAposNovaVigencia,
   selecaoDoEscopo,
   type SelecaoEscopo,
 } from '@/utils/bancosTela';
 import type {
   BancoCadastro,
   EditarVigenciaInput,
+  EncerrarEscopoInput,
   ExcluirVigenciaInput,
+  NovaVigenciaEscopoInput,
   NovaVigenciaInput,
   NovoBancoInput,
   ParametrosBanco,
@@ -45,6 +49,7 @@ import type { EmpresaDetalhe } from '@/types/empresas';
 import { ArvoreEscopo } from './ArvoreEscopo';
 import { PERIODOS_APURACAO, usePeriodoTexto } from './periodoTexto';
 import { VigenciaComHistorico } from './VigenciasBanco';
+import { VigenciasEscopo } from './VigenciasEscopo';
 
 const HORAS = /^\d{1,4}:[0-5]\d$/;
 const percentualValido = (v: string) => v !== '' && Number(v) >= 0 && Number(v) <= 100;
@@ -69,6 +74,8 @@ export function EdicaoBanco({
   onNovaVigencia,
   onEditarVigencia,
   onExcluirVigencia,
+  onEncerrarEscopo,
+  onNovaVigenciaEscopo,
 }: {
   empresa: Pick<EmpresaDetalhe, 'id' | 'nomeAbreviado' | 'solucoes' | 'vigenciaInicio'> &
     Partial<Pick<EmpresaDetalhe, 'periodosSolucoes'>>;
@@ -86,6 +93,9 @@ export function EdicaoBanco({
   onNovaVigencia: (input: NovaVigenciaInput) => Promise<void>;
   onEditarVigencia: (input: EditarVigenciaInput) => Promise<void>;
   onExcluirVigencia?: (input: ExcluirVigenciaInput) => Promise<void>;
+  /** Sem elas, a vigência do escopo não aparece */
+  onEncerrarEscopo?: (input: EncerrarEscopoInput) => Promise<void>;
+  onNovaVigenciaEscopo?: (input: NovaVigenciaEscopoInput) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const e = (chave: string, valores?: Record<string, unknown>) =>
@@ -126,7 +136,9 @@ export function EdicaoBanco({
     outros.some((b) => b.nome.trim().toLowerCase() === p.nome.trim().toLowerCase());
   const escopo = p.padrao ? [] : escopoDaSelecao(selecao);
   const filtroIc = p.padrao ? null : p.filtroIc;
-  const semEscopo = !p.padrao && !escopo.length && !filtroIc?.valor.trim();
+  // Banco com escopo encerrado continua valendo para os meses em que o item cobria
+  const comEscopoEncerrado = !!banco?.vigenciasEscopo.some((v) => v.fim !== null);
+  const semEscopo = !p.padrao && !escopo.length && !filtroIc?.valor.trim() && !comEscopoEncerrado;
   const fimAntes = !!p.fimVigencia && p.fimVigencia < p.inicioVigencia;
   const diaInicio = Number(dias.inicio);
   const diaFim = Number(dias.fim);
@@ -163,6 +175,19 @@ export function EdicaoBanco({
     p.periodoApuracao
   );
   const algumElegivel = elegiveis.some((x) => x.motivo === null);
+
+  // A seleção acompanha o que foi encerrado ou reaberto: salvar o banco não pode desfazer isso
+  const encerrarEscopo = async (input: EncerrarEscopoInput) => {
+    await onEncerrarEscopo!(input);
+    const modulosAtivos = catalogo.modulos
+      .filter((m) => m.produtoId === input.produtoId && m.ativo)
+      .map((m) => m.id);
+    setSelecao((s) => selecaoAposEncerrar(s, input.produtoId, input.moduloId, modulosAtivos));
+  };
+  const novaVigenciaEscopo = async (input: NovaVigenciaEscopoInput) => {
+    await onNovaVigenciaEscopo!(input);
+    setSelecao((s) => selecaoAposNovaVigencia(s, input.produtoId, input.moduloId));
+  };
 
   const salvar = async () => {
     const parametros: ParametrosBanco = {
@@ -512,6 +537,17 @@ export function EdicaoBanco({
               selecao={selecao}
               onChange={setSelecao}
             />
+            {banco &&
+              banco.vigenciasEscopo.length > 0 &&
+              onEncerrarEscopo &&
+              onNovaVigenciaEscopo && (
+                <VigenciasEscopo
+                  banco={banco}
+                  catalogo={catalogo}
+                  onEncerrar={encerrarEscopo}
+                  onNovaVigencia={novaVigenciaEscopo}
+                />
+              )}
             <div className="grid gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
               <div>
                 <Rotulo htmlFor="filtro-operador">{e('itemConfiguracao')}</Rotulo>
