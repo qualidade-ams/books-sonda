@@ -48,8 +48,13 @@ import { useAtualizarAoAbrir } from '@/hooks/useAtualizarAoAbrir';
 import { FINALIDADES_SALDO_PARCIAL } from '@/types/clientBooksTypes';
 import { EnviarSaldoParcial } from '@/components/admin/controle/EnviarSaldoParcial';
 import { botaoVidro, faixaDasAbas } from '@/components/ds/estilos';
-import { mesAtual, periodosDoBanco } from '@/services/bancosHoras/periodos';
-import type { MesAno } from '@/services/bancosHoras/calculo';
+import {
+  indiceDoPeriodo,
+  mesAtual,
+  mesDeReferencia,
+  periodosDoBanco,
+} from '@/services/bancosHoras/periodos';
+import type { MesAno, Unidade } from '@/services/bancosHoras/calculo';
 import { exportarTabela, type FormatoExportacao } from '@/utils/exportarTabela';
 import {
   ajustesDosRequerimentos,
@@ -102,10 +107,13 @@ export default function ControleBancosHoras() {
   );
   const banco = bancos.find((b) => b.bancoId === parametros.get('banco')) ?? bancos[0];
 
-  // Período escolhido por banco (cada banco tem a sua periodicidade); sem escolha, o atual
-  const [periodoPorBanco, setPeriodoPorBanco] = useState<Record<string, number>>({});
+  // Mês escolhido vale para todos os bancos: cada um abre no período que o contém (cada banco tem
+  // a sua periodicidade), para comparar a mesma época. Sem escolha, o período atual
+  const [mesEscolhido, setMesEscolhido] = useState<MesAno | null>(null);
   const periodos = useMemo(() => (banco ? periodosDoBanco(banco, hoje) : []), [banco, hoje]);
-  const indice = banco ? (periodoPorBanco[banco.bancoId] ?? periodos.length - 1) : 0;
+  const indice = indiceDoPeriodo(periodos, mesEscolhido);
+  // Horas ou tickets, no banco de horas e tickets: também fica ao trocar de período e de banco
+  const [cobranca, setCobranca] = useState<Unidade>();
   const meses = periodos[indice]?.meses ?? [];
   const rotuloPeriodo = meses.length ? rotuloPeriodoLocal(meses, i18n.language) : '';
 
@@ -117,12 +125,12 @@ export default function ControleBancosHoras() {
   const { quadro: quadroAtual } = useQuadroControle(empresaId, [hoje]);
   const buscarQuadro = useBuscarQuadro(empresaId);
   const sincronizadoEm = ultimaSincronizacaoAranda(useUltimasSincronizacoesPorTabela().data);
-  // Todos os bancos, cada um no período escolhido nele (sem escolha, o atual)
+  // Todos os bancos, cada um no período que contém o mês escolhido (sem escolha, o atual)
   const exportar = async (formato: FormatoExportacao) => {
     const abas = [];
     for (const b of bancos) {
       const doBanco = periodosDoBanco(b, hoje);
-      const mesesDoBanco = doBanco[periodoPorBanco[b.bancoId] ?? doBanco.length - 1]?.meses ?? [];
+      const mesesDoBanco = doBanco[indiceDoPeriodo(doBanco, mesEscolhido)]?.meses ?? [];
       const quadroDoBanco = await buscarQuadro(mesesDoBanco);
       abas.push({
         banco: b,
@@ -285,7 +293,7 @@ export default function ControleBancosHoras() {
               rotulos={periodos.map((p) => rotuloPeriodoLocal(p.meses, i18n.language))}
               indice={indice}
               periodicidade={periodoTexto(banco.periodoApuracao)}
-              onIndice={(i) => setPeriodoPorBanco((p) => ({ ...p, [banco.bancoId]: i }))}
+              onIndice={(i) => setMesEscolhido(mesDeReferencia(periodos[i], hoje))}
             />
             <div key={`${banco.bancoId}-${indice}-${secao}`}>
               {secao === 'reajustes' ? (
@@ -354,6 +362,8 @@ export default function ControleBancosHoras() {
                   podeEditar={podeEditar}
                   onReajuste={(mes) => setLancando({ mes })}
                   hoje={hoje}
+                  cobranca={cobranca}
+                  onCobranca={setCobranca}
                 />
               )}
             </div>

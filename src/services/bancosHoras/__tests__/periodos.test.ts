@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { mesAtual, periodosDoBanco, rotuloMes, rotuloPeriodo, situacaoDoMes } from '../periodos';
+import {
+  indiceDoPeriodo,
+  mesAtual,
+  mesDeReferencia,
+  periodosDoBanco,
+  rotuloMes,
+  rotuloPeriodo,
+  situacaoDoMes,
+} from '../periodos';
 
 const trimestral = { inicioVigencia: { mes: 7, ano: 2026 }, periodoApuracao: 3 };
 
@@ -69,5 +77,33 @@ describe('mesAtual', () => {
     // 01/11/2026 01:00 em UTC ainda é 31/10 em Brasília
     expect(mesAtual(new Date('2026-11-01T01:00:00Z'))).toEqual({ mes: 10, ano: 2026 });
     expect(mesAtual(new Date('2026-11-01T04:00:00Z'))).toEqual({ mes: 11, ano: 2026 });
+  });
+});
+
+describe('mês escolhido mantido ao trocar de banco', () => {
+  const hoje = { mes: 12, ano: 2026 };
+  const mensal = { inicioVigencia: { mes: 7, ano: 2026 }, periodoApuracao: 1 };
+
+  it('sem escolha, o período atual (o último)', () => {
+    const periodos = periodosDoBanco(trimestral, hoje);
+    expect(indiceDoPeriodo(periodos, null)).toBe(periodos.length - 1);
+  });
+
+  it('acha no outro banco o período que contém o mês escolhido', () => {
+    expect(indiceDoPeriodo(periodosDoBanco(trimestral, hoje), { mes: 8, ano: 2026 })).toBe(0);
+    expect(indiceDoPeriodo(periodosDoBanco(mensal, hoje), { mes: 8, ano: 2026 })).toBe(1);
+  });
+
+  it('mês antes do início do banco cai no primeiro período; depois do fim, no último', () => {
+    const periodos = periodosDoBanco(trimestral, hoje);
+    expect(indiceDoPeriodo(periodos, { mes: 1, ano: 2025 })).toBe(0);
+    const encerrado = periodosDoBanco({ ...trimestral, fimVigencia: { mes: 9, ano: 2026 } }, hoje);
+    expect(indiceDoPeriodo(encerrado, { mes: 11, ano: 2026 })).toBe(encerrado.length - 1);
+  });
+
+  it('referência é o último mês do período, sem passar do mês atual', () => {
+    const [jul, out] = periodosDoBanco(trimestral, hoje);
+    expect(mesDeReferencia(jul, hoje)).toEqual({ mes: 9, ano: 2026 });
+    expect(mesDeReferencia(out, { mes: 11, ano: 2026 })).toEqual({ mes: 11, ano: 2026 });
   });
 });

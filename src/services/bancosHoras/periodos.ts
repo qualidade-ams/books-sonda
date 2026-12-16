@@ -51,6 +51,25 @@ export function periodosDoBanco(
   return periodos;
 }
 
+/**
+ * Período que contém o mês escolhido, para manter a mesma época ao trocar de banco.
+ * Sem escolha, o atual (o último); mês fora da vigência cai no período mais próximo.
+ */
+export function indiceDoPeriodo(periodos: PeriodoApuracao[], mes: MesAno | null): number {
+  const ultimo = periodos.length - 1;
+  if (!mes || ultimo < 0) return Math.max(ultimo, 0);
+  const alvo = indice(mes);
+  const achado = periodos.findIndex((p) => p.meses.some((m) => indice(m) === alvo));
+  if (achado >= 0) return achado;
+  return alvo < indice(periodos[0].meses[0]) ? 0 : ultimo;
+}
+
+/** Mês que representa o período escolhido: o último dele, sem passar do mês atual */
+export function mesDeReferencia(periodo: PeriodoApuracao, hoje: MesAno): MesAno {
+  const ultimo = periodo.meses[periodo.meses.length - 1];
+  return indice(ultimo) > indice(hoje) ? hoje : ultimo;
+}
+
 /** Fechado vale sobre a data; depois do mês atual, ainda vai começar */
 export function situacaoDoMes(m: MesAno, hoje: MesAno, fechado: boolean): SituacaoMes {
   if (fechado) return 'fechado';
