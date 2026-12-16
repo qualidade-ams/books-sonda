@@ -10,12 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 import {
   Edit,
@@ -25,23 +20,22 @@ import {
   Settings,
   ClipboardPenLine,
   Eye,
-  DollarSign
+  DollarSign,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import ProtectedAction from '@/components/auth/ProtectedAction';
 import { useBookTemplates } from '@/hooks/useBookTemplates';
 
-import type {
-  EmpresaClienteCompleta
-} from '@/types/clientBooks';
+import type { EmpresaClienteCompleta } from '@/types/clientBooks';
 
 interface EmpresasTableProps {
   empresas: EmpresaClienteCompleta[];
   loading: boolean;
   onView?: (empresa: EmpresaClienteCompleta) => void;
-  onEdit: (empresa: EmpresaClienteCompleta) => void;
-  onDelete: (empresa: EmpresaClienteCompleta) => void;
+  /** Ausentes: tela só de consulta (Fase 6), sem Editar e Excluir */
+  onEdit?: (empresa: EmpresaClienteCompleta) => void;
+  onDelete?: (empresa: EmpresaClienteCompleta) => void;
   // Props para filtros da aba Parâmetros Book
   onTabChange?: (tab: 'principais' | 'parametros') => void;
   activeTab?: 'principais' | 'parametros';
@@ -57,11 +51,13 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
   activeTab: externalActiveTab,
 }) => {
   const { getTemplateById, isDefaultTemplate } = useBookTemplates();
-  const [internalActiveTab, setInternalActiveTab] = useState<'principais' | 'parametros'>('principais');
-  
+  const [internalActiveTab, setInternalActiveTab] = useState<'principais' | 'parametros'>(
+    'principais'
+  );
+
   // Usar activeTab externo se fornecido, senão usar interno
   const activeTab = externalActiveTab !== undefined ? externalActiveTab : internalActiveTab;
-  
+
   // Handler para mudança de aba
   const handleTabChange = (value: string) => {
     const newTab = value as 'principais' | 'parametros';
@@ -72,23 +68,23 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
   };
 
   // Filtrar empresas com AMS para a aba de parâmetros
-  const empresasComAms = empresas.filter(empresa => empresa.tem_ams === true);
+  const empresasComAms = empresas.filter((empresa) => empresa.tem_ams === true);
 
   // Função para formatar baseline (horas ou tickets)
   const formatBaseline = (empresa: EmpresaClienteCompleta): string => {
     const tipoCobranca = empresa.tipo_cobranca;
-    
+
     // Se for ticket, usar baseline_tickets_mensal
     if (tipoCobranca === 'ticket') {
       const tickets = empresa.baseline_tickets_mensal;
       if (tickets == null) return '-';
       return tickets.toString();
     }
-    
+
     // Se for banco de horas, usar baseline_horas_mensal
     const baseline = empresa.baseline_horas_mensal;
     if (!baseline) return '-';
-    
+
     // Formatar como HH:MM (sem segundos)
     const baselineStr = baseline.toString();
     if (baselineStr.includes(':')) {
@@ -98,11 +94,11 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
       }
       return baselineStr;
     }
-    
+
     // Converter minutos para HH:MM
     const minutos = parseInt(baselineStr);
     if (isNaN(minutos)) return '-';
-    
+
     const horas = Math.floor(minutos / 60);
     const mins = minutos % 60;
     return `${horas.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`;
@@ -118,25 +114,24 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
     }
   };
 
-
-
   const getStatusBadge = (status: string) => {
     const variants = {
       ativo: 'default',
       inativo: 'destructive',
-      suspenso: 'outline' // Usar outline como base para customizar
+      suspenso: 'outline', // Usar outline como base para customizar
     } as const;
 
     const labels = {
       ativo: 'Ativo',
       inativo: 'Inativo',
-      suspenso: 'Suspenso'
+      suspenso: 'Suspenso',
     };
 
     // Classe customizada para suspenso (bege)
-    const customClass = status === 'suspenso'
-      ? 'bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800'
-      : '';
+    const customClass =
+      status === 'suspenso'
+        ? 'bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800'
+        : '';
 
     return (
       <div className="flex justify-center">
@@ -158,21 +153,21 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
       horas: 'default',
       tickets: 'secondary',
       ambos: 'outline',
-      outros: 'outline'
+      outros: 'outline',
     } as const;
 
     const labels = {
       horas: 'Horas',
       tickets: 'Ticket',
       ambos: 'Ambos',
-      outros: 'Outros'
+      outros: 'Outros',
     };
 
     const customClasses = {
       horas: 'bg-sonda-blue text-white border-sonda-blue hover:bg-sonda-dark-blue',
       tickets: 'bg-sonda-blue text-white border-sonda-blue hover:bg-sonda-dark-blue',
       ambos: 'bg-sonda-blue text-white border-sonda-blue hover:bg-sonda-dark-blue',
-      outros: 'bg-white text-sonda-blue border-sonda-blue hover:bg-blue-50'
+      outros: 'bg-white text-sonda-blue border-sonda-blue hover:bg-blue-50',
     };
 
     return (
@@ -192,12 +187,12 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
 
     const variants = {
       banco_horas: 'default',
-      ticket: 'secondary'
+      ticket: 'secondary',
     } as const;
 
     const labels = {
       banco_horas: 'Banco de Horas',
-      ticket: 'Ticket'
+      ticket: 'Ticket',
     };
 
     return (
@@ -218,7 +213,7 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
         <Badge
           variant={temAms ? 'default' : 'secondary'}
           className={`text-xs px-2 py-1 ${
-            temAms 
+            temAms
               ? 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 dark:bg-primary/20 dark:text-primary-foreground dark:border-primary/30'
               : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700'
           }`}
@@ -235,9 +230,8 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
     const produtoLabels = {
       COMEX: 'Comex',
       FISCAL: 'Fiscal',
-      GALLERY: 'Gallery'
+      GALLERY: 'Gallery',
     };
-
 
     return (
       <div className="flex flex-wrap gap-1">
@@ -262,8 +256,8 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
     // Se não tem AMS, mostrar badge branco com borda e texto azul
     if (!temAms) {
       return (
-        <Badge 
-          variant="outline" 
+        <Badge
+          variant="outline"
           className="text-xs bg-white dark:bg-gray-950 border-blue-500 text-blue-600 dark:text-blue-400"
         >
           Não
@@ -284,8 +278,10 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
 
     // Mapear templates para siglas mais concisas
     const getTemplateDisplayName = (label: string) => {
-      if (label.toLowerCase().includes('português') || label.toLowerCase().includes('portugues')) return 'PT-BR';
-      if (label.toLowerCase().includes('inglês') || label.toLowerCase().includes('ingles')) return 'EN';
+      if (label.toLowerCase().includes('português') || label.toLowerCase().includes('portugues'))
+        return 'PT-BR';
+      if (label.toLowerCase().includes('inglês') || label.toLowerCase().includes('ingles'))
+        return 'EN';
       if (label.toLowerCase().includes('samarco')) return 'SAMARCO';
       if (label.toLowerCase().includes('novo nordisk')) return 'NOVO NORDISK';
       return label; // Para outros templates, manter o nome original
@@ -295,7 +291,7 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
       <div className="flex items-center gap-1">
         <Mail className="h-3 w-3" />
         <Badge
-          variant={isDefaultTemplate(templateId) ? "secondary" : "default"}
+          variant={isDefaultTemplate(templateId) ? 'secondary' : 'default'}
           className="text-xs"
         >
           {getTemplateDisplayName(template.label)}
@@ -323,13 +319,13 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
       <TabsList className="bg-gray-100 p-1 rounded-lg">
-        <TabsTrigger 
+        <TabsTrigger
           value="principais"
           className="data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm text-gray-500 font-medium"
         >
           Informações Principais ({empresas.length})
         </TabsTrigger>
-        <TabsTrigger 
+        <TabsTrigger
           value="parametros"
           className="data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm text-gray-500 font-medium"
         >
@@ -345,10 +341,18 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
               <TableRow>
                 <TableHead className="w-[30%] min-w-[200px]">Nome</TableHead>
                 <TableHead className="w-[8%] min-w-[70px] text-center">Status</TableHead>
-                <TableHead className="w-[8%] min-w-[70px] text-center hidden xl:table-cell">Tem AMS</TableHead>
-                <TableHead className="w-[15%] min-w-[120px] text-center hidden xl:table-cell">Produtos</TableHead>
-                <TableHead className="w-[15%] min-w-[140px] text-center hidden 2xl:table-cell">E-mail Gestor</TableHead>
-                <TableHead className="w-[15%] min-w-[140px] text-center hidden 2xl:table-cell">E-mail Comercial</TableHead>
+                <TableHead className="w-[8%] min-w-[70px] text-center hidden xl:table-cell">
+                  Tem AMS
+                </TableHead>
+                <TableHead className="w-[15%] min-w-[120px] text-center hidden xl:table-cell">
+                  Produtos
+                </TableHead>
+                <TableHead className="w-[15%] min-w-[140px] text-center hidden 2xl:table-cell">
+                  E-mail Gestor
+                </TableHead>
+                <TableHead className="w-[15%] min-w-[140px] text-center hidden 2xl:table-cell">
+                  E-mail Comercial
+                </TableHead>
                 <TableHead className="w-[10%] min-w-[90px] text-center">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -369,13 +373,11 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                                   <Settings className="h-4 w-4 text-sonda-blue" />
                                 </div>
                               </TooltipTrigger>
-                              <TooltipContent 
-                                side="top" 
+                              <TooltipContent
+                                side="top"
                                 className="bg-white border border-gray-200 shadow-lg rounded-md"
                               >
-                                <div className="text-sm text-gray-700">
-                                  Empresa em projeto
-                                </div>
+                                <div className="text-sm text-gray-700">Empresa em projeto</div>
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
@@ -388,8 +390,8 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                                   <ClipboardPenLine className="h-4 w-4 text-sonda-blue hover:text-sonda-dark-blue transition-colors" />
                                 </div>
                               </TooltipTrigger>
-                              <TooltipContent 
-                                side="right" 
+                              <TooltipContent
+                                side="right"
                                 className="max-w-xs p-3 bg-white border border-gray-200 shadow-lg rounded-md"
                               >
                                 <div className="text-sm text-gray-700 whitespace-pre-wrap">
@@ -400,11 +402,15 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                           </TooltipProvider>
                         )}
                       </div>
-                      {empresa.nome_completo && empresa.nome_completo !== empresa.nome_abreviado && (
-                        <span className="text-[9px] sm:text-[10px] text-gray-500 truncate" title={empresa.nome_completo}>
-                          {empresa.nome_completo}
-                        </span>
-                      )}
+                      {empresa.nome_completo &&
+                        empresa.nome_completo !== empresa.nome_abreviado && (
+                          <span
+                            className="text-[9px] sm:text-[10px] text-gray-500 truncate"
+                            title={empresa.nome_completo}
+                          >
+                            {empresa.nome_completo}
+                          </span>
+                        )}
                       {empresa.link_sharepoint && (
                         <a
                           href={empresa.link_sharepoint}
@@ -434,9 +440,7 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="flex">
-                      {getStatusBadge(empresa.status)}
-                    </div>
+                    <div className="flex">{getStatusBadge(empresa.status)}</div>
                   </TableCell>
                   <TableCell className="hidden xl:table-cell">
                     {getAmsBadge(empresa.tem_ams || false)}
@@ -485,28 +489,32 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                           </Button>
                         </ProtectedAction>
                       )}
-                      <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onEdit(empresa)}
-                          className="h-8 w-8 p-0"
-                          title="Editar"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                      </ProtectedAction>
-                      <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onDelete(empresa)}
-                          className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                          title="Excluir"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </ProtectedAction>
+                      {onEdit && (
+                        <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onEdit(empresa)}
+                            className="h-8 w-8 p-0"
+                            title="Editar"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        </ProtectedAction>
+                      )}
+                      {onDelete && (
+                        <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onDelete(empresa)}
+                            className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
+                            title="Excluir"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </ProtectedAction>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -528,11 +536,21 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[25%] min-w-[180px]">Nome</TableHead>
-                  <TableHead className="w-[12%] min-w-[120px] text-center">Tipo de Contrato</TableHead>
-                  <TableHead className="w-[10%] min-w-[100px] text-center">Período Apuração</TableHead>
-                  <TableHead className="w-[10%] min-w-[100px] text-center">Início Vigência</TableHead>
-                  <TableHead className="w-[12%] min-w-[110px] text-center">% Repasse Mensal</TableHead>
-                  <TableHead className="w-[13%] min-w-[130px] text-center">Baseline Mensal</TableHead>
+                  <TableHead className="w-[12%] min-w-[120px] text-center">
+                    Tipo de Contrato
+                  </TableHead>
+                  <TableHead className="w-[10%] min-w-[100px] text-center">
+                    Período Apuração
+                  </TableHead>
+                  <TableHead className="w-[10%] min-w-[100px] text-center">
+                    Início Vigência
+                  </TableHead>
+                  <TableHead className="w-[12%] min-w-[110px] text-center">
+                    % Repasse Mensal
+                  </TableHead>
+                  <TableHead className="w-[13%] min-w-[130px] text-center">
+                    Baseline Mensal
+                  </TableHead>
                   <TableHead className="w-[10%] min-w-[90px] text-center">Ações</TableHead>
                 </TableRow>
               </TableHeader>
@@ -553,13 +571,11 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                                     <Settings className="h-4 w-4 text-sonda-blue" />
                                   </div>
                                 </TooltipTrigger>
-                                <TooltipContent 
-                                  side="top" 
+                                <TooltipContent
+                                  side="top"
                                   className="bg-white border border-gray-200 shadow-lg rounded-md"
                                 >
-                                  <div className="text-sm text-gray-700">
-                                    Empresa em projeto
-                                  </div>
+                                  <div className="text-sm text-gray-700">Empresa em projeto</div>
                                 </TooltipContent>
                               </Tooltip>
                             </TooltipProvider>
@@ -572,8 +588,8 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                                     <DollarSign className="h-4 w-4 text-orange-600" />
                                   </div>
                                 </TooltipTrigger>
-                                <TooltipContent 
-                                  side="top" 
+                                <TooltipContent
+                                  side="top"
                                   className="bg-white border border-gray-200 shadow-lg rounded-md"
                                 >
                                   <div className="text-sm text-gray-700">
@@ -584,11 +600,15 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                             </TooltipProvider>
                           )}
                         </div>
-                        {empresa.nome_completo && empresa.nome_completo !== empresa.nome_abreviado && (
-                          <span className="text-[9px] sm:text-[10px] text-gray-500 truncate" title={empresa.nome_completo}>
-                            {empresa.nome_completo}
-                          </span>
-                        )}
+                        {empresa.nome_completo &&
+                          empresa.nome_completo !== empresa.nome_abreviado && (
+                            <span
+                              className="text-[9px] sm:text-[10px] text-gray-500 truncate"
+                              title={empresa.nome_completo}
+                            >
+                              {empresa.nome_completo}
+                            </span>
+                          )}
                         {empresa.link_sharepoint && (
                           <a
                             href={empresa.link_sharepoint}
@@ -603,12 +623,12 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>
-                      {getTipoContratoBadge(empresa.tipo_contrato)}
-                    </TableCell>
+                    <TableCell>{getTipoContratoBadge(empresa.tipo_contrato)}</TableCell>
                     <TableCell className="text-center">
                       <span className="text-sm">
-                        {empresa.periodo_apuracao ? `${empresa.periodo_apuracao} ${empresa.periodo_apuracao === 1 ? 'mês' : 'meses'}` : '-'}
+                        {empresa.periodo_apuracao
+                          ? `${empresa.periodo_apuracao} ${empresa.periodo_apuracao === 1 ? 'mês' : 'meses'}`
+                          : '-'}
                       </span>
                     </TableCell>
                     <TableCell className="text-center">
@@ -618,13 +638,13 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                     </TableCell>
                     <TableCell className="text-center">
                       <span className="text-sm font-medium">
-                        {empresa.percentual_repasse_mensal != null ? `${empresa.percentual_repasse_mensal}%` : '-'}
+                        {empresa.percentual_repasse_mensal != null
+                          ? `${empresa.percentual_repasse_mensal}%`
+                          : '-'}
                       </span>
                     </TableCell>
                     <TableCell className="text-center">
-                      <span className="text-sm font-mono">
-                        {formatBaseline(empresa)}
-                      </span>
+                      <span className="text-sm font-mono">{formatBaseline(empresa)}</span>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
@@ -641,28 +661,32 @@ const EmpresasTable: React.FC<EmpresasTableProps> = ({
                             </Button>
                           </ProtectedAction>
                         )}
-                        <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onEdit(empresa)}
-                            className="h-8 w-8 p-0"
-                            title="Editar"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        </ProtectedAction>
-                        <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onDelete(empresa)}
-                            className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
-                            title="Excluir"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </ProtectedAction>
+                        {onEdit && (
+                          <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => onEdit(empresa)}
+                              className="h-8 w-8 p-0"
+                              title="Editar"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </ProtectedAction>
+                        )}
+                        {onDelete && (
+                          <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => onDelete(empresa)}
+                              className="h-8 w-8 p-0 text-red-600 hover:text-red-800"
+                              title="Excluir"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </ProtectedAction>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

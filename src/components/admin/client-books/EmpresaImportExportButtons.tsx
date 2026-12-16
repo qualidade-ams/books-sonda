@@ -21,7 +21,7 @@ import {
   FileText,
   ChevronDown,
   AlertCircle,
-  CheckCircle
+  CheckCircle,
 } from 'lucide-react';
 import { EmpresaClienteCompleta } from '@/types/clientBooks';
 import { exportEmpresasToExcel, exportEmpresasToPDF } from '@/utils/empresasExportUtils';
@@ -32,12 +32,15 @@ interface EmpresaImportExportButtonsProps {
   empresas: EmpresaClienteCompleta[];
   onImportComplete?: () => void;
   isImporting?: boolean;
+  /** Fase 6: a tela atual é só consulta; a importação é feita na tela nova de Empresas */
+  soExportar?: boolean;
 }
 
 export function EmpresaImportExportButtons({
   empresas,
   onImportComplete,
-  isImporting = false
+  isImporting = false,
+  soExportar = false,
 }: EmpresaImportExportButtonsProps) {
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [updateExisting, setUpdateExisting] = useState(false); // NOVO: Estado para controlar modo de atualização
@@ -130,7 +133,6 @@ export function EmpresaImportExportButtons({
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
-
     } catch (error) {
       toast.error(`Erro ao processar arquivo: ${error}`);
       console.error('Erro na importação:', error);
@@ -153,8 +155,6 @@ export function EmpresaImportExportButtons({
     setShowImportDialog(false);
   };
 
-
-
   const closeImportDialog = () => {
     clearPreview();
     setShowImportDialog(false);
@@ -163,7 +163,7 @@ export function EmpresaImportExportButtons({
   const renderImportContent = () => {
     if (importResult) {
       const hasUpdates = importResult.updatedCount && importResult.updatedCount > 0;
-      
+
       return (
         <div className="space-y-4">
           <div className="flex items-center gap-2">
@@ -216,15 +216,16 @@ export function EmpresaImportExportButtons({
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => {
-              clearPreview();
-              // Não fechar o dialog para permitir nova importação
-            }}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                clearPreview();
+                // Não fechar o dialog para permitir nova importação
+              }}
+            >
               Nova Importação
             </Button>
-            <Button onClick={closeImportDialog}>
-              Fechar
-            </Button>
+            <Button onClick={closeImportDialog}>Fechar</Button>
           </div>
         </div>
       );
@@ -232,7 +233,7 @@ export function EmpresaImportExportButtons({
 
     if (preview) {
       const hasDuplicates = preview.duplicates && preview.duplicates.length > 0;
-      
+
       return (
         <div className="space-y-4">
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -250,12 +251,14 @@ export function EmpresaImportExportButtons({
                 <AlertCircle className="h-5 w-5 text-orange-600 mt-0.5" />
                 <div className="flex-1">
                   <h4 className="font-medium text-orange-900 mb-1">
-                    {preview.duplicates.length} {preview.duplicates.length === 1 ? 'empresa já existe' : 'empresas já existem'} no sistema
+                    {preview.duplicates.length}{' '}
+                    {preview.duplicates.length === 1 ? 'empresa já existe' : 'empresas já existem'}{' '}
+                    no sistema
                   </h4>
                   <p className="text-sm text-orange-800 mb-3">
                     Você pode optar por atualizar os dados dessas empresas ou apenas criar as novas.
                   </p>
-                  
+
                   {/* Lista de duplicatas (máximo 5) */}
                   <div className="bg-white rounded p-2 mb-3 max-h-24 overflow-y-auto">
                     {preview.duplicates.slice(0, 5).map((dup, index) => (
@@ -265,7 +268,8 @@ export function EmpresaImportExportButtons({
                     ))}
                     {preview.duplicates.length > 5 && (
                       <div className="text-xs text-gray-500 py-1">
-                        ... e mais {preview.duplicates.length - 5} {preview.duplicates.length - 5 === 1 ? 'empresa' : 'empresas'}
+                        ... e mais {preview.duplicates.length - 5}{' '}
+                        {preview.duplicates.length - 5 === 1 ? 'empresa' : 'empresas'}
                       </div>
                     )}
                   </div>
@@ -282,7 +286,7 @@ export function EmpresaImportExportButtons({
                       Atualizar empresas existentes com os dados do Excel
                     </span>
                   </label>
-                  
+
                   {updateExisting && (
                     <p className="text-xs text-orange-700 mt-2 ml-6">
                       ⚠️ Os dados atuais dessas empresas serão sobrescritos pelos dados do Excel.
@@ -317,11 +321,11 @@ export function EmpresaImportExportButtons({
               onClick={handleImport}
               disabled={isLoading || !preview.isValid || preview.data.length === 0}
             >
-              {isLoading ? 'Importando...' : (
-                hasDuplicates && updateExisting
+              {isLoading
+                ? 'Importando...'
+                : hasDuplicates && updateExisting
                   ? `Importar e Atualizar ${preview.data.length} empresas`
-                  : `Importar ${preview.data.length - (preview.duplicates?.length || 0)} empresas`
-              )}
+                  : `Importar ${preview.data.length - (preview.duplicates?.length || 0)} empresas`}
             </Button>
           </div>
         </div>
@@ -362,26 +366,28 @@ export function EmpresaImportExportButtons({
         </DropdownMenu>
 
         {/* Botão de Importação */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" disabled={isImporting || isLoading}>
-              <Upload className="h-4 w-4 mr-2" />
-              {isImporting || isLoading ? 'Importando...' : 'Importar'}
-              <ChevronDown className="h-4 w-4 ml-2" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={handleDownloadTemplate}>
-              <FileSpreadsheet className="mr-2 h-4 w-4" />
-              Baixar Template Excel
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleImportClick}>
-              <Upload className="mr-2 h-4 w-4" />
-              Importar do Excel
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {!soExportar && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" disabled={isImporting || isLoading}>
+                <Upload className="h-4 w-4 mr-2" />
+                {isImporting || isLoading ? 'Importando...' : 'Importar'}
+                <ChevronDown className="h-4 w-4 ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleDownloadTemplate}>
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                Baixar Template Excel
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleImportClick}>
+                <Upload className="mr-2 h-4 w-4" />
+                Importar do Excel
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
 
       {/* Input de arquivo oculto */}
@@ -400,11 +406,10 @@ export function EmpresaImportExportButtons({
             <DialogTitle>Importação de Empresas via Excel</DialogTitle>
             <DialogDescription>
               {importResult
-                ? "Resultado da importação"
+                ? 'Resultado da importação'
                 : preview
-                  ? "Revise os dados antes de confirmar a importação"
-                  : "Processando arquivo Excel..."
-              }
+                  ? 'Revise os dados antes de confirmar a importação'
+                  : 'Processando arquivo Excel...'}
             </DialogDescription>
           </DialogHeader>
 

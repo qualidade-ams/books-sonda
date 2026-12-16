@@ -1,52 +1,37 @@
 import { renderHook } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { useAberturaPeloLink } from '../useAberturaPeloLink';
 
-const EMPRESAS = [{ id: 'e1' }, { id: 'e2' }];
-const editar = vi.fn();
-const nova = vi.fn();
-
-const abrir = (rota: string, carregando = false) => {
+// Desde a virada (Fase 6, B6) a tela atual é só consulta: os links antigos dela abrem a tela nova
+const abrir = (rota: string) => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[rota]}>{children}</MemoryRouter>
   );
   return renderHook(
-    ({ carregando: c }) => {
-      useAberturaPeloLink(EMPRESAS, c, { editar, nova });
+    () => {
+      useAberturaPeloLink();
       return useLocation();
     },
-    { wrapper, initialProps: { carregando } }
+    { wrapper }
   );
 };
 
 describe('useAberturaPeloLink', () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it('?editar= abre a edição da empresa depois de carregar, e sai do endereço', () => {
-    const { result, rerender } = abrir('/admin/empresas-clientes?editar=e2', true);
-    expect(editar).not.toHaveBeenCalled();
-    rerender({ carregando: false });
-    expect(editar).toHaveBeenCalledWith({ id: 'e2' });
+  it('?editar=<id> abre a empresa na tela nova, sem voltar para o link antigo', () => {
+    const { result } = abrir('/admin/empresas-clientes?editar=e2');
+    expect(result.current.pathname).toBe('/admin/empresas/e2');
     expect(result.current.search).toBe('');
   });
 
-  it('?nova=1 abre o cadastro de uma empresa', () => {
+  it('?nova=1 abre a tela nova, onde se cria a empresa', () => {
     const { result } = abrir('/admin/empresas-clientes?nova=1');
-    expect(nova).toHaveBeenCalledTimes(1);
-    expect(result.current.search).toBe('');
+    expect(result.current.pathname).toBe('/admin/empresas');
   });
 
-  it('empresa que não está na lista: não abre nada, só limpa o endereço', () => {
-    const { result } = abrir('/admin/empresas-clientes?editar=outra');
-    expect(editar).not.toHaveBeenCalled();
-    expect(result.current.search).toBe('');
-  });
-
-  it('sem parâmetro, nada acontece', () => {
-    abrir('/admin/empresas-clientes');
-    expect(editar).not.toHaveBeenCalled();
-    expect(nova).not.toHaveBeenCalled();
+  it('sem parâmetro, fica na tela atual', () => {
+    const { result } = abrir('/admin/empresas-clientes');
+    expect(result.current.pathname).toBe('/admin/empresas-clientes');
   });
 });

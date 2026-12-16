@@ -1,6 +1,9 @@
+// Cadastro de Empresas atual. Desde a virada (Fase 6, B6) é só consulta: o cadastro é feito na
+// tela Empresas (/admin/empresas) e esta tabela acompanha pela sincronização.
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  Plus,
+  Info,
   Filter,
   Search,
   ChevronLeft,
@@ -25,17 +28,7 @@ import {
 } from '@/components/ui/select';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 import { useEmpresas } from '@/hooks/useEmpresas';
@@ -49,7 +42,6 @@ import {
   EmpresaImportExportButtons,
 } from '@/components/admin/client-books';
 import ProtectedAction from '@/components/auth/ProtectedAction';
-import { toast } from 'sonner';
 import type {
   EmpresaFormData,
   EmpresaFiltros,
@@ -65,11 +57,8 @@ const EmpresasClientes = () => {
     // Por padrão, mostrar todos os status
   });
 
-  // Estados para modais
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
+  // Só consulta: o único modal é o de visualização
   const [showViewModal, setShowViewModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
   const [buscaLocal, setBuscaLocal] = useState(filtros.busca || '');
@@ -106,19 +95,10 @@ const EmpresasClientes = () => {
   }, [filtros.busca]);
 
   // Hooks
-  const {
-    empresas,
-    isLoading,
-    isCreating,
-    isUpdating,
-    isDeleting,
+  const { empresas, isLoading } = useEmpresas(filtros);
 
-    criarEmpresa,
-    atualizarEmpresa,
-    deletarEmpresa,
-
-    forceRefresh,
-  } = useEmpresas(filtros);
+  // Links antigos (?editar=<id>, ?nova=1) abrem a tela nova
+  useAberturaPeloLink();
 
   // Garantir que empresas é sempre um array
   const empresasArray = Array.isArray(empresas) ? empresas : [];
@@ -303,55 +283,12 @@ const EmpresasClientes = () => {
     setCurrentPage(1);
   };
 
-  // Handler para refresh após importação
-  const handleImportComplete = async () => {
-    // Forçar refresh da lista de empresas após importação
-    await forceRefresh();
-    toast.success('Lista de empresas atualizada!');
-  };
-
-  // Handlers para ações
-  const handleCreate = async (data: EmpresaFormData) => {
-    await criarEmpresa(data);
-    setShowCreateModal(false);
-  };
-
   const handleView = (empresa: EmpresaClienteCompleta) => {
     setSelectedEmpresa(empresa);
     setShowViewModal(true);
   };
 
-  const handleEdit = (empresa: EmpresaClienteCompleta) => {
-    setSelectedEmpresa(empresa);
-    setShowEditModal(true);
-  };
-
-  // Vindo da tela nova de Empresas: abre a empresa em edição (?editar=) ou o cadastro (?nova=1)
-  useAberturaPeloLink(empresas, isLoading, {
-    editar: handleEdit,
-    nova: () => setShowCreateModal(true),
-  });
-
-  const handleUpdate = async (data: EmpresaFormData) => {
-    if (!selectedEmpresa) return;
-    await atualizarEmpresa(selectedEmpresa.id, data);
-    setShowEditModal(false);
-    setSelectedEmpresa(null);
-  };
-
-  const handleDelete = (empresa: EmpresaClienteCompleta) => {
-    setSelectedEmpresa(empresa);
-    setShowDeleteModal(true);
-  };
-
-  const confirmDelete = async () => {
-    if (!selectedEmpresa) return;
-    await deletarEmpresa(selectedEmpresa.id);
-    setShowDeleteModal(false);
-    setSelectedEmpresa(null);
-  };
-
-  // Preparar dados iniciais para edição
+  // Dados do formulário de visualização
   const getInitialDataForEdit = (empresa: EmpresaClienteCompleta): Partial<EmpresaFormData> => {
     // Converter inicio_vigencia (DATE) para formato MM/YYYY
     // IMPORTANTE: Usar UTC para evitar problemas de timezone
@@ -440,30 +377,25 @@ const EmpresasClientes = () => {
             <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white">
               Cadastro de Empresas
             </h1>
-            <p className="text-gray-600 dark:text-gray-400">
-              Gerencie empresas clientes e seus dados
-            </p>
+            <p className="text-gray-600 dark:text-gray-400">Consulta das empresas clientes</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
             <ProtectedAction screenKey="empresas_clientes" requiredLevel="view">
-              <EmpresaImportExportButtons
-                empresas={empresasArray}
-                onImportComplete={handleImportComplete}
-              />
-            </ProtectedAction>
-            <ProtectedAction screenKey="empresas_clientes" requiredLevel="edit">
-              <Button
-                onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-2 text-sm"
-                size="sm"
-              >
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Nova Empresa</span>
-                <span className="sm:hidden">Nova</span>
-              </Button>
+              <EmpresaImportExportButtons empresas={empresasArray} soExportar />
             </ProtectedAction>
           </div>
         </div>
+
+        <Alert>
+          <Info className="h-4 w-4" />
+          <AlertDescription>
+            Esta tela é só para consulta. O cadastro de empresas agora é feito em{' '}
+            <Link to="/admin/empresas" className="font-medium text-sonda-blue underline">
+              Empresas
+            </Link>
+            .
+          </AlertDescription>
+        </Alert>
 
         {/* Estatísticas */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
@@ -810,8 +742,6 @@ const EmpresasClientes = () => {
               empresas={paginatedData.items}
               loading={isLoading}
               onView={handleView}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
               onTabChange={handleTabChange}
               activeTab={activeTab}
             />
@@ -881,27 +811,6 @@ const EmpresasClientes = () => {
           </CardContent>
         </Card>
 
-        {/* Modal de Criação */}
-        <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-xl font-semibold text-sonda-blue">
-                Nova Empresa
-              </DialogTitle>
-              <p className="text-sm text-gray-500">
-                Preencha os dados para cadastrar um novo cliente
-              </p>
-            </DialogHeader>
-            <EmpresaForm
-              mode="create"
-              grupos={grupos}
-              onSubmit={handleCreate}
-              onCancel={() => setShowCreateModal(false)}
-              isLoading={isCreating}
-            />
-          </DialogContent>
-        </Dialog>
-
         {/* Modal de Visualização */}
         <Dialog open={showViewModal} onOpenChange={setShowViewModal}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -927,54 +836,6 @@ const EmpresasClientes = () => {
             )}
           </DialogContent>
         </Dialog>
-
-        {/* Modal de Edição */}
-        <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-xl font-semibold text-sonda-blue">
-                Editar Empresa
-              </DialogTitle>
-            </DialogHeader>
-            {selectedEmpresa && (
-              <EmpresaForm
-                mode="edit"
-                empresaId={selectedEmpresa.id}
-                initialData={getInitialDataForEdit(selectedEmpresa)}
-                grupos={grupos}
-                onSubmit={handleUpdate}
-                onCancel={() => {
-                  setShowEditModal(false);
-                  setSelectedEmpresa(null);
-                }}
-                isLoading={isUpdating}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
-
-        {/* Modal de Confirmação de Exclusão */}
-        <AlertDialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Confirmar Exclusão</AlertDialogTitle>
-              <AlertDialogDescription>
-                Tem certeza que deseja excluir a empresa "{selectedEmpresa?.nome_completo}"? Esta
-                ação não pode ser desfeita.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={confirmDelete}
-                disabled={isDeleting}
-                className="bg-red-600 hover:bg-red-700"
-              >
-                {isDeleting ? 'Excluindo...' : 'Excluir'}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </div>
     </AdminLayout>
   );
