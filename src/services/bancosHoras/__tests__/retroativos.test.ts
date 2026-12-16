@@ -157,6 +157,47 @@ describe('detectarRetroativosEmpresa', () => {
     expect(r.registrados[0].itens).toEqual([]);
   });
 
+  it('banco de horas: ticket que mudou de banco não conta (D-02); só as horas entram', async () => {
+    // O ticket t1 estava no fechamento e saiu do banco (foi para outro); as horas não mudaram
+    const m = motor({ 8: [item('a1', 60), item('a2', 30)] });
+    const r = repo();
+    vi.mocked(r.itensDoFechamento).mockResolvedValue([
+      { fechamentoId: 'f-ago', tipo: 'apontamento', itemId: 'a1', minutos: 60, tickets: 0 },
+      { fechamentoId: 'f-ago', tipo: 'apontamento', itemId: 'a2', minutos: 30, tickets: 0 },
+      { fechamentoId: 'f-ago', tipo: 'ticket', itemId: 't1', minutos: 0, tickets: 1 },
+    ]);
+    await detectarRetroativosEmpresa(m, r, 'e1', SET);
+
+    expect(r.registrados[0]).toMatchObject({
+      consumo_antes_minutos: 90,
+      consumo_depois_minutos: 90,
+      consumo_antes_tickets: 0,
+      consumo_depois_tickets: 0,
+      itens: [],
+    });
+  });
+
+  it.each(['tickets', 'ambos'] as const)(
+    'banco de %s: só os tickets contam; as horas dos chamados não (D-02)',
+    async (tipoContrato) => {
+      // a3 (45 min) e o ticket t2 chegaram depois do fechamento
+      const m = motor({
+        8: [item('a1', 60), item('a2', 30), item('a3', 45), item('t2', 0, 'ticket')],
+      });
+      vi.mocked(m.bancos).mockResolvedValue([banco({ tipoContrato })]);
+      const r = repo();
+      await detectarRetroativosEmpresa(m, r, 'e1', SET);
+
+      expect(r.registrados[0]).toMatchObject({
+        consumo_antes_minutos: 0,
+        consumo_depois_minutos: 0,
+        consumo_antes_tickets: 0,
+        consumo_depois_tickets: 1,
+        itens: [{ tipo: 'ticket', item_id: 't2', minutos: 0, tickets: 1 }],
+      });
+    }
+  );
+
   it('o mês da transição fica de fora: os itens dele são os do legado', async () => {
     const m = motor({ 7: [item('x', 999)], 8: [item('a1', 60), item('a2', 30)] });
     const r = repo();

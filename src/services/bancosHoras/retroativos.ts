@@ -89,6 +89,18 @@ export function diferencaDosItens(
 const soma = (itens: ItemRetroativo[], campo: 'minutos' | 'tickets') =>
   itens.reduce((s, i) => s + i[campo], 0);
 
+/**
+ * Só o que conta no banco (D-02): banco de horas, as horas dos apontamentos; banco de
+ * tickets ou "ambos", os tickets. Sem isso, um ticket que muda de banco num contrato de
+ * horas vira retroativo sem mudar nada no saldo.
+ */
+function soQueConta(itens: ItemRetroativo[], tipoContrato: string): ItemRetroativo[] {
+  const horas = tipoContrato === 'horas';
+  return itens
+    .map((i) => ({ ...i, minutos: horas ? i.minutos : 0, tickets: horas ? 0 : i.tickets }))
+    .filter((i) => i.minutos !== 0 || i.tickets !== 0);
+}
+
 /** Devolve quantos bancos e meses foram enviados para a função do banco */
 export async function detectarRetroativosEmpresa(
   motor: RepositorioFechamento,
@@ -138,13 +150,20 @@ export async function detectarRetroativosEmpresa(
     );
 
     for (const f of doMes) {
-      const antes = itens.filter((i) => i.fechamentoId === f.id);
-      const depois: ItemRetroativo[] = (agora.get(f.bancoId) ?? []).map((i) => ({
-        tipo: i.fonte as Fonte,
-        itemId: i.itemId,
-        minutos: i.minutos,
-        tickets: i.tickets,
-      }));
+      const tipoContrato = porId.get(f.bancoId)?.tipoContrato ?? 'horas';
+      const antes = soQueConta(
+        itens.filter((i) => i.fechamentoId === f.id),
+        tipoContrato
+      );
+      const depois = soQueConta(
+        (agora.get(f.bancoId) ?? []).map((i) => ({
+          tipo: i.fonte as Fonte,
+          itemId: i.itemId,
+          minutos: i.minutos,
+          tickets: i.tickets,
+        })),
+        tipoContrato
+      );
       await repo.registrar({
         banco_id: f.bancoId,
         ano: mes.ano,

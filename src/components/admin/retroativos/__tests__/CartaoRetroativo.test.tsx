@@ -71,13 +71,46 @@ describe('CartaoRetroativo', () => {
     expect(screen.getByText('ALFA')).toBeInTheDocument();
     expect(screen.getByText(/BANCO COMEX/)).toBeInTheDocument();
     expect(screen.getByText(/Set\/2026/)).toBeInTheDocument();
+    // Um apontamento e um ticket: cada um contado com o próprio nome
     expect(
-      screen.getByText(/apontamentosRetroativos.cartao.apontamentos.varios \{"n":2\}/)
+      screen.getByText(
+        /apontamentosRetroativos.cartao.apontamentos.um \{"n":1\} · apontamentosRetroativos.cartao.ticketsN.um \{"n":1\}/
+      )
     ).toBeInTheDocument();
     expect(screen.getByText('10:00')).toBeInTheDocument();
     expect(screen.getByText('11:00')).toBeInTheDocument();
     expect(screen.getByText('+01:00')).toBeInTheDocument();
     expect(screen.getByText('apontamentosRetroativos.situacoes.pendente')).toBeInTheDocument();
+  });
+
+  it('só tickets: o cabeçalho não fala em apontamento e 1 ou −1 fica no singular', () => {
+    renderizar(
+      <CartaoRetroativo
+        {...props}
+        retroativo={{
+          ...RETROATIVO,
+          consumoAntesMinutos: 0,
+          consumoDepoisMinutos: 0,
+          consumoAntesTickets: 1,
+          consumoDepoisTickets: 0,
+          itens: [item('3', { tipo: 'ticket', minutos: 0, tickets: -1 })],
+        }}
+      />
+    );
+    expect(
+      screen.getByText(/Set\/2026 · apontamentosRetroativos.cartao.ticketsN.um \{"n":1\} · /)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/cartao.apontamentos\./)).not.toBeInTheDocument();
+    // No fechamento: 1 ticket
+    expect(
+      screen.getByText('apontamentosRetroativos.cartao.ticketsN.um {"n":1}')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('apontamentosRetroativos.cartao.ticketsN.varios {"n":0}')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('apontamentosRetroativos.cartao.ticketsN.um {"n":-1}')
+    ).toBeInTheDocument();
   });
 
   it('quem edita aprova ou descarta o pendente; quem só vê, não', () => {
@@ -115,7 +148,9 @@ describe('CartaoRetroativo', () => {
     expect(tabela.getAllByText('Ana Souza')).toHaveLength(2);
     expect(tabela.getAllByText('10/09/2026')).toHaveLength(2);
     expect(tabela.getByText('01:00')).toBeInTheDocument();
-    expect(tabela.getByText('apontamentosRetroativos.cartao.ticketsN {"n":1}')).toBeInTheDocument();
+    expect(
+      tabela.getByText('apontamentosRetroativos.cartao.ticketsN.um {"n":1}')
+    ).toBeInTheDocument();
     expect(tabela.getByText(/apontamentosRetroativos.avisadoEm/)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /apontamentosRetroativos.cartao.verNoControle/ })
