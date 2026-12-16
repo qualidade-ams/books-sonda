@@ -17,6 +17,10 @@ const avisos = {
     erroEditarVigencia: 'Erro ao corrigir a vigência',
     vigenciaExcluida: 'Vigência excluída',
     erroExcluirVigencia: 'Erro ao excluir a vigência',
+    escopoEncerrado: 'Escopo encerrado',
+    erroEncerrarEscopo: 'Erro ao encerrar o escopo',
+    escopoReaberto: 'Nova vigência do escopo registrada',
+    erroReabrirEscopo: 'Erro ao registrar a nova vigência do escopo',
   },
   catalogo: {
     solucaoSalva: 'Solução salva',

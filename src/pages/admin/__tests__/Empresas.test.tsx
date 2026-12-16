@@ -160,6 +160,7 @@ const BANCO_PADRAO = {
   consomeOutrosBancos: false,
   filtroIc: null,
   escopo: [],
+  vigenciasEscopo: [],
   baselines: [],
   repasses: [],
   atualizadoEm: '2026-10-22T12:00:00Z',

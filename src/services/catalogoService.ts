@@ -342,13 +342,14 @@ export class CatalogoService {
     return { provisorioInativado: inativados.length > 0 };
   }
 
-  /** Bancos ativos que alcançam cada produto ou módulo (avisos de inativação) */
+  /** Bancos ativos que alcançam cada produto ou módulo em aberto (avisos de inativação) */
   async usosEmBancos(): Promise<UsoEmBanco[]> {
     const { data, error } = await this.cliente
       .from('bancos_horas_escopo')
       .select(
         'produto_id, modulo_id, bancos_horas!inner(id, nome, ativo, empresas(nome_abreviado))'
-      );
+      )
+      .is('fim_vigencia', null);
     if (error) throw falha('carregar os bancos que usam o catálogo', error);
     return data
       .filter((e) => e.bancos_horas.ativo)

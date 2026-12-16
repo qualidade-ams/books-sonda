@@ -1675,8 +1675,11 @@ export type Database = {
           banco_id: string
           created_at: string
           created_by: string | null
+          fim_vigencia: string | null
           id: string
+          inicio_vigencia: string | null
           modulo_id: string | null
+          motivo_encerramento: string | null
           produto_id: string
           updated_at: string
           updated_by: string | null
@@ -1685,8 +1688,11 @@ export type Database = {
           banco_id: string
           created_at?: string
           created_by?: string | null
+          fim_vigencia?: string | null
           id?: string
+          inicio_vigencia?: string | null
           modulo_id?: string | null
+          motivo_encerramento?: string | null
           produto_id: string
           updated_at?: string
           updated_by?: string | null
@@ -1695,8 +1701,11 @@ export type Database = {
           banco_id?: string
           created_at?: string
           created_by?: string | null
+          fim_vigencia?: string | null
           id?: string
+          inicio_vigencia?: string | null
           modulo_id?: string | null
+          motivo_encerramento?: string | null
           produto_id?: string
           updated_at?: string
           updated_by?: string | null
@@ -6841,6 +6850,16 @@ export type Database = {
           p_tipo: string
           p_valores: Json
           p_vigencia_id: string
+        }
+        Returns: undefined
+      }
+      bancos_horas_escopo_encerrar: {
+        Args: {
+          p_banco_id: string
+          p_modulo_id: string
+          p_motivo: string
+          p_produto_id: string
+          p_ultimo_mes: string
         }
         Returns: undefined
       }

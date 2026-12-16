@@ -98,6 +98,8 @@ const erros = {
     registrarAVigencia: 'Could not register the validity period: {{detalhe}}',
     corrigirAVigencia: 'Could not correct the validity period: {{detalhe}}',
     excluirAVigencia: 'Could not delete the validity period: {{detalhe}}',
+    encerrarOItemDoEscopo: 'Could not end the scope item: {{detalhe}}',
+    incluirAVigenciaDoEscopo: 'Could not add the scope validity period: {{detalhe}}',
     reordenarOsBancos: 'Could not reorder the banks: {{detalhe}}',
     reordenarOsProdutos: 'Could not reorder the products: {{detalhe}}',
     salvarAmsEProjetos: 'Could not save AMS and projects: {{detalhe}}',

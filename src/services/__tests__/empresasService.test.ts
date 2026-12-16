@@ -599,7 +599,11 @@ describe('EmpresasService.bancosQueCobremSolucoes', () => {
         empresa_id: 'e1',
         nome: 'Banco Fiscal',
         ativo: true,
-        bancos_horas_escopo: escopo('FISCAIS'),
+        // O COMEX saiu deste banco: item encerrado não conta
+        bancos_horas_escopo: [
+          ...escopo('FISCAIS'),
+          { fim_vigencia: '2026-06-01', produtos: { solucoes: { codigo: 'COMEX' } } },
+        ],
       },
       {
         empresa_id: 'e1',

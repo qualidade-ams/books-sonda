@@ -8,6 +8,8 @@ import {
   novoBanco,
   paraMes,
   parametrosDoBanco,
+  selecaoAposEncerrar,
+  selecaoAposNovaVigencia,
   selecaoDoEscopo,
   vigente,
 } from '../bancosTela';
@@ -38,6 +40,7 @@ const banco = (id: string, extra: Partial<BancoCadastro> = {}): BancoCadastro =>
   consomeOutrosBancos: false,
   filtroIc: null,
   escopo: [],
+  vigenciasEscopo: [],
   baselines: [],
   repasses: [],
   ...autoria,
@@ -83,6 +86,35 @@ describe('escopo e seleção', () => {
     const selecao = selecaoDoEscopo(escopo);
     expect(selecao).toEqual({ ce: 'todos', fci: ['m1', 'm2'] });
     expect(escopoDaSelecao({ ...selecao, vazio: [] })).toEqual(escopo);
+  });
+});
+
+describe('seleção depois de encerrar ou reabrir um item do escopo', () => {
+  const ativos = ['m1', 'm2', 'm3'];
+
+  it('encerrar o produto inteiro tira o produto da seleção', () => {
+    expect(selecaoAposEncerrar({ ce: 'todos', x: ['a'] }, 'ce', null, ativos)).toEqual({
+      x: ['a'],
+    });
+  });
+
+  it('encerrar um módulo de produto inteiro deixa os outros módulos ativos', () => {
+    expect(selecaoAposEncerrar({ ce: 'todos' }, 'ce', 'm2', ativos)).toEqual({
+      ce: ['m1', 'm3'],
+    });
+    expect(selecaoAposEncerrar({ ce: 'todos' }, 'ce', 'm1', ['m1'])).toEqual({});
+  });
+
+  it('encerrar um módulo da lista tira só ele (e o produto, se era o último)', () => {
+    expect(selecaoAposEncerrar({ ce: ['m1', 'm2'] }, 'ce', 'm1', ativos)).toEqual({ ce: ['m2'] });
+    expect(selecaoAposEncerrar({ ce: ['m1'] }, 'ce', 'm1', ativos)).toEqual({});
+  });
+
+  it('nova vigência volta o item para a seleção', () => {
+    expect(selecaoAposNovaVigencia({}, 'ce', null)).toEqual({ ce: 'todos' });
+    expect(selecaoAposNovaVigencia({ ce: ['m1'] }, 'ce', 'm2')).toEqual({ ce: ['m1', 'm2'] });
+    expect(selecaoAposNovaVigencia({ ce: 'todos' }, 'ce', 'm2')).toEqual({ ce: 'todos' });
+    expect(selecaoAposNovaVigencia({ ce: ['m1'] }, 'ce', 'm1')).toEqual({ ce: ['m1'] });
   });
 });
 

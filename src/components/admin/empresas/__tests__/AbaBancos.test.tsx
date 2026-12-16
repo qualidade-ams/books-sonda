@@ -37,6 +37,7 @@ const banco = (id: string, extra: Partial<BancoCadastro> = {}): BancoCadastro =>
   consomeOutrosBancos: false,
   filtroIc: null,
   escopo: [],
+  vigenciasEscopo: [],
   baselines: [
     {
       id: 'b1',

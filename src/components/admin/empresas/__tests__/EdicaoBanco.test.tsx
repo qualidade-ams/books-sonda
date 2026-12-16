@@ -84,6 +84,7 @@ const banco = (id: string, extra: Partial<BancoCadastro> = {}): BancoCadastro =>
   consomeOutrosBancos: false,
   filtroIc: null,
   escopo: [],
+  vigenciasEscopo: [],
   baselines: [
     {
       id: 'v1',
@@ -127,6 +128,8 @@ const renderizar = (props: Partial<React.ComponentProps<typeof EdicaoBanco>> = {
         onSalvar={vi.fn(async () => undefined)}
         onNovaVigencia={vi.fn(async () => undefined)}
         onEditarVigencia={vi.fn(async () => undefined)}
+        onEncerrarEscopo={vi.fn(async () => undefined)}
+        onNovaVigenciaEscopo={vi.fn(async () => undefined)}
         {...props}
       />
     </TooltipProvider>
@@ -259,6 +262,116 @@ describe('EdicaoBanco', () => {
       target: { value: '3' },
     });
     expect(screen.getByRole('button', { name: 'ds.formulario.salvar' })).toBeEnabled();
+  });
+
+  describe('vigência do escopo', () => {
+    const modulo = (id: string, nome: string, ordem: number) => ({
+      id,
+      produtoId: 'ce',
+      nome,
+      descricao: null,
+      ordem,
+      ativo: true,
+      ...autoria,
+    });
+    const COM_MODULOS: Catalogo = {
+      ...CATALOGO,
+      modulos: [modulo('m1', 'Câmbio', 1), modulo('m2', 'Drawback', 2)],
+    };
+    const vigencia = (fim: string | null, motivo: string | null = null) => ({
+      id: 'x1',
+      produtoId: 'ce',
+      moduloId: null,
+      inicio: null,
+      fim,
+      motivo,
+    });
+    const e = (chave: string) => `empresasCadastro.edicaoBanco.${chave}`;
+
+    it('banco novo não tem vigências do escopo', () => {
+      renderizar();
+      expect(screen.queryByRole('list', { name: e('vigenciasEscopo') })).not.toBeInTheDocument();
+    });
+
+    it('encerrar um módulo do produto inteiro deixa os outros módulos na seleção', async () => {
+      const onSalvar = vi.fn(async () => undefined);
+      const onEncerrarEscopo = vi.fn(async () => undefined);
+      const existente = banco('comex', {
+        escopo: [{ produtoId: 'ce', moduloId: null }],
+        vigenciasEscopo: [vigencia(null)],
+      });
+      renderizar({
+        banco: existente,
+        bancos: [PADRAO, existente],
+        catalogo: COM_MODULOS,
+        onSalvar,
+        onEncerrarEscopo,
+      });
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(e('encerrarItem')) }));
+      const dialogo = within(screen.getByRole('alertdialog'));
+      await userEvent.click(dialogo.getByRole('combobox', { name: e('encerrarQual') }));
+      await userEvent.click(screen.getByRole('option', { name: 'Câmbio' }));
+      fireEvent.change(dialogo.getByLabelText(new RegExp(e('ultimoMes'))), {
+        target: { value: '2026-09' },
+      });
+      fireEvent.change(dialogo.getByLabelText(new RegExp(e('motivoEncerrar'))), {
+        target: { value: 'Saiu do contrato' },
+      });
+      fireEvent.click(dialogo.getByRole('button', { name: e('encerrar') }));
+      await waitFor(() =>
+        expect(onEncerrarEscopo).toHaveBeenCalledWith({
+          bancoId: 'comex',
+          produtoId: 'ce',
+          moduloId: 'm1',
+          ultimoMes: '2026-09-01',
+          motivo: 'Saiu do contrato',
+        })
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'ds.formulario.salvar' }));
+      await waitFor(() =>
+        expect(onSalvar).toHaveBeenCalledWith(
+          'comex',
+          expect.objectContaining({ escopo: [{ produtoId: 'ce', moduloId: 'm2' }] })
+        )
+      );
+    });
+
+    it('com todo o escopo encerrado, o banco salva sem escopo; nova vigência volta o item', async () => {
+      const onSalvar = vi.fn(async () => undefined);
+      const onNovaVigenciaEscopo = vi.fn(async () => undefined);
+      const existente = banco('comex', { vigenciasEscopo: [vigencia('2026-06-01', 'Fim')] });
+      renderizar({
+        banco: existente,
+        bancos: [PADRAO, existente],
+        onSalvar,
+        onNovaVigenciaEscopo,
+      });
+      expect(screen.queryByText(e('semEscopo'))).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'ds.formulario.salvar' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(e('reabrirItem')) }));
+      const dialogo = within(screen.getByRole('alertdialog'));
+      fireEvent.change(dialogo.getByLabelText(new RegExp(e('aPartirDe'))), {
+        target: { value: '2026-11' },
+      });
+      fireEvent.click(dialogo.getByRole('button', { name: e('registrar') }));
+      await waitFor(() =>
+        expect(onNovaVigenciaEscopo).toHaveBeenCalledWith({
+          bancoId: 'comex',
+          produtoId: 'ce',
+          moduloId: null,
+          desde: '2026-11-01',
+        })
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'ds.formulario.salvar' }));
+      await waitFor(() =>
+        expect(onSalvar).toHaveBeenCalledWith(
+          'comex',
+          expect.objectContaining({ escopo: [{ produtoId: 'ce', moduloId: null }] })
+        )
+      );
+    });
   });
 
   it('consumo entre bancos só com outro banco do mesmo tipo e apuração', () => {

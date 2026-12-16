@@ -17,6 +17,10 @@ const avisos = {
     erroEditarVigencia: 'Could not correct the validity period',
     vigenciaExcluida: 'Validity period deleted',
     erroExcluirVigencia: 'Could not delete the validity period',
+    escopoEncerrado: 'Scope ended',
+    erroEncerrarEscopo: 'Could not end the scope',
+    escopoReaberto: 'New scope validity period registered',
+    erroReabrirEscopo: 'Could not register the new scope validity period',
   },
   catalogo: {
     solucaoSalva: 'Solution saved',

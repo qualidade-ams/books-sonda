@@ -13,6 +13,41 @@ export interface EscopoBancoCadastro {
   moduloId: string | null;
 }
 
+/**
+ * Um período de um item do escopo (decisão de 16/12/2026). O escopo em aberto (fim nulo) é o
+ * que a árvore marca; os encerrados ficam no histórico.
+ */
+export interface VigenciaEscopoCadastro extends EscopoBancoCadastro {
+  id: string;
+  /** Dia 1 do primeiro mês; nulo = desde o início do banco */
+  inicio: string | null;
+  /** Dia 1 do último mês coberto; nulo = em aberto */
+  fim: string | null;
+  /** Por que foi encerrado */
+  motivo: string | null;
+}
+
+/**
+ * Encerra o produto (moduloId nulo: todos os itens dele) ou o módulo. Módulo de produto marcado
+ * inteiro divide o produto nos módulos que sobram, a partir do mês seguinte.
+ */
+export interface EncerrarEscopoInput {
+  bancoId: string;
+  produtoId: string;
+  moduloId: string | null;
+  /** Dia 1 do último mês coberto */
+  ultimoMes: string;
+  motivo: string;
+}
+
+/** Período novo do produto/módulo no banco, a partir do mês escolhido (dia 1) */
+export interface NovaVigenciaEscopoInput {
+  bancoId: string;
+  produtoId: string;
+  moduloId: string | null;
+  desde: string;
+}
+
 export interface FiltroIc {
   operador: 'contem' | 'igual';
   valor: string;
@@ -61,6 +96,7 @@ export interface ParametrosBanco {
   periodosAteZerar: number | null;
   consomeOutrosBancos: boolean;
   filtroIc: FiltroIc | null;
+  /** O escopo em aberto */
   escopo: EscopoBancoCadastro[];
 }
 
@@ -72,6 +108,8 @@ export interface BancoCadastro extends Autoria, ParametrosBanco {
   visivelCliente: boolean;
   /** Banco padrão da carga que ainda acompanha o legado; editar desliga */
   espelhaLegado: boolean;
+  /** Todos os períodos do escopo, em aberto e encerrados */
+  vigenciasEscopo: VigenciaEscopoCadastro[];
   baselines: VigenciaBaselineCadastro[];
   repasses: VigenciaRepasseCadastro[];
 }

@@ -149,6 +149,8 @@ function valorExcedente(quantidade, unidade, taxa) {
 }
 
 // src/services/bancosHoras/classificacao.ts
+var antes = (a, b) => a.ano < b.ano || a.ano === b.ano && a.mes < b.mes;
+var escopoDoMes = (escopo, mes) => escopo.filter((e) => !(e.inicio && antes(mes, e.inicio)) && !(e.fim && antes(e.fim, mes)));
 var SEM_VINCULO = [{ produtoId: null, moduloId: null }];
 var normalizar = (texto) => (texto ?? "").trim().toLowerCase();
 function atendeEscopo(banco, produtoId, moduloId) {
@@ -166,7 +168,11 @@ function atendeFiltro(banco, itemConfiguracao) {
   return banco.filtroIc.operador === "igual" ? item === valor : item.includes(valor);
 }
 function criarClassificador(bancos, dePara, mes) {
-  const vigentes = bancos.filter((b) => b.ativo && estaVigente(b, mes));
+  const vigentes = bancos.filter((b) => b.ativo && estaVigente(b, mes)).flatMap((b) => {
+    if (b.escopo.length === 0) return [b];
+    const doMes = escopoDoMes(b.escopo, mes);
+    return doMes.length ? [{ ...b, escopo: doMes }] : [];
+  });
   const solto = vigentes.find((b) => !b.padrao && b.escopo.length === 0 && !b.filtroIc);
   if (solto) {
     throw new Error(
@@ -616,7 +622,7 @@ function parametrosDoBanco(b, mes) {
     visivel_cliente: b.visivelCliente,
     padrao: b.padrao,
     ordem: b.ordem,
-    escopo: b.escopo,
+    escopo: escopoDoMes(b.escopo, mes),
     filtro_ic: b.filtroIc,
     baseline: baselineDoMes(b.baselines, mes),
     percentuais: percentualDoMes(b.repasses, mes)
@@ -1042,7 +1048,7 @@ function consumoExplicado(unidade, diferenca, itens, alterado) {
   );
   return daUnidade.length > 0 && daUnidade.every((i) => i.explicado) && soma2 + alterado === diferenca;
 }
-var antes = (a, b) => !!a && !!b && Date.parse(a) < Date.parse(b);
+var antes2 = (a, b) => !!a && !!b && Date.parse(a) < Date.parse(b);
 function compararMes(e) {
   const diferencas = [];
   const porMedida = /* @__PURE__ */ new Map();
@@ -1083,7 +1089,7 @@ function compararMes(e) {
         case "repasse_recebido":
           return e.herdada ?? "divergente";
         case "legado_sem_repasse":
-          return antes(e.fechadoEm, e.anterior?.fechadoEm) ? "explicada" : "divergente";
+          return antes2(e.fechadoEm, e.anterior?.fechadoEm) ? "explicada" : "divergente";
         case "consumo":
         case "requerimentos":
         case "reajustes":
@@ -1502,7 +1508,12 @@ function criarRepositorioSupabase(cliente) {
         duracaoPeriodoMeses: b.duracao_periodo_meses,
         periodosAteZerar: b.periodos_ate_zerar,
         consomeOutrosBancos: b.consome_outros_bancos,
-        escopo: escopos.filter((e) => e.banco_id === b.id).map((e) => ({ produtoId: e.produto_id, moduloId: e.modulo_id })),
+        escopo: escopos.filter((e) => e.banco_id === b.id).map((e) => ({
+          produtoId: e.produto_id,
+          moduloId: e.modulo_id,
+          inicio: e.inicio_vigencia ? mesAno(e.inicio_vigencia) : null,
+          fim: e.fim_vigencia ? mesAno(e.fim_vigencia) : null
+        })),
         filtroIc: b.filtro_ic_operador ? { operador: b.filtro_ic_operador, valor: b.filtro_ic_valor } : null,
         baselines: baselines.filter((v) => v.banco_id === b.id).map((v) => ({
           dataInicio: v.data_inicio,
@@ -2013,9 +2024,9 @@ function periodosDoBanco(banco, ate) {
 // src/services/bancosHoras/retroativos.ts
 var indice7 = (m) => m.ano * 12 + (m.mes - 1);
 var chave2 = (m) => `${m.ano}-${m.mes}`;
-function diferencaDosItens(antes2, depois) {
+function diferencaDosItens(antes3, depois) {
   const id = (i) => `${i.tipo}:${i.itemId}`;
-  const doFechamento = new Map(antes2.map((i) => [id(i), i]));
+  const doFechamento = new Map(antes3.map((i) => [id(i), i]));
   const agora = new Set(depois.map(id));
   const itens = [];
   for (const d of depois) {
@@ -2025,7 +2036,7 @@ function diferencaDosItens(antes2, depois) {
     if (minutos !== 0 || tickets !== 0)
       itens.push({ tipo: d.tipo, item_id: d.itemId, minutos, tickets });
   }
-  for (const a of antes2) {
+  for (const a of antes3) {
     if (!agora.has(id(a))) {
       itens.push({
         tipo: a.tipo,
@@ -2072,7 +2083,7 @@ async function detectarRetroativosEmpresa(motor, repo, empresaId, hoje) {
       bancosDoMes
     );
     for (const f of doMes) {
-      const antes2 = itens.filter((i) => i.fechamentoId === f.id);
+      const antes3 = itens.filter((i) => i.fechamentoId === f.id);
       const depois = (agora.get(f.bancoId) ?? []).map((i) => ({
         tipo: i.fonte,
         itemId: i.itemId,
@@ -2084,11 +2095,11 @@ async function detectarRetroativosEmpresa(motor, repo, empresaId, hoje) {
         ano: mes.ano,
         mes: mes.mes,
         fechamento_id: f.id,
-        consumo_antes_minutos: soma(antes2, "minutos"),
+        consumo_antes_minutos: soma(antes3, "minutos"),
         consumo_depois_minutos: soma(depois, "minutos"),
-        consumo_antes_tickets: soma(antes2, "tickets"),
+        consumo_antes_tickets: soma(antes3, "tickets"),
         consumo_depois_tickets: soma(depois, "tickets"),
-        itens: diferencaDosItens(antes2, depois)
+        itens: diferencaDosItens(antes3, depois)
       });
       enviados++;
     }

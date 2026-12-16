@@ -431,8 +431,21 @@ describe('CatalogoService.excluir', () => {
 });
 
 describe('CatalogoService.usosEmBancos', () => {
-  it('lista só os bancos ativos, com o nome da empresa', async () => {
-    const usos = await new CatalogoService(cenario() as any).usosEmBancos();
+  it('lista só os bancos ativos, com o nome da empresa; item encerrado não conta', async () => {
+    const fake = cenario();
+    fake.tabelas.bancos_horas_escopo.push({
+      banco_id: 'b1',
+      produto_id: 'p2',
+      modulo_id: null,
+      fim_vigencia: '2026-06-01',
+      bancos_horas: {
+        id: 'b1',
+        nome: 'Banco COMEX',
+        ativo: true,
+        empresas: { nome_abreviado: 'EMPRESA ALFA' },
+      },
+    });
+    const usos = await new CatalogoService(fake as any).usosEmBancos();
     expect(usos).toEqual([
       {
         produtoId: 'p1',

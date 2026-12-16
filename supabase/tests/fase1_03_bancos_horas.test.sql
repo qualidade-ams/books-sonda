@@ -152,8 +152,9 @@ BEGIN
   INSERT INTO bancos_horas_escopo (banco_id, produto_id) VALUES (v_banco_b, v_p2);
 
   v_falhou := false;
+  -- Desde 20261216000001 o gatilho recusa antes do índice (período sobreposto no mesmo banco)
   BEGIN INSERT INTO bancos_horas_escopo (banco_id, produto_id) VALUES (v_banco_b, v_p2);
-  EXCEPTION WHEN unique_violation THEN v_falhou := true; END;
+  EXCEPTION WHEN unique_violation OR check_violation THEN v_falhou := true; END;
   IF NOT v_falhou THEN RAISE EXCEPTION 'Aceitou escopo duplicado no mesmo banco'; END IF;
 
   -- outra empresa pode usar o mesmo módulo

@@ -99,11 +99,11 @@ const requerimentos: LinhaRequerimento[] = [
 ];
 
 function repositorio(
-  v: { fechados?: ResultadoBancoMes[]; itens?: ItemConsumo[] } = {}
+  v: { fechados?: ResultadoBancoMes[]; itens?: ItemConsumo[]; bancos?: BancoCadastro[] } = {}
 ): RepositorioFechamento {
   const itens = v.itens ?? itensDez;
   return {
-    bancos: vi.fn(async () => bancos),
+    bancos: vi.fn(async () => v.bancos ?? bancos),
     dePara: vi.fn(async () => dePara),
     consumo: vi.fn(async (_e: string, m: MesAno) =>
       m.mes === 12
@@ -126,6 +126,25 @@ function repositorio(
 }
 
 describe('fecharMes', () => {
+  it('guarda nos parâmetros só o escopo vigente no mês (decisão de 16/12/2026)', async () => {
+    const comItemEncerrado = bancos.map((b) =>
+      b.bancoId === 'edocs'
+        ? {
+            ...b,
+            escopo: [
+              { produtoId: 'FISCAL', moduloId: 'EDOCS' },
+              { produtoId: 'COMEX', moduloId: null, fim: { mes: 11, ano: 2026 } },
+            ],
+          }
+        : b
+    );
+    const repo = repositorio({ bancos: comItemEncerrado });
+    await fecharMes(repo, EMPRESA, DEZ, 'geracao_book');
+    const payload = (repo.gravarFechamento as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    const edocs = payload.bancos.find((b: any) => b.banco_id === 'edocs');
+    expect(edocs.parametros.escopo).toEqual([{ produtoId: 'FISCAL', moduloId: 'EDOCS' }]);
+  });
+
   it('monta o fechamento de todos os bancos: resultado, itens, observações e transferências', async () => {
     const repo = repositorio();
     const r = await fecharMes(repo, EMPRESA, DEZ, 'geracao_book');
