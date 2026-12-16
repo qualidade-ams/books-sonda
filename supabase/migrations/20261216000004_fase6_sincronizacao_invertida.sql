@@ -104,7 +104,7 @@ BEGIN
          EXCLUDED.template_padrao::text, EXCLUDED.meta_sla_percentual,
          EXCLUDED.quantidade_minima_chamados_sla);
 
-  -- Soluções → produtos do legado (COMEX, FISCAL, GALLERY). FINANCEIRAS não vai.
+  -- Soluções → produtos do legado (COMEX, FISCAL, GALLERY). Outra solução não tem produto no legado.
   v_comex := EXISTS (SELECT 1 FROM empresas_solucoes es JOIN solucoes s ON s.id = es.solucao_id
                       WHERE es.empresa_id = p_empresa_id AND s.codigo = 'COMEX' AND es.data_cancelamento IS NULL);
   v_fiscais := EXISTS (SELECT 1 FROM empresas_solucoes es JOIN solucoes s ON s.id = es.solucao_id

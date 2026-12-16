@@ -325,11 +325,11 @@ BEGIN
   END IF;
 
   -- Contratar solução nova: período aberto hoje, com AMS
-  PERFORM salvar_empresa(v_a, '{}'::jsonb, '[{"codigo": "FINANCEIRAS", "contratada": true}]'::jsonb);
+  PERFORM salvar_empresa(v_a, '{}'::jsonb, '[{"codigo": "FISCAIS", "contratada": true}]'::jsonb);
   SELECT es.* INTO r FROM empresas_solucoes es JOIN solucoes s ON s.id = es.solucao_id
-   WHERE es.empresa_id = v_a AND s.codigo = 'FINANCEIRAS';
+   WHERE es.empresa_id = v_a AND s.codigo = 'FISCAIS';
   IF r.id IS NULL OR r.data_inicio <> v_hoje OR NOT r.tem_ams OR r.data_cancelamento IS NOT NULL THEN
-    RAISE EXCEPTION 'contratar FINANCEIRAS deveria abrir período hoje com AMS: %', r;
+    RAISE EXCEPTION 'contratar FISCAIS deveria abrir período hoje com AMS: %', r;
   END IF;
 
   -- AMS e projeto da solução aberta
