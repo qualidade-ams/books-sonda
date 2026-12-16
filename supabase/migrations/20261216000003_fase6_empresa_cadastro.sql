@@ -136,6 +136,8 @@ DECLARE
   v_projeto BOOLEAN;
   v_justificativa TEXT;
   v_motivo TEXT;
+  v_vigencia DATE;
+  v_banco RECORD;
 BEGIN
   IF NOT has_screen_permission('empresas'::text, 'edit'::text) THEN
     RAISE EXCEPTION 'Sem permissão para editar empresas.' USING ERRCODE = '42501';
@@ -150,6 +152,26 @@ BEGIN
   END IF;
   IF (v_criada OR d ? 'email_gestor') AND NULLIF(btrim(d->>'email_gestor'), '') IS NULL THEN
     RAISE EXCEPTION 'Informe o e-mail do Customer Success.' USING ERRCODE = '22023';
+  END IF;
+
+  -- D-12: o contrato não pode passar a começar depois de um banco ativo (mesma regra
+  -- do cadastro atual; só quando a data muda, para cadastro antigo incoerente continuar editável)
+  IF NOT v_criada AND d ? 'vigencia_inicio' THEN
+    v_vigencia := NULLIF(btrim(d->>'vigencia_inicio'), '')::date;
+    IF v_vigencia IS NOT NULL
+       AND v_vigencia IS DISTINCT FROM (SELECT vigencia_inicio FROM empresas WHERE id = v_id) THEN
+      SELECT nome, inicio_vigencia INTO v_banco
+        FROM bancos_horas
+       WHERE empresa_id = v_id AND ativo AND NOT espelha_legado
+         AND inicio_vigencia < date_trunc('month', v_vigencia)::date
+       ORDER BY inicio_vigencia
+       LIMIT 1;
+      IF FOUND THEN
+        RAISE EXCEPTION 'O banco "%" começa em %, antes do novo início da vigência do contrato (%). Ajuste o início desse banco antes de mudar a vigência.',
+          v_banco.nome, to_char(v_banco.inicio_vigencia, 'MM/YYYY'), to_char(v_vigencia, 'DD/MM/YYYY')
+          USING ERRCODE = 'check_violation';
+      END IF;
+    END IF;
   END IF;
 
   BEGIN

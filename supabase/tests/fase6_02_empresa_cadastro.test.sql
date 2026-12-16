@@ -267,6 +267,24 @@ BEGIN
     RAISE EXCEPTION 'nome completo vazio deveria ser recusado com 22023 (veio %)', v_estado;
   END IF;
 
+  -- D-12: a vigência do contrato não pode passar a começar depois de um banco ativo
+  SELECT b.empresa_id, b.nome, b.inicio_vigencia INTO r
+    FROM bancos_horas b WHERE b.ativo AND NOT b.espelha_legado
+   ORDER BY b.inicio_vigencia LIMIT 1;
+  IF r.empresa_id IS NULL THEN
+    RAISE EXCEPTION 'pré-condição: nenhum banco ativo do modelo novo';
+  END IF;
+  v_estado := NULL;
+  BEGIN
+    PERFORM salvar_empresa(r.empresa_id, jsonb_build_object(
+      'vigencia_inicio', (date_trunc('month', r.inicio_vigencia) + INTERVAL '1 month')::date));
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_estado = RETURNED_SQLSTATE, v_msg = MESSAGE_TEXT;
+  END;
+  IF v_estado IS DISTINCT FROM '23514' OR v_msg NOT LIKE 'O banco "%' THEN
+    RAISE EXCEPTION 'vigência depois do início do banco deveria ser barrada (veio %: %)', v_estado, v_msg;
+  END IF;
+
   -- Soluções
   v_estado := NULL;
   BEGIN
