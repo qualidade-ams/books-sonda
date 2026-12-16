@@ -1,7 +1,6 @@
-// Lista da tela Empresas: busca, filtros, paginação e o atalho para a tela atual, onde a
-// identidade é mantida até a virada (Fase 6).
+// Lista da tela Empresas: busca, filtros e paginação; a linha abre o detalhe, onde a empresa
+// é editada.
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Building2,
@@ -9,17 +8,9 @@ import {
   ChevronRight,
   ClipboardPen,
   Copy,
-  ExternalLink,
   FolderKanban,
-  MoreHorizontal,
   Search,
 } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { DataTable, type ColunaTabela } from '@/components/ds/DataTable';
 import { EmptyState } from '@/components/ds/EmptyState';
@@ -33,11 +24,10 @@ import {
   FiltroMultiplo,
 } from '@/components/ds/Filtros';
 import { Chip, IconeComDica } from '@/components/ds/Formulario';
-import { campo, itemMenu } from '@/components/ds/estilos';
+import { campo } from '@/components/ds/estilos';
 import { cn } from '@/lib/utils';
 import {
   SEM_FILTRO_EMPRESAS,
-  telaAtualDaEmpresa,
   codigosDeSolucao,
   filtrarEmpresas,
   filtrosAtivosEmpresas,
@@ -158,46 +148,10 @@ function NomeCopiaEmail({ nome, email }: { nome: string | null; email: string | 
   );
 }
 
-/** Na transição a identidade, inclusive o status, é mantida na tela atual: o menu leva para lá */
-function MenuLinha({ empresa }: { empresa: EmpresaLista }) {
-  const { t } = useTranslation();
-  return (
-    <div
-      className="flex justify-end"
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            tamanho="icone"
-            variante="fantasma"
-            aria-label={t('fase3Comum.acoesDe', { nome: empresa.nomeAbreviado })}
-          >
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          data-ds="v2"
-          align="end"
-          className="min-w-52 border-ds-border bg-ds-bg-raised p-1 font-ds-sans text-ds-fg"
-        >
-          <DropdownMenuItem asChild className={itemMenu}>
-            <Link to={telaAtualDaEmpresa(empresa.id)}>
-              <ExternalLink className="h-4 w-4" /> {t('empresasCadastro.editarNaTelaAtual')}
-            </Link>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
-}
-
 export function ListaEmpresas({
   empresas,
   carregando,
   erro,
-  podeEditar,
   filtro,
   onFiltro,
   onAbrir,
@@ -206,7 +160,6 @@ export function ListaEmpresas({
   empresas: EmpresaLista[];
   carregando: boolean;
   erro: Error | null;
-  podeEditar: boolean;
   /** Controlado pela tela: o indicador "Informações pendentes" também filtra */
   filtro: FiltroEmpresas;
   onFiltro: (f: FiltroEmpresas) => void;
@@ -298,13 +251,8 @@ export function ListaEmpresas({
     {
       id: 'acoes',
       cabecalho: '',
-      mobile: podeEditar ? 'acoes' : 'oculta',
-      celula: (e) =>
-        podeEditar ? (
-          <MenuLinha empresa={e} />
-        ) : (
-          <ChevronRight className="ml-auto h-4 w-4 text-ds-fg-muted" aria-hidden />
-        ),
+      mobile: 'oculta',
+      celula: () => <ChevronRight className="ml-auto h-4 w-4 text-ds-fg-muted" aria-hidden />,
     },
   ];
 

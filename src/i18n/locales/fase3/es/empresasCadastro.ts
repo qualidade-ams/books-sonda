@@ -2,11 +2,14 @@
 const empresasCadastro = {
   titulo: 'Empresas',
   subtitulo: 'Clientes, organizaciones de Aranda y bancos de horas.',
-  novaNaTelaAtual: 'Nueva empresa en la pantalla actual',
-  editarNaTelaAtual: 'Editar en la pantalla actual',
-  abrirNaTelaAtual: 'Abrir en la pantalla actual',
-  telaAtualDica:
-    'Hasta el cambio, estos datos se mantienen en la pantalla actual y se sincronizan con esta.',
+  novaEmpresa: 'Nueva empresa',
+  conferencia: {
+    titulo: 'Registro actual diferente del nuevo en {{n}} campo(s)',
+    descricao:
+      'La sincronización con el registro actual no llegó a estos campos. Guarde la empresa de nuevo en esta pantalla; si la diferencia continúa, avise al soporte.',
+    item: '{{empresa}}: {{campo}} (aquí: {{novo}}; en el actual: {{atual}})',
+    mais: 'y {{n}} más.',
+  },
   indicadores: {
     total: 'Empresas',
     ativas: 'Activas',
@@ -72,9 +75,23 @@ const empresasCadastro = {
       liberada: 'Múltiples bancos',
     },
     abas: 'Secciones de la empresa',
+    inativar: 'Inactivar',
+    reativar: 'Reactivar',
+    inativarTitulo: '¿Inactivar {{nome}}?',
+    inativarContatos: '{{n}} contacto(s) activo(s) se inactivarán con la misma justificación.',
+    inativarTaxas: 'Las tasas vigentes tendrán la vigencia terminada hoy.',
+    inativarBooks: 'La empresa sale de la Generación de Books, de los Envíos y del Saldo Parcial.',
+    inativarConfirmar: 'Inactivar empresa',
+    justificativa: 'Justificación',
+    justificativaPlaceholder: 'Ej.: contrato terminado',
+    reativarTitulo: '¿Reactivar {{nome}}?',
+    reativarContatos:
+      'Los contactos y tasas inactivados no vuelven solos: reactívelos en sus pantallas.',
+    reativarConfirmar: 'Reactivar empresa',
   },
   identidade: {
     titulo: 'Identidad',
+    editar: 'Editar',
     amsEProjetos: 'AMS y proyectos',
     grupoEmpresa: 'Empresa',
     grupoContrato: 'Contrato',
@@ -95,9 +112,65 @@ const empresasCadastro = {
     emailCs: 'E-mail del Customer Success',
     emailComercial: 'E-mail del Comercial',
     emailTm: 'E-mail del T&M',
+    gruposResponsaveis: 'Grupos de responsables',
+    taxaGallery: 'Tasa GALLERY',
     observacao: 'Observación',
     anexos: 'Adjuntos',
     baixar: 'Descargar {{nome}}',
+  },
+  edicao: {
+    novaTitulo: 'Nueva empresa',
+    editarTitulo: 'Editar identidad',
+    criar: 'Crear empresa',
+    novaAviso:
+      'La empresa nace en el modelo de múltiples bancos. Después de crearla, registre el banco en la pestaña Bancos de Horas y las organizaciones de Aranda en la pestaña Información.',
+    vigenciaInicio: 'Inicio de la vigencia',
+    vigenciaFim: 'Fin de la vigencia',
+    renomeouAviso:
+      'Las secciones del Book además del consumo usan este nombre para encontrar los tickets en Aranda. Revise las organizaciones de Aranda en la pestaña Información.',
+    contratada: 'Contratada',
+    contratadaDe: '{{solucao}} contratada',
+    taxaGallery: 'Tasa GALLERY',
+    taxaGalleryDe: 'Usa la tasa GALLERY',
+    cancelaHoje: 'Se cancela a partir de hoy: {{motivo}}',
+    amsNaTela: 'El AMS y el En proyecto de cada solución están en "AMS y proyectos".',
+    gruposResponsaveis: 'Grupos de responsables',
+    adicionarGrupo: 'Agregar grupo…',
+    gruposAjuda: 'Los e-mails de los grupos van en copia en el envío del Book.',
+    adicionarArquivo: 'Agregar archivo',
+    remover: 'Quitar',
+    removerAnexo: 'Quitar {{nome}}',
+    anexosAjuda:
+      'Hasta 5 archivos de 10 MB. Se suben al guardar y van con el Book cuando "Adjunto" está activado en la pestaña Book.',
+    cancelarTitulo: '¿Cancelar {{solucao}}?',
+    cancelarDescricao:
+      'La solución deja de estar contratada a partir de hoy y el período queda en el historial.',
+    cancelarSolucao: 'Cancelar solución',
+    motivoCancelamento: 'Motivo de la cancelación',
+    motivoPlaceholder: 'Ej.: fin del contrato',
+    emailInvalido: 'E-mail inválido.',
+    fimAntesInicio: 'El fin no puede ser antes del inicio.',
+    semSolucao: 'Contrate al menos una solución.',
+  },
+  edicaoBook: {
+    titulo: 'Editar Book',
+    semAms:
+      'Sin AMS en ninguna solución, la empresa no tiene Book ni tipo de cobro. Active el AMS en "AMS y proyectos".',
+    secaoCobranca: 'Cobro',
+    cobrancaAjuda:
+      'Usado en Requerimientos ("Otros" no genera requerimiento de banco de horas) y en el Saldo Parcial.',
+    escolha: 'Elija…',
+    templateVazio: 'Elija la plantilla.',
+    sharepointInvalido: 'Informe un enlace que comience con http:// o https://.',
+    metaInvalida: 'Entre 0 y 100.',
+    personalizadoDescricao: 'Sale de los Envíos y va a Envíos Personalizados.',
+    anexoDescricao: 'Los adjuntos de la empresa van junto con el Book.',
+    nenhuma: 'Ninguna',
+    consolidadoraAjuda:
+      'La empresa consolidada sale de los Envíos: su Book va junto con el de la consolidadora.',
+    secaoSla: 'SLA',
+    metaSla: 'Meta de SLA (%)',
+    minimoSla: 'Mínimo de tickets para el SLA',
   },
   historicoSolucoes: {
     titulo: 'Historial de las soluciones',
@@ -113,21 +186,19 @@ const empresasCadastro = {
     editarTitulo: 'Corregir el período de {{solucao}}',
     editarDescricao: 'La cancelación es el primer día sin la solución.',
     cancelarNaTelaAtual:
-      'Para cancelar la solución, desmarque el producto en la pantalla actual de empresas. Aquí solo se corrige el inicio.',
+      'Para cancelar la solución, desactive "Contratada" en Editar, en la identidad. Aquí solo se corrige el inicio.',
     motivoPlaceholder: 'Ej.: rescisión firmada en junio',
   },
   ams: {
     titulo: 'AMS y proyectos',
-    subtitulo:
-      'Las soluciones contratadas vienen de la pantalla actual; aquí se ajustan el AMS y los proyectos de cada una.',
+    subtitulo: 'El AMS y los proyectos de cada solución contratada.',
     secao: 'Contrato',
     amsEm: 'AMS en {{solucao}}',
     projetoDe: '{{solucao}} en proyecto',
     editarJustificativa: 'Editar la justificación del proyecto de {{solucao}}',
     semAmsAviso: 'Sin AMS en ninguna solución, la empresa deja de tener Book.',
-    incluirSolucao:
-      'Para agregar o quitar una solución, edite la empresa en la pantalla actual. FINANCEIRAS entra en el contrato después del cambio.',
-    nenhumaSolucao: 'Ninguna solución contratada en la pantalla actual.',
+    incluirSolucao: 'Para contratar o cancelar una solución, use Editar, en la identidad.',
+    nenhumaSolucao: 'Ninguna solución contratada.',
     projetoTitulo: '{{solucao}} en proyecto',
     projetoDescricao:
       'Explique brevemente el proyecto. La justificación aparece en la sugerencia del ícono de proyecto, en la lista de empresas.',
@@ -379,9 +450,17 @@ const empresasCadastro = {
     colunaSituacao: 'Estado',
     principal: 'Principal',
     nenhum: 'Ningún contacto registrado.',
+    editarEmClientes: 'Editar en Registro de Clientes',
   },
   book: {
     titulo: 'Book',
+    editar: 'Editar',
+    tipoCobranca: 'Tipo de cobro',
+    cobranca: {
+      banco_horas: 'Banco de horas',
+      ticket: 'Ticket',
+      outros: 'Otros',
+    },
     tipoBook: 'Tipo de Book',
     tipo: {
       nao_tem_book: 'No tiene Book',
@@ -402,6 +481,10 @@ const empresasCadastro = {
     nao: 'No',
   },
   dicas: {
+    tipoCobranca:
+      'Cómo se cobra a la empresa. Requerimientos y Saldo Parcial usan este campo; "Otros" no genera requerimiento de banco de horas.',
+    gruposResponsaveis:
+      'Grupos cuyos e-mails van en copia en el envío del Book. Los grupos se mantienen en Grupos Responsables.',
     tipoBook:
       'Solo el tipo Calidad genera y envía el Book. "No tiene Book" borra la plantilla y el enlace de SharePoint.',
     templatePadrao:

@@ -1,19 +1,27 @@
-// Tela Empresas, nova (Especificação v2.0, seções 5.3 e 5.4): lista. Na transição (Fases 3 a 5)
-// a identidade continua sendo cadastrada na tela atual; aqui se veem as empresas e se abre o
-// detalhe, onde ficam as organizações do Aranda, o contrato e os bancos de horas.
+// Tela Empresas, nova (Especificação v2.0, seções 5.3 e 5.4): lista e criação. Desde a virada
+// (Fase 6) a empresa é criada e editada aqui; o detalhe tem a identidade, o contrato e os bancos.
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Building2, CheckCircle2, CircleSlash, ExternalLink } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, CircleSlash, Plus } from 'lucide-react';
 import AdminLayout from '@/components/admin/LayoutAdmin';
 import { DsPage } from '@/components/ds/DsPage';
 import { FaixaPagina } from '@/components/ds/FaixaPagina';
+import { Callout } from '@/components/ds/Callout';
 import { Indicador, TituloFaixa } from '@/components/ds/Formulario';
 import { atraso } from '@/components/ds/Visual';
-import { botaoVidro } from '@/components/ds/estilos';
+import { botaoPrimarioTopo } from '@/components/ds/estilos';
 import { MenuExportar } from '@/components/ds/MenuExportar';
 import { ListaEmpresas } from '@/components/admin/empresas/ListaEmpresas';
-import { useEmpresasCadastro } from '@/hooks/useEmpresasCadastro';
+import { EdicaoIdentidade } from '@/components/admin/empresas/EdicaoIdentidade';
+import {
+  useConferenciaSincronizacao,
+  useCriarEmpresa,
+  useEmpresasCadastro,
+} from '@/hooks/useEmpresasCadastro';
+import { useEmpresaAnexos } from '@/hooks/useEmpresaAnexos';
+import { useGruposResponsaveis } from '@/hooks/useGruposResponsaveis';
+import { useCatalogo } from '@/hooks/useCatalogo';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAtualizarAoAbrir } from '@/hooks/useAtualizarAoAbrir';
 import { exportarTabela } from '@/utils/exportarTabela';
@@ -22,9 +30,12 @@ import {
   exportacaoEmpresas,
   filtrarEmpresas,
   SEM_FILTRO_EMPRESAS,
-  TELA_ATUAL_NOVA_EMPRESA,
   type FiltroEmpresas,
 } from '@/utils/empresasTela';
+import type { SalvarEmpresaInput } from '@/types/empresas';
+
+/** Quantas diferenças da conferência aparecem no aviso */
+const DIFERENCAS_NO_AVISO = 10;
 
 export default function Empresas() {
   useAtualizarAoAbrir('empresas-cadastro');
@@ -33,8 +44,56 @@ export default function Empresas() {
   const { hasPermission } = usePermissions();
   const podeEditar = hasPermission('empresas', 'edit');
   const { empresas, totais, isLoading, error, recarregar } = useEmpresasCadastro();
+  const { divergencias } = useConferenciaSincronizacao();
+  const { criar } = useCriarEmpresa();
+  const anexos = useEmpresaAnexos();
+  const { grupos } = useGruposResponsaveis();
+  const { solucoes } = useCatalogo();
   const [filtro, setFiltro] = useState<FiltroEmpresas>(SEM_FILTRO_EMPRESAS);
+  const [criando, setCriando] = useState(false);
   const paraExportar = filtrarEmpresas(empresas, filtro);
+
+  const fecharCriacao = () => {
+    anexos.limparPendentes();
+    setCriando(false);
+  };
+  /** Cria; os anexos sobem depois, já com o id, e a tela abre a empresa nova */
+  const criarEmpresa = async (input: SalvarEmpresaInput) => {
+    const id = await criar(input);
+    try {
+      await anexos.uploadTodosPendentes(id);
+    } finally {
+      navigate(`/admin/empresas/${id}`);
+    }
+  };
+
+  if (criando)
+    return (
+      <AdminLayout>
+        <div className="min-h-screen bg-ds-bg-page">
+          <DsPage className="px-4 py-4 md:px-6">
+            <EdicaoIdentidade
+              empresa={null}
+              solucoes={solucoes.filter((s) => s.ativo)}
+              gruposDisponiveis={grupos.map((g) => ({
+                id: g.id,
+                nome: g.nome,
+                descricao: g.descricao ?? null,
+              }))}
+              anexosPendentes={anexos.anexosPendentes.map((a) => ({
+                id: a.id,
+                nome: a.arquivo.name,
+                tamanhoBytes: a.arquivo.size,
+              }))}
+              onAdicionarArquivos={anexos.adicionarArquivos}
+              onRemoverPendente={anexos.removerAnexoPendente}
+              onFechar={fecharCriacao}
+              onSalvar={criarEmpresa}
+            />
+          </DsPage>
+        </div>
+      </AdminLayout>
+    );
 
   return (
     <AdminLayout>
@@ -50,13 +109,13 @@ export default function Empresas() {
               </div>
               <div className="ds-surgir mt-5 flex flex-wrap gap-2" style={atraso(100)}>
                 {podeEditar && (
-                  <Link
-                    to={TELA_ATUAL_NOVA_EMPRESA}
-                    className={botaoVidro}
-                    title={t('empresasCadastro.telaAtualDica')}
+                  <button
+                    type="button"
+                    className={botaoPrimarioTopo}
+                    onClick={() => setCriando(true)}
                   >
-                    <ExternalLink className="h-4 w-4" /> {t('empresasCadastro.novaNaTelaAtual')}
-                  </Link>
+                    <Plus className="h-4 w-4" /> {t('empresasCadastro.novaEmpresa')}
+                  </button>
                 )}
                 <MenuExportar
                   descricao={plural(t, 'empresasCadastro.exportar.descricao', paraExportar.length)}
@@ -98,12 +157,40 @@ export default function Empresas() {
             />
           </div>
 
+          {divergencias.length > 0 && (
+            <Callout
+              tom="warning"
+              className="mt-6"
+              titulo={t('empresasCadastro.conferencia.titulo', { n: divergencias.length })}
+            >
+              <p>{t('empresasCadastro.conferencia.descricao')}</p>
+              <ul className="mt-2 list-disc space-y-0.5 pl-5">
+                {divergencias.slice(0, DIFERENCAS_NO_AVISO).map((d) => (
+                  <li key={`${d.empresaId}-${d.campo}`}>
+                    {t('empresasCadastro.conferencia.item', {
+                      empresa: d.nomeAbreviado,
+                      campo: d.campo,
+                      novo: d.valorNovo ?? '—',
+                      atual: d.valorAtual ?? '—',
+                    })}
+                  </li>
+                ))}
+              </ul>
+              {divergencias.length > DIFERENCAS_NO_AVISO && (
+                <p className="mt-1">
+                  {t('empresasCadastro.conferencia.mais', {
+                    n: divergencias.length - DIFERENCAS_NO_AVISO,
+                  })}
+                </p>
+              )}
+            </Callout>
+          )}
+
           <div className="ds-surgir mt-6" style={atraso(240)}>
             <ListaEmpresas
               empresas={empresas}
               carregando={isLoading}
               erro={error}
-              podeEditar={podeEditar}
               filtro={filtro}
               onFiltro={setFiltro}
               onAbrir={(id) => navigate(`/admin/empresas/${id}`)}

@@ -115,6 +115,7 @@ export function useEmpresaCadastro(empresaId: string | undefined) {
     salvarPeriodoSolucao: salvarPeriodoSolucao.mutateAsync,
     salvarEmpresa: salvarEmpresa.mutateAsync,
     alterarStatus: alterarStatus.mutateAsync,
+    recarregar,
     isSalvando:
       salvarSolucoes.isPending ||
       salvarInformacoes.isPending ||

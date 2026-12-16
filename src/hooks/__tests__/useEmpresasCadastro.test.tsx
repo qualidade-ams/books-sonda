@@ -93,6 +93,16 @@ describe('useEmpresaCadastro', () => {
     expect(service.carregar).toHaveBeenCalledWith('e1');
   });
 
+  it('recarregar atualiza empresa e lista (ex.: depois de enviar anexos)', async () => {
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useEmpresaCadastro('e1'), { wrapper });
+
+    await act(() => result.current.recarregar());
+
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+  });
+
   it('salvar AMS e projetos recarrega empresa e lista, e avisa', async () => {
     service.salvarSolucoes.mockResolvedValue(undefined);
     const { wrapper, client } = criarWrapper();
