@@ -78,6 +78,8 @@ export function QuadroControle({
   podeEditar,
   onReajuste,
   hoje,
+  cobranca: cobrancaEscolhida,
+  onCobranca,
 }: {
   banco: Pick<BancoCadastro, 'bancoId' | 'nome' | 'tipoContrato'>;
   meses: MesDoQuadro[];
@@ -86,11 +88,16 @@ export function QuadroControle({
   onReajuste: (mes: MesAno) => void;
   /** Mês corrente: só ele fica em destaque no cabeçalho */
   hoje: MesAno;
+  /** Horas ou tickets no banco de horas e tickets; vindo da tela, fica ao trocar de período e de banco */
+  cobranca?: Unidade;
+  onCobranca?: (u: Unidade) => void;
 }) {
   const { t, i18n } = useTranslation();
   const q = (chave: string, valores?: Record<string, unknown>) =>
     t(`controleBancoHoras.quadro.${chave}`, valores);
-  const [cobranca, setCobranca] = useState<Unidade>(unidadePrincipal(banco.tipoContrato));
+  const [cobrancaLocal, setCobrancaLocal] = useState<Unidade>(unidadePrincipal(banco.tipoContrato));
+  const cobranca = cobrancaEscolhida ?? cobrancaLocal;
+  const setCobranca = onCobranca ?? setCobrancaLocal;
   const [copiado, setCopiado] = useState(false);
   const unidade = banco.tipoContrato === 'ambos' ? cobranca : unidadePrincipal(banco.tipoContrato);
   const moeda = (v: number) =>
