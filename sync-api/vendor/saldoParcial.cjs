@@ -21875,10 +21875,31 @@ function erroAoSalvar(erro) {
 }
 var COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo, email_gestor,
   email_comercial, observacao, em_projeto,
+  grupo_empresarial, email_tm, vigencia_inicio, vigencia_fim, tipo_cobranca, taxa_gallery,
+  tipo_book, template_padrao, link_sharepoint, book_personalizado, book_anexo,
+  empresa_consolidadora_id, meta_sla_percentual, quantidade_minima_chamados_sla,
   empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
   empresas_informacoes_contrato(*),
   empresas_organizacoes_aranda(ativo),
-  bancos_horas(ativo)`;
+  bancos_horas(ativo),
+  empresa_grupos(grupos_responsaveis(id, nome))`;
+var cadastroDaLinha = (e) => ({
+  grupoEmpresarial: e.grupo_empresarial ?? null,
+  emailTm: e.email_tm ?? null,
+  vigenciaInicio: e.vigencia_inicio ?? null,
+  vigenciaFim: e.vigencia_fim ?? null,
+  tipoCobranca: e.tipo_cobranca ?? "banco_horas",
+  taxaGallery: !!e.taxa_gallery,
+  tipoBook: e.tipo_book ?? "nao_tem_book",
+  templatePadrao: e.template_padrao ?? null,
+  linkSharepoint: e.link_sharepoint ?? null,
+  bookPersonalizado: !!e.book_personalizado,
+  bookAnexo: !!e.book_anexo,
+  consolidadoraId: e.empresa_consolidadora_id ?? null,
+  metaSlaPercentual: numeroOuNulo(e.meta_sla_percentual),
+  quantidadeMinimaChamadosSla: numeroOuNulo(e.quantidade_minima_chamados_sla),
+  grupos: (e.empresa_grupos ?? []).map((g) => umOuNulo(g.grupos_responsaveis)).filter(Boolean).map((g) => ({ id: g.id, nome: g.nome }))
+});
 var COLUNAS_SOLUCAO = `id, solucao_id, tem_ams, em_projeto, justificativa_projeto,
   data_inicio, data_cancelamento, motivo_cancelamento, solucoes(codigo, nome, ordem)`;
 var EmpresasService = class {
@@ -21931,7 +21952,8 @@ var EmpresasService = class {
         emailComercial: e.email_comercial,
         nomeCs: nomeDe(e.email_gestor),
         nomeComercial: nomeDe(e.email_comercial),
-        observacao: e.observacao
+        observacao: e.observacao,
+        cadastro: cadastroDaLinha(e)
       };
     });
   }
@@ -22028,6 +22050,23 @@ var EmpresasService = class {
     });
     if (error) throw erroAoSalvar(error);
     return data;
+  }
+  /**
+   * Importação da planilha: uma chamada do salvar_empresa por empresa, na ordem. Para no
+   * primeiro erro, dizendo de qual empresa; as anteriores ficam gravadas.
+   */
+  async importar(itens) {
+    for (const item of itens) {
+      try {
+        await this.salvarEmpresa(item.empresaId, item.input);
+      } catch (erro) {
+        throw new ErroTraduzivel(
+          "erros.daLinha",
+          { linha: item.nome, erro },
+          `${item.nome}: ${erro.message}`
+        );
+      }
+    }
   }
   /** Inativar exige justificativa e inativa os contatos e encerra as taxas (no banco) */
   async alterarStatus(empresaId, status, justificativa) {
@@ -34233,7 +34272,52 @@ var empresasCadastro = {
       projeto: "Em projeto",
       cs: "E-mail do Customer Success",
       comercial: "E-mail do Comercial",
-      observacao: "Observa\xE7\xE3o"
+      observacao: "Observa\xE7\xE3o",
+      id: "ID",
+      grupoEmpresarial: "Grupo empresarial",
+      taxaGallery: "Taxa GALLERY",
+      tm: "E-mail do T&M",
+      vigenciaInicio: "In\xEDcio da vig\xEAncia",
+      vigenciaFim: "Fim da vig\xEAncia",
+      anexoBook: "Anexo no Book",
+      grupos: "Grupos de respons\xE1veis"
+    }
+  },
+  importar: {
+    titulo: "Importar empresas",
+    modelo: "modelo-empresas",
+    regras: {
+      chave: "A empresa \xE9 achada pelo ID; sem ID, pelo nome completo e depois pelo abreviado. Sem nenhum deles, \xE9 uma empresa nova (precisa do e-mail do CS e de uma solu\xE7\xE3o).",
+      vazia: 'C\xE9lula vazia n\xE3o muda o valor atual. Solu\xE7\xF5es, AMS e Em projeto usam os c\xF3digos (ex.: COMEX, FISCAIS); grupos de respons\xE1veis v\xE3o separados por ";".',
+      solucoes: "Solu\xE7\xE3o que falta na planilha n\xE3o \xE9 cancelada: o cancelamento pede o motivo e \xE9 feito na tela da empresa.",
+      foraDaPlanilha: "Status, bancos de horas e par\xE2metros de banco n\xE3o s\xE3o importados; ficam na tela da empresa."
+    },
+    erros: {
+      abreviadoVazio: "Informe o nome abreviado.",
+      completoVazio: "Informe o nome completo.",
+      idNaoExiste: "Nenhuma empresa com o ID {{id}}.",
+      nomeDeOutra: "O nome {{nome}} j\xE1 \xE9 da empresa {{empresa}}.",
+      repetida: "A mesma empresa j\xE1 est\xE1 na linha {{linha}}.",
+      csVazio: "Empresa nova precisa do e-mail do Customer Success.",
+      semSolucao: "Empresa nova precisa de ao menos uma solu\xE7\xE3o.",
+      solucaoNaoExiste: "Solu\xE7\xE3o {{codigo}} n\xE3o existe.",
+      cancelamento: "Para cancelar {{codigo}}, use a tela da empresa (pede o motivo).",
+      foraDasSolucoes: "{{codigo}} n\xE3o est\xE1 nas solu\xE7\xF5es da empresa.",
+      projetoSemJustificativa: 'Explique o projeto de {{codigo}} (ex.: "{{codigo}}: Implanta\xE7\xE3o").',
+      email: "{{coluna}}: e-mail inv\xE1lido.",
+      data: "{{coluna}}: use dd/mm/aaaa.",
+      fimAntesDoInicio: "O fim da vig\xEAncia \xE9 anterior ao in\xEDcio.",
+      simNao: "{{coluna}}: use Sim ou N\xE3o.",
+      gallerySemFiscais: "Taxa GALLERY s\xF3 vale com a solu\xE7\xE3o FISCAIS.",
+      opcao: '{{coluna}}: "{{valor}}" n\xE3o \xE9 uma op\xE7\xE3o.',
+      link: "Link SharePoint: informe um endere\xE7o come\xE7ando com http:// ou https://.",
+      bookSemTemplate: "Com Book, informe o template padr\xE3o.",
+      metaSla: "Meta de SLA: de 0 a 100.",
+      minimoSla: "M\xEDnimo de chamados: n\xFAmero inteiro a partir de 0.",
+      consolidadoraNaoExiste: "Consolidadora {{nome}} n\xE3o existe.",
+      consolidadoraPropria: "A empresa n\xE3o pode consolidar a si mesma.",
+      grupoNaoExiste: "Grupo de respons\xE1veis {{nome}} n\xE3o existe.",
+      observacaoLonga: "A observa\xE7\xE3o passa de {{limite}} caracteres."
     }
   }
 };
@@ -35465,6 +35549,11 @@ var avisos = {
     erroSalvarEmpresa: "Erro ao salvar a empresa",
     empresaCriada: "Empresa criada",
     erroCriarEmpresa: "Erro ao criar a empresa",
+    importadas: {
+      um: "{{n}} empresa importada",
+      varios: "{{n}} empresas importadas"
+    },
+    erroImportar: "Erro ao importar as empresas",
     empresaInativada: "Empresa inativada",
     empresaReativada: "Empresa reativada",
     erroStatus: "Erro ao alterar o status da empresa"
@@ -36882,7 +36971,52 @@ var empresasCadastro2 = {
       projeto: "In project",
       cs: "Customer Success e-mail",
       comercial: "Sales e-mail",
-      observacao: "Note"
+      observacao: "Note",
+      id: "ID",
+      grupoEmpresarial: "Business group",
+      taxaGallery: "GALLERY rate",
+      tm: "T&M e-mail",
+      vigenciaInicio: "Contract start",
+      vigenciaFim: "Contract end",
+      anexoBook: "Attachment in the Book",
+      grupos: "Owner groups"
+    }
+  },
+  importar: {
+    titulo: "Import companies",
+    modelo: "companies-template",
+    regras: {
+      chave: "The company is found by ID; without an ID, by full name and then by short name. If none matches, it is a new company (it needs the Customer Success e-mail and one solution).",
+      vazia: 'An empty cell keeps the current value. Solutions, AMS and In project use the codes (e.g. COMEX, FISCAIS); owner groups are separated by ";".',
+      solucoes: "A solution missing from the sheet is not cancelled: cancelling asks for the reason and is done on the company screen.",
+      foraDaPlanilha: "Status, hour banks and bank parameters are not imported; they stay on the company screen."
+    },
+    erros: {
+      abreviadoVazio: "Enter the short name.",
+      completoVazio: "Enter the full name.",
+      idNaoExiste: "No company with ID {{id}}.",
+      nomeDeOutra: "The name {{nome}} already belongs to {{empresa}}.",
+      repetida: "The same company is already on row {{linha}}.",
+      csVazio: "A new company needs the Customer Success e-mail.",
+      semSolucao: "A new company needs at least one solution.",
+      solucaoNaoExiste: "Solution {{codigo}} does not exist.",
+      cancelamento: "To cancel {{codigo}}, use the company screen (it asks for the reason).",
+      foraDasSolucoes: "{{codigo}} is not one of the company's solutions.",
+      projetoSemJustificativa: 'Explain the {{codigo}} project (e.g. "{{codigo}}: Implementation").',
+      email: "{{coluna}}: invalid e-mail.",
+      data: "{{coluna}}: use dd/mm/yyyy.",
+      fimAntesDoInicio: "The contract end is before the start.",
+      simNao: "{{coluna}}: use Yes or No.",
+      gallerySemFiscais: "The GALLERY rate only applies with the FISCAIS solution.",
+      opcao: '{{coluna}}: "{{valor}}" is not an option.',
+      link: "SharePoint link: enter an address starting with http:// or https://.",
+      bookSemTemplate: "With a Book, enter the default template.",
+      metaSla: "SLA target: from 0 to 100.",
+      minimoSla: "Minimum tickets: a whole number from 0.",
+      consolidadoraNaoExiste: "Consolidating company {{nome}} does not exist.",
+      consolidadoraPropria: "A company cannot consolidate itself.",
+      grupoNaoExiste: "Owner group {{nome}} does not exist.",
+      observacaoLonga: "The note is longer than {{limite}} characters."
     }
   }
 };
@@ -38114,6 +38248,11 @@ var avisos2 = {
     erroSalvarEmpresa: "Could not save the company",
     empresaCriada: "Company created",
     erroCriarEmpresa: "Could not create the company",
+    importadas: {
+      um: "{{n}} company imported",
+      varios: "{{n}} companies imported"
+    },
+    erroImportar: "Could not import the companies",
     empresaInativada: "Company deactivated",
     empresaReativada: "Company reactivated",
     erroStatus: "Could not change the company's status"
@@ -39528,7 +39667,52 @@ var empresasCadastro3 = {
       projeto: "En proyecto",
       cs: "Correo de Customer Success",
       comercial: "Correo del Comercial",
-      observacao: "Observaci\xF3n"
+      observacao: "Observaci\xF3n",
+      id: "ID",
+      grupoEmpresarial: "Grupo empresarial",
+      taxaGallery: "Tasa GALLERY",
+      tm: "Correo de T&M",
+      vigenciaInicio: "Inicio de la vigencia",
+      vigenciaFim: "Fin de la vigencia",
+      anexoBook: "Anexo en el Book",
+      grupos: "Grupos de responsables"
+    }
+  },
+  importar: {
+    titulo: "Importar empresas",
+    modelo: "modelo-empresas",
+    regras: {
+      chave: "La empresa se busca por el ID; sin ID, por el nombre completo y luego por el abreviado. Si ninguno coincide, es una empresa nueva (necesita el correo de Customer Success y una soluci\xF3n).",
+      vazia: 'Una celda vac\xEDa no cambia el valor actual. Soluciones, AMS y En proyecto usan los c\xF3digos (ej.: COMEX, FISCAIS); los grupos de responsables van separados por ";".',
+      solucoes: "Una soluci\xF3n que falta en la planilla no se cancela: la cancelaci\xF3n pide el motivo y se hace en la pantalla de la empresa.",
+      foraDaPlanilha: "Estado, bancos de horas y par\xE1metros de banco no se importan; quedan en la pantalla de la empresa."
+    },
+    erros: {
+      abreviadoVazio: "Informe el nombre abreviado.",
+      completoVazio: "Informe el nombre completo.",
+      idNaoExiste: "Ninguna empresa con el ID {{id}}.",
+      nomeDeOutra: "El nombre {{nome}} ya es de la empresa {{empresa}}.",
+      repetida: "La misma empresa ya est\xE1 en la fila {{linha}}.",
+      csVazio: "Una empresa nueva necesita el correo de Customer Success.",
+      semSolucao: "Una empresa nueva necesita al menos una soluci\xF3n.",
+      solucaoNaoExiste: "La soluci\xF3n {{codigo}} no existe.",
+      cancelamento: "Para cancelar {{codigo}}, use la pantalla de la empresa (pide el motivo).",
+      foraDasSolucoes: "{{codigo}} no est\xE1 entre las soluciones de la empresa.",
+      projetoSemJustificativa: 'Explique el proyecto de {{codigo}} (ej.: "{{codigo}}: Implantaci\xF3n").',
+      email: "{{coluna}}: correo inv\xE1lido.",
+      data: "{{coluna}}: use dd/mm/aaaa.",
+      fimAntesDoInicio: "El fin de la vigencia es anterior al inicio.",
+      simNao: "{{coluna}}: use S\xED o No.",
+      gallerySemFiscais: "La tasa GALLERY solo vale con la soluci\xF3n FISCAIS.",
+      opcao: '{{coluna}}: "{{valor}}" no es una opci\xF3n.',
+      link: "Link de SharePoint: informe una direcci\xF3n que empiece con http:// o https://.",
+      bookSemTemplate: "Con Book, informe la plantilla predeterminada.",
+      metaSla: "Meta de SLA: de 0 a 100.",
+      minimoSla: "M\xEDnimo de tickets: n\xFAmero entero desde 0.",
+      consolidadoraNaoExiste: "La consolidadora {{nome}} no existe.",
+      consolidadoraPropria: "La empresa no puede consolidarse a s\xED misma.",
+      grupoNaoExiste: "El grupo de responsables {{nome}} no existe.",
+      observacaoLonga: "La observaci\xF3n supera los {{limite}} caracteres."
     }
   }
 };
@@ -40760,6 +40944,11 @@ var avisos3 = {
     erroSalvarEmpresa: "No fue posible guardar la empresa",
     empresaCriada: "Empresa creada",
     erroCriarEmpresa: "No fue posible crear la empresa",
+    importadas: {
+      um: "{{n}} empresa importada",
+      varios: "{{n}} empresas importadas"
+    },
+    erroImportar: "No fue posible importar las empresas",
     empresaInativada: "Empresa inactivada",
     empresaReativada: "Empresa reactivada",
     erroStatus: "No fue posible cambiar el estado de la empresa"
