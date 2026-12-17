@@ -22597,9 +22597,8 @@ var COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo, 
   empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
   empresas_informacoes_contrato(*),
   empresas_organizacoes_aranda(ativo),
-  bancos_horas(ativo),
-  empresa_grupos(grupos_responsaveis(id, nome))`;
-var cadastroDaLinha = (e) => ({
+  bancos_horas(ativo)`;
+var cadastroDaLinha = (e, grupos) => ({
   grupoEmpresarial: e.grupo_empresarial ?? null,
   emailTm: e.email_tm ?? null,
   vigenciaInicio: e.vigencia_inicio ?? null,
@@ -22614,7 +22613,7 @@ var cadastroDaLinha = (e) => ({
   consolidadoraId: e.empresa_consolidadora_id ?? null,
   metaSlaPercentual: numeroOuNulo(e.meta_sla_percentual),
   quantidadeMinimaChamadosSla: numeroOuNulo(e.quantidade_minima_chamados_sla),
-  grupos: (e.empresa_grupos ?? []).map((g) => umOuNulo(g.grupos_responsaveis)).filter(Boolean).map((g) => ({ id: g.id, nome: g.nome }))
+  grupos: grupos.map((g) => umOuNulo(g.grupos_responsaveis)).filter(Boolean).map((g) => ({ id: g.id, nome: g.nome }))
 });
 var COLUNAS_SOLUCAO = `id, solucao_id, tem_ams, em_projeto, justificativa_projeto,
   data_inicio, data_cancelamento, motivo_cancelamento, solucoes(codigo, nome, ordem)`;
@@ -22636,8 +22635,16 @@ var EmpresasService = class {
     );
   }
   async listar() {
-    const { data, error } = await this.cliente.from("empresas").select(COLUNAS_LISTA).order("nome_abreviado");
+    const [{ data, error }, vinculos] = await Promise.all([
+      this.cliente.from("empresas").select(COLUNAS_LISTA).order("nome_abreviado"),
+      this.cliente.from("empresa_grupos").select("empresa_id, grupos_responsaveis(id, nome)")
+    ]);
     if (error) throw falha("carregar as empresas", error);
+    if (vinculos.error) throw falha("carregar as empresas", vinculos.error);
+    const gruposPorEmpresa = /* @__PURE__ */ new Map();
+    for (const v of vinculos.data ?? []) {
+      gruposPorEmpresa.set(v.empresa_id, [...gruposPorEmpresa.get(v.empresa_id) ?? [], v]);
+    }
     const linhas = data;
     const nomes = await this.nomesPorEmail(
       linhas.flatMap((e) => [e.email_gestor, e.email_comercial])
@@ -22669,7 +22676,7 @@ var EmpresasService = class {
         nomeCs: nomeDe(e.email_gestor),
         nomeComercial: nomeDe(e.email_comercial),
         observacao: e.observacao,
-        cadastro: cadastroDaLinha(e)
+        cadastro: cadastroDaLinha(e, gruposPorEmpresa.get(e.id) ?? [])
       };
     });
   }

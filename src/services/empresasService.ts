@@ -370,11 +370,14 @@ const COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo
   empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
   empresas_informacoes_contrato(*),
   empresas_organizacoes_aranda(ativo),
-  bancos_horas(ativo),
-  empresa_grupos(grupos_responsaveis(id, nome))`;
+  bancos_horas(ativo)`;
 
-/** O resto do cadastro, para a planilha; ausente fica com o padrão do banco */
-const cadastroDaLinha = (e: Linha): CadastroEmpresa => ({
+/**
+ * O resto do cadastro, para a planilha; ausente fica com o padrão do banco.
+ * Os grupos vêm à parte: a chave de empresa_grupos aponta para empresas_clientes (mesmo id),
+ * então não dá para embuti-los na consulta de empresas.
+ */
+const cadastroDaLinha = (e: Linha, grupos: Linha[]): CadastroEmpresa => ({
   grupoEmpresarial: e.grupo_empresarial ?? null,
   emailTm: e.email_tm ?? null,
   vigenciaInicio: e.vigencia_inicio ?? null,
@@ -389,7 +392,7 @@ const cadastroDaLinha = (e: Linha): CadastroEmpresa => ({
   consolidadoraId: e.empresa_consolidadora_id ?? null,
   metaSlaPercentual: numeroOuNulo(e.meta_sla_percentual),
   quantidadeMinimaChamadosSla: numeroOuNulo(e.quantidade_minima_chamados_sla),
-  grupos: ((e.empresa_grupos ?? []) as Linha[])
+  grupos: grupos
     .map((g) => umOuNulo<Linha>(g.grupos_responsaveis))
     .filter(Boolean)
     .map((g) => ({ id: g.id, nome: g.nome })),
@@ -416,11 +419,17 @@ export class EmpresasService {
   }
 
   async listar(): Promise<EmpresaLista[]> {
-    const { data, error } = await this.cliente
-      .from('empresas')
-      .select(COLUNAS_LISTA)
-      .order('nome_abreviado');
+    const [{ data, error }, vinculos] = await Promise.all([
+      this.cliente.from('empresas').select(COLUNAS_LISTA).order('nome_abreviado'),
+      this.cliente.from('empresa_grupos').select('empresa_id, grupos_responsaveis(id, nome)'),
+    ]);
     if (error) throw falha('carregar as empresas', error);
+    if (vinculos.error) throw falha('carregar as empresas', vinculos.error);
+
+    const gruposPorEmpresa = new Map<string, Linha[]>();
+    for (const v of (vinculos.data ?? []) as Linha[]) {
+      gruposPorEmpresa.set(v.empresa_id, [...(gruposPorEmpresa.get(v.empresa_id) ?? []), v]);
+    }
 
     const linhas = data as Linha[];
     const nomes = await this.nomesPorEmail(
@@ -456,7 +465,7 @@ export class EmpresasService {
         nomeCs: nomeDe(e.email_gestor),
         nomeComercial: nomeDe(e.email_comercial),
         observacao: e.observacao,
-        cadastro: cadastroDaLinha(e),
+        cadastro: cadastroDaLinha(e, gruposPorEmpresa.get(e.id) ?? []),
       };
     });
   }
