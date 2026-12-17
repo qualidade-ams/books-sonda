@@ -18956,7 +18956,7 @@ var RequerimentosService = class {
     const { data: requerimento, error } = await supabase.from("requerimentos").insert(requerimentoData).select(
       `
         *,
-        cliente:empresas_clientes!cliente_id(
+        cliente:empresas!cliente_id(
           id,
           nome_abreviado
         )
@@ -19079,7 +19079,7 @@ var RequerimentosService = class {
   async listarRequerimentos(filtros) {
     let query = supabase.from("requerimentos").select(`
         *,
-        cliente:empresas_clientes!cliente_id(
+        cliente:empresas!cliente_id(
           id,
           nome_abreviado
         )
@@ -19212,7 +19212,7 @@ var RequerimentosService = class {
     const { data, error } = await supabase.from("requerimentos").select(
       `
         *,
-        cliente:empresas_clientes!cliente_id(
+        cliente:empresas!cliente_id(
           id,
           nome_abreviado
         )
@@ -19448,7 +19448,7 @@ var RequerimentosService = class {
           let cliente_nome = "N/A";
           if (req.cliente_id) {
             try {
-              const { data: cliente2, error: clienteError } = await supabase.from("empresas_clientes").select("nome_abreviado, nome_completo").eq("id", req.cliente_id).maybeSingle();
+              const { data: cliente2, error: clienteError } = await supabase.from("empresas").select("nome_abreviado, nome_completo").eq("id", req.cliente_id).maybeSingle();
               if (!clienteError && cliente2) {
                 cliente_nome = cliente2.nome_abreviado || cliente2.nome_completo || "N/A";
               }
@@ -19491,7 +19491,7 @@ var RequerimentosService = class {
           let cliente_nome = "N/A";
           if (req.cliente_id) {
             try {
-              const { data: cliente2, error: clienteError } = await supabase.from("empresas_clientes").select("nome_abreviado, nome_completo").eq("id", req.cliente_id).maybeSingle();
+              const { data: cliente2, error: clienteError } = await supabase.from("empresas").select("nome_abreviado, nome_completo").eq("id", req.cliente_id).maybeSingle();
               if (!clienteError && cliente2) {
                 cliente_nome = cliente2.nome_abreviado || cliente2.nome_completo || "N/A";
               }
@@ -19521,10 +19521,10 @@ var RequerimentosService = class {
     }
   }
   /**
-   * Buscar clientes da tabela empresas_clientes
+   * Buscar clientes (empresas ativas do cadastro novo, Fase 7)
    */
   async buscarClientes() {
-    const { data, error } = await supabase.from("empresas_clientes").select("id, nome_abreviado, tipo_cobranca, tem_ams").eq("status", "ativo").order("nome_abreviado");
+    const { data, error } = await supabase.from("empresas").select("id, nome_abreviado, tipo_cobranca, tem_ams").eq("status", "ativo").order("nome_abreviado");
     if (error) {
       throw new Error(`Erro ao buscar clientes: ${error.message}`);
     }
@@ -19695,7 +19695,7 @@ var RequerimentosService = class {
    * Verificar se cliente existe
    */
   async verificarClienteExiste(clienteId) {
-    const { data, error } = await supabase.from("empresas_clientes").select("id").eq("id", clienteId).eq("status", "ativo").single();
+    const { data, error } = await supabase.from("empresas").select("id").eq("id", clienteId).eq("status", "ativo").single();
     if (error || !data) {
       throw new Error("Cliente n\xE3o encontrado ou inativo");
     }

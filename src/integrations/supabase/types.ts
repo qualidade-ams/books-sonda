@@ -5962,6 +5962,13 @@ export type Database = {
             referencedRelation: "empresas_clientes"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "requerimentos_cliente_id_empresas_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
         ]
       }
       requerimentos_bancos: {
