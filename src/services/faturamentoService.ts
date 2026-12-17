@@ -5,7 +5,7 @@ import type {
   Requerimento,
   TipoCobrancaType,
   FaturamentoData,
-  EmailFaturamento
+  EmailFaturamento,
 } from '@/types/requerimentos';
 
 export interface RelatorioFaturamento {
@@ -50,10 +50,12 @@ export class FaturamentoService {
     try {
       const { data, error } = await supabase
         .from('requerimentos')
-        .select(`
+        .select(
+          `
           *,
           empresas_clientes!inner(nome_completo, nome_abreviado)
-        `)
+        `
+        )
         .eq('status', 'enviado_faturamento')
         .eq('mes_cobranca', `${String(mes).padStart(2, '0')}/${ano}`)
         .gte('created_at', `${ano}-01-01`)
@@ -66,18 +68,28 @@ export class FaturamentoService {
       }
 
       // Mapear dados com nome do cliente e fazer cast de tipos
-      return (data || []).map(item => ({
+      return (data || []).map((item) => ({
         ...item,
-        cliente_nome: item.empresas_clientes?.nome_abreviado || item.empresas_clientes?.nome_completo,
+        cliente_nome:
+          item.empresas_clientes?.nome_abreviado || item.empresas_clientes?.nome_completo,
         // Cast dos tipos específicos para compatibilidade com interface Requerimento
         modulo: item.modulo as any,
         linguagem: item.linguagem as any,
         tipo_cobranca: item.tipo_cobranca as any,
         status: item.status as any,
         // Converter horas de string HH:MM para decimal
-        horas_total: typeof item.horas_total === 'string' ? converterParaHorasDecimal(item.horas_total) : item.horas_total,
-        horas_funcional: typeof item.horas_funcional === 'string' ? converterParaHorasDecimal(item.horas_funcional) : item.horas_funcional,
-        horas_tecnico: typeof item.horas_tecnico === 'string' ? converterParaHorasDecimal(item.horas_tecnico) : item.horas_tecnico
+        horas_total:
+          typeof item.horas_total === 'string'
+            ? converterParaHorasDecimal(item.horas_total)
+            : item.horas_total,
+        horas_funcional:
+          typeof item.horas_funcional === 'string'
+            ? converterParaHorasDecimal(item.horas_funcional)
+            : item.horas_funcional,
+        horas_tecnico:
+          typeof item.horas_tecnico === 'string'
+            ? converterParaHorasDecimal(item.horas_tecnico)
+            : item.horas_tecnico,
       })) as Requerimento[];
     } catch (error) {
       console.error('Erro no faturamentoService.buscarRequerimentosParaFaturamento:', error);
@@ -88,23 +100,28 @@ export class FaturamentoService {
   /**
    * Agrupa requerimentos por tipo de cobrança
    */
-  agruparRequerimentosPorTipo(requerimentos: Requerimento[]): RelatorioFaturamento['requerimentos_por_tipo'] {
+  agruparRequerimentosPorTipo(
+    requerimentos: Requerimento[]
+  ): RelatorioFaturamento['requerimentos_por_tipo'] {
     const grupos: RelatorioFaturamento['requerimentos_por_tipo'] = {
       'Banco de Horas': { quantidade: 0, horas_total: 0, requerimentos: [] },
       'Cobro Interno': { quantidade: 0, horas_total: 0, requerimentos: [] },
-      'Contrato': { quantidade: 0, horas_total: 0, requerimentos: [] },
-      'Faturado': { quantidade: 0, horas_total: 0, requerimentos: [] },
+      Contrato: { quantidade: 0, horas_total: 0, requerimentos: [] },
+      Faturado: { quantidade: 0, horas_total: 0, requerimentos: [] },
       'Hora Extra': { quantidade: 0, horas_total: 0, requerimentos: [] },
-      'Sobreaviso': { quantidade: 0, horas_total: 0, requerimentos: [] },
-      'Reprovado': { quantidade: 0, horas_total: 0, requerimentos: [] },
-      'Bolsão Enel': { quantidade: 0, horas_total: 0, requerimentos: [] }
+      Sobreaviso: { quantidade: 0, horas_total: 0, requerimentos: [] },
+      Reprovado: { quantidade: 0, horas_total: 0, requerimentos: [] },
+      'Bolsão Enel': { quantidade: 0, horas_total: 0, requerimentos: [] },
     };
 
-    requerimentos.forEach(req => {
+    requerimentos.forEach((req) => {
       const tipo = req.tipo_cobranca;
       const tipoFaturamento = tipo as TipoCobrancaType;
       grupos[tipoFaturamento].quantidade += 1;
-      grupos[tipoFaturamento].horas_total += typeof req.horas_total === 'string' ? converterParaHorasDecimal(req.horas_total) : req.horas_total;
+      grupos[tipoFaturamento].horas_total +=
+        typeof req.horas_total === 'string'
+          ? converterParaHorasDecimal(req.horas_total)
+          : req.horas_total;
       grupos[tipoFaturamento].requerimentos.push(req);
     });
 
@@ -122,19 +139,22 @@ export class FaturamentoService {
       tipos_cobranca: {
         'Banco de Horas': { quantidade: 0, horas: 0, percentual: 0 },
         'Cobro Interno': { quantidade: 0, horas: 0, percentual: 0 },
-        'Contrato': { quantidade: 0, horas: 0, percentual: 0 },
-        'Faturado': { quantidade: 0, horas: 0, percentual: 0 },
+        Contrato: { quantidade: 0, horas: 0, percentual: 0 },
+        Faturado: { quantidade: 0, horas: 0, percentual: 0 },
         'Hora Extra': { quantidade: 0, horas: 0, percentual: 0 },
-        'Sobreaviso': { quantidade: 0, horas: 0, percentual: 0 },
-        'Reprovado': { quantidade: 0, horas: 0, percentual: 0 },
-        'Bolsão Enel': { quantidade: 0, horas: 0, percentual: 0 }
-      }
+        Sobreaviso: { quantidade: 0, horas: 0, percentual: 0 },
+        Reprovado: { quantidade: 0, horas: 0, percentual: 0 },
+        'Bolsão Enel': { quantidade: 0, horas: 0, percentual: 0 },
+      },
     };
 
     // Calcular totais por tipo
-    requerimentos.forEach(req => {
+    requerimentos.forEach((req) => {
       const tipo = req.tipo_cobranca;
-      const horas = typeof req.horas_total === 'string' ? converterParaHorasDecimal(req.horas_total) : req.horas_total;
+      const horas =
+        typeof req.horas_total === 'string'
+          ? converterParaHorasDecimal(req.horas_total)
+          : req.horas_total;
       const valorTotal = req.valor_total_geral || 0;
 
       totais.tipos_cobranca[tipo as TipoCobrancaType].quantidade += 1;
@@ -144,7 +164,7 @@ export class FaturamentoService {
     });
 
     // Calcular percentuais
-    Object.keys(totais.tipos_cobranca).forEach(tipo => {
+    Object.keys(totais.tipos_cobranca).forEach((tipo) => {
       const tipoKey = tipo as TipoCobrancaType;
       if (totais.total_horas > 0) {
         totais.tipos_cobranca[tipoKey].percentual =
@@ -168,8 +188,18 @@ export class FaturamentoService {
       const estatisticas = this.calcularTotaisPorCategoria(requerimentos);
 
       const nomesMeses = [
-        'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+        'Janeiro',
+        'Fevereiro',
+        'Março',
+        'Abril',
+        'Maio',
+        'Junho',
+        'Julho',
+        'Agosto',
+        'Setembro',
+        'Outubro',
+        'Novembro',
+        'Dezembro',
       ];
 
       return {
@@ -180,8 +210,8 @@ export class FaturamentoService {
         totais_gerais: {
           total_requerimentos: estatisticas.total_requerimentos,
           total_horas: estatisticas.total_horas,
-          total_faturado: estatisticas.valor_estimado || 0
-        }
+          total_faturado: estatisticas.valor_estimado || 0,
+        },
       };
     } catch (error) {
       console.error('Erro ao gerar relatório de faturamento:', error);
@@ -206,8 +236,18 @@ export class FaturamentoService {
       const estatisticas = this.calcularTotaisPorCategoria(requerimentosSelecionados);
 
       const nomesMeses = [
-        'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+        'Janeiro',
+        'Fevereiro',
+        'Março',
+        'Abril',
+        'Maio',
+        'Junho',
+        'Julho',
+        'Agosto',
+        'Setembro',
+        'Outubro',
+        'Novembro',
+        'Dezembro',
       ];
 
       return {
@@ -218,8 +258,8 @@ export class FaturamentoService {
         totais_gerais: {
           total_requerimentos: estatisticas.total_requerimentos,
           total_horas: estatisticas.total_horas,
-          total_faturado: estatisticas.valor_estimado || 0
-        }
+          total_faturado: estatisticas.valor_estimado || 0,
+        },
       };
     } catch (error) {
       console.error('Erro ao gerar relatório de faturamento selecionados:', error);
@@ -231,18 +271,19 @@ export class FaturamentoService {
    * Cria template HTML para relatório de faturamento
    */
   criarTemplateEmailFaturamento(relatorio: RelatorioFaturamento): string {
-    const tiposComRequerimentos = Object.entries(relatorio.requerimentos_por_tipo)
-      .filter(([_, dados]) => dados.quantidade > 0);
+    const tiposComRequerimentos = Object.entries(relatorio.requerimentos_por_tipo).filter(
+      ([_, dados]) => dados.quantidade > 0
+    );
 
     const corPorTipo: { [key in TipoCobrancaType]: string } = {
       'Banco de Horas': '#3B82F6',
       'Cobro Interno': '#10B981',
-      'Contrato': '#6B7280',
-      'Faturado': '#F59E0B',
+      Contrato: '#6B7280',
+      Faturado: '#F59E0B',
       'Hora Extra': '#EF4444',
-      'Sobreaviso': '#8B5CF6',
-      'Reprovado': '#64748B',
-      'Bolsão Enel': '#EAB308'
+      Sobreaviso: '#8B5CF6',
+      Reprovado: '#64748B',
+      'Bolsão Enel': '#EAB308',
     };
 
     return `
@@ -280,17 +321,22 @@ export class FaturamentoService {
                   </td>
                   <td align="center" width="25%" style="padding:15px; border:1px solid #e2e8f0; border-radius:8px;">
                     <h3 style="margin:0; font-size:13px; color:#64748b; text-transform:uppercase;">Total de Horas</h3>
-                    <p style="margin:8px 0 0 0; font-size:28px; color:#2563eb; font-weight:bold;">${(() => { const total = relatorio.totais_gerais.total_horas; const horas = Math.floor(total); const minutos = Math.round((total - horas) * 60); return `${horas}h ${minutos.toString().padStart(2, '0')}min`; })()}</p>
+                    <p style="margin:8px 0 0 0; font-size:28px; color:#2563eb; font-weight:bold;">${(() => {
+                      const total = relatorio.totais_gerais.total_horas;
+                      const horas = Math.floor(total);
+                      const minutos = Math.round((total - horas) * 60);
+                      return `${horas}h ${minutos.toString().padStart(2, '0')}min`;
+                    })()}</p>
                   </td>
                   <td align="center" width="25%" style="padding:15px; border:1px solid #e2e8f0; border-radius:8px;">
                     <h3 style="margin:0; font-size:13px; color:#64748b; text-transform:uppercase;">Banco de Horas</h3>
-                    <p style="margin:8px 0 0 0; font-size:28px; color:#2563eb; font-weight:bold;">${(() => { 
+                    <p style="margin:8px 0 0 0; font-size:28px; color:#2563eb; font-weight:bold;">${(() => {
                       const bancoHoras = relatorio.requerimentos_por_tipo['Banco de Horas'];
                       if (!bancoHoras || bancoHoras.quantidade === 0) return '-';
-                      const total = bancoHoras.horas_total; 
-                      const horas = Math.floor(total); 
-                      const minutos = Math.round((total - horas) * 60); 
-                      return `${horas}h ${minutos.toString().padStart(2, '0')}min`; 
+                      const total = bancoHoras.horas_total;
+                      const horas = Math.floor(total);
+                      const minutos = Math.round((total - horas) * 60);
+                      return `${horas}h ${minutos.toString().padStart(2, '0')}min`;
                     })()}</p>
                   </td>
                   <td align="center" width="25%" style="padding:15px; border:1px solid #e2e8f0; border-radius:8px;">
@@ -303,8 +349,9 @@ export class FaturamentoService {
             </td>
           </tr>
 
-          ${tiposComRequerimentos.length === 0
-        ? `
+          ${
+            tiposComRequerimentos.length === 0
+              ? `
               <tr>
                 <td align="center" style="padding:40px; color:#64748b; font-style:italic;">
                   <h3 style="margin:0;">Nenhum requerimento encontrado para faturamento</h3>
@@ -312,9 +359,9 @@ export class FaturamentoService {
                 </td>
               </tr>
               `
-        : tiposComRequerimentos
-          .map(
-            ([tipo, dados]) => `
+              : tiposComRequerimentos
+                  .map(
+                    ([tipo, dados]) => `
             <!-- BLOCO DE TIPO DE COBRANÇA -->
             <tr>
               <td style="padding:0 20px 30px 20px;">
@@ -324,7 +371,12 @@ export class FaturamentoService {
                       ${tipo}
                     </td>
                     <td bgcolor="${corPorTipo[tipo]}" align="right" style="padding:15px; color:#fff; font-size:13px;">
-                      ${dados.quantidade} requerimento${dados.quantidade !== 1 ? 's' : ''} • ${(() => { const total = dados.horas_total; const horas = Math.floor(total); const minutos = Math.round((total - horas) * 60); return `${horas}:${minutos.toString().padStart(2, '0')}`; })()}
+                      ${dados.quantidade} requerimento${dados.quantidade !== 1 ? 's' : ''} • ${(() => {
+                        const total = dados.horas_total;
+                        const horas = Math.floor(total);
+                        const minutos = Math.round((total - horas) * 60);
+                        return `${horas}:${minutos.toString().padStart(2, '0')}`;
+                      })()}
                     </td>
                   </tr>
                   <tr>
@@ -347,8 +399,8 @@ export class FaturamentoService {
                         </thead>
                         <tbody>
                           ${dados.requerimentos
-                .map(
-                  (req) => `
+                            .map(
+                              (req) => `
                               <tr>
                                 <td style="padding:10px; white-space:nowrap;">
                                   <span style="font-family:'Courier New', monospace; background-color:#f1f5f9; padding:3px 6px; border-radius:4px;">
@@ -360,33 +412,46 @@ export class FaturamentoService {
                                 <td style="padding:10px;">${req.linguagem}</td>
                                 <td align="center" style="padding:10px; color:#059669; font-weight:bold;">
                                   ${(() => {
-                      const horas = typeof req.horas_funcional === 'string' ? converterParaHorasDecimal(req.horas_funcional) : req.horas_funcional;
-                      const horasInt = Math.floor(horas);
-                      const minutos = Math.round((horas - horasInt) * 60);
-                      return `${horasInt}:${minutos.toString().padStart(2, '0')}`;
-                    })()}
+                                    const horas =
+                                      typeof req.horas_funcional === 'string'
+                                        ? converterParaHorasDecimal(req.horas_funcional)
+                                        : req.horas_funcional;
+                                    const horasInt = Math.floor(horas);
+                                    const minutos = Math.round((horas - horasInt) * 60);
+                                    return `${horasInt}:${minutos.toString().padStart(2, '0')}`;
+                                  })()}
                                 </td>
                                 <td align="center" style="padding:10px; color:#059669; font-weight:bold;">
                                   ${(() => {
-                      const horas = typeof req.horas_tecnico === 'string' ? converterParaHorasDecimal(req.horas_tecnico) : req.horas_tecnico;
-                      const horasInt = Math.floor(horas);
-                      const minutos = Math.round((horas - horasInt) * 60);
-                      return `${horasInt}:${minutos.toString().padStart(2, '0')}`;
-                    })()}
+                                    const horas =
+                                      typeof req.horas_tecnico === 'string'
+                                        ? converterParaHorasDecimal(req.horas_tecnico)
+                                        : req.horas_tecnico;
+                                    const horasInt = Math.floor(horas);
+                                    const minutos = Math.round((horas - horasInt) * 60);
+                                    return `${horasInt}:${minutos.toString().padStart(2, '0')}`;
+                                  })()}
                                 </td>
                                 <td align="center" style="padding:10px; color:#059669; font-weight:bold;">
                                   <div>
                                     ${(() => {
-                      const horas = typeof req.horas_total === 'string' ? converterParaHorasDecimal(req.horas_total) : req.horas_total;
-                      const horasInt = Math.floor(horas);
-                      const minutos = Math.round((horas - horasInt) * 60);
-                      return `${horasInt}:${minutos.toString().padStart(2, '0')}`;
-                    })()}
-                                    ${req.quantidade_tickets && req.quantidade_tickets > 0 ? `
+                                      const horas =
+                                        typeof req.horas_total === 'string'
+                                          ? converterParaHorasDecimal(req.horas_total)
+                                          : req.horas_total;
+                                      const horasInt = Math.floor(horas);
+                                      const minutos = Math.round((horas - horasInt) * 60);
+                                      return `${horasInt}:${minutos.toString().padStart(2, '0')}`;
+                                    })()}
+                                    ${
+                                      req.quantidade_tickets && req.quantidade_tickets > 0
+                                        ? `
                                       <br><span style="background-color:#dbeafe; color:#1d4ed8; padding:2px 6px; border-radius:12px; font-size:10px; font-weight:normal;">
                                         🎫 ${req.quantidade_tickets} ticket${req.quantidade_tickets > 1 ? 's' : ''}
                                       </span>
-                                    ` : ''}
+                                    `
+                                        : ''
+                                    }
                                   </div>
                                 </td>
                                 <td align="center" style="padding:10px; color:#64748b;">
@@ -394,39 +459,69 @@ export class FaturamentoService {
                                     const dateStr = req.data_envio;
                                     if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
                                       const [year, month, day] = dateStr.split('-');
-                                      const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+                                      const date = new Date(
+                                        parseInt(year),
+                                        parseInt(month) - 1,
+                                        parseInt(day)
+                                      );
                                       return date.toLocaleDateString('pt-BR');
                                     }
                                     return new Date(dateStr).toLocaleDateString('pt-BR');
                                   })()}
                                 </td>
                                 <td align="center" style="padding:10px; color:#64748b;">
-                                  ${req.data_aprovacao ? (() => {
-                                    const dateStr = req.data_aprovacao;
-                                    if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                                      const [year, month, day] = dateStr.split('-');
-                                      const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-                                      return date.toLocaleDateString('pt-BR');
-                                    }
-                                    return new Date(dateStr).toLocaleDateString('pt-BR');
-                                  })() : '-'}
+                                  ${
+                                    req.data_aprovacao
+                                      ? (() => {
+                                          const dateStr = req.data_aprovacao;
+                                          if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                                            const [year, month, day] = dateStr.split('-');
+                                            const date = new Date(
+                                              parseInt(year),
+                                              parseInt(month) - 1,
+                                              parseInt(day)
+                                            );
+                                            return date.toLocaleDateString('pt-BR');
+                                          }
+                                          return new Date(dateStr).toLocaleDateString('pt-BR');
+                                        })()
+                                      : '-'
+                                  }
                                 </td>
-                                ${['Faturado', 'Hora Extra', 'Sobreaviso', 'Bolsão Enel'].includes(tipo) ? `
+                                ${
+                                  ['Faturado', 'Hora Extra', 'Sobreaviso', 'Bolsão Enel'].includes(
+                                    tipo
+                                  )
+                                    ? `
                                 <td align="center" style="padding:10px; color:#64748b; white-space:nowrap;">
-                                  ${req.valor_total_geral && req.valor_total_geral > 0
-                      ? `R$ ${req.valor_total_geral.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                      : '-'}
+                                  ${
+                                    req.valor_total_geral && req.valor_total_geral > 0
+                                      ? `R$ ${req.valor_total_geral.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                      : '-'
+                                  }
                                 </td>
-                                ` : ''}
-                                ${['Faturado', 'Hora Extra', 'Sobreaviso', 'Bolsão Enel', 'Reprovado'].includes(tipo) ? `
+                                `
+                                    : ''
+                                }
+                                ${
+                                  [
+                                    'Faturado',
+                                    'Hora Extra',
+                                    'Sobreaviso',
+                                    'Bolsão Enel',
+                                    'Reprovado',
+                                  ].includes(tipo)
+                                    ? `
                                 <td align="left" style="padding:10px; color:#64748b; font-size:12px; min-width:320px; max-width:420px; word-wrap:break-word; white-space:normal;">
                                   ${req.observacao || '-'}
                                 </td>
-                                ` : ''}
+                                `
+                                    : ''
+                                }
                               </tr>
                               `
-                )
-                .join('')}
+                            )
+                            .join('')}
                         </tbody>
                       </table>
                     </td>
@@ -435,9 +530,9 @@ export class FaturamentoService {
               </td>
             </tr>
             `
-          )
-          .join('')
-      }
+                  )
+                  .join('')
+          }
 
           <!-- RODAPÉ -->
           <tr>
@@ -453,7 +548,6 @@ export class FaturamentoService {
 </body>
 </html>
 `.trim();
-
   }
 
   /**
@@ -475,15 +569,25 @@ export class FaturamentoService {
 
       // Validar formato de email (destinatários principais)
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      const emailsInvalidos = emailFaturamento.destinatarios.filter(email => !emailRegex.test(email));
+      const emailsInvalidos = emailFaturamento.destinatarios.filter(
+        (email) => !emailRegex.test(email)
+      );
 
       // Validar formato de email (CC)
-      const emailsCCInvalidos = (emailFaturamento.destinatariosCC || []).filter(email => !emailRegex.test(email));
-      
-      // Validar formato de email (BCC)
-      const emailsBCCInvalidos = (emailFaturamento.destinatariosBCC || []).filter(email => !emailRegex.test(email));
+      const emailsCCInvalidos = (emailFaturamento.destinatariosCC || []).filter(
+        (email) => !emailRegex.test(email)
+      );
 
-      if (emailsInvalidos.length > 0 || emailsCCInvalidos.length > 0 || emailsBCCInvalidos.length > 0) {
+      // Validar formato de email (BCC)
+      const emailsBCCInvalidos = (emailFaturamento.destinatariosBCC || []).filter(
+        (email) => !emailRegex.test(email)
+      );
+
+      if (
+        emailsInvalidos.length > 0 ||
+        emailsCCInvalidos.length > 0 ||
+        emailsBCCInvalidos.length > 0
+      ) {
         const todosInvalidos = [...emailsInvalidos, ...emailsCCInvalidos, ...emailsBCCInvalidos];
         throw new Error(`E-mails inválidos: ${todosInvalidos.join(', ')}`);
       }
@@ -491,11 +595,17 @@ export class FaturamentoService {
       // Preparar dados do email
       const emailData: EmailData = {
         to: emailFaturamento.destinatarios,
-        cc: emailFaturamento.destinatariosCC && emailFaturamento.destinatariosCC.length > 0 ? emailFaturamento.destinatariosCC : undefined,
-        bcc: emailFaturamento.destinatariosBCC && emailFaturamento.destinatariosBCC.length > 0 ? emailFaturamento.destinatariosBCC : undefined,
+        cc:
+          emailFaturamento.destinatariosCC && emailFaturamento.destinatariosCC.length > 0
+            ? emailFaturamento.destinatariosCC
+            : undefined,
+        bcc:
+          emailFaturamento.destinatariosBCC && emailFaturamento.destinatariosBCC.length > 0
+            ? emailFaturamento.destinatariosBCC
+            : undefined,
         subject: emailFaturamento.assunto,
         html: emailFaturamento.corpo,
-        anexos: emailFaturamento.anexos
+        anexos: emailFaturamento.anexos,
       };
 
       // Enviar email usando o emailService
@@ -509,10 +619,13 @@ export class FaturamentoService {
           destinatariosBCC: emailFaturamento.destinatariosBCC,
           assunto: emailFaturamento.assunto,
           status: 'enviado',
-          data_envio: new Date().toISOString()
+          data_envio: new Date().toISOString(),
         });
 
-        const totalDestinatarios = emailFaturamento.destinatarios.length + (emailFaturamento.destinatariosCC?.length || 0) + (emailFaturamento.destinatariosBCC?.length || 0);
+        const totalDestinatarios =
+          emailFaturamento.destinatarios.length +
+          (emailFaturamento.destinatariosCC?.length || 0) +
+          (emailFaturamento.destinatariosBCC?.length || 0);
         return {
           success: true,
           message: `Relatório de faturamento enviado com sucesso para ${totalDestinatarios} destinatário(s)`,
@@ -520,8 +633,8 @@ export class FaturamentoService {
             destinatarios: emailFaturamento.destinatarios,
             destinatariosCC: emailFaturamento.destinatariosCC,
             destinatariosBCC: emailFaturamento.destinatariosBCC,
-            data_envio: new Date().toISOString()
-          }
+            data_envio: new Date().toISOString(),
+          },
         };
       } else {
         throw new Error(resultado.error || 'Erro desconhecido no envio do email');
@@ -537,12 +650,12 @@ export class FaturamentoService {
         assunto: emailFaturamento.assunto,
         status: 'erro',
         erro: error instanceof Error ? error.message : 'Erro desconhecido',
-        data_envio: new Date().toISOString()
+        data_envio: new Date().toISOString(),
       });
 
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Erro desconhecido ao disparar faturamento'
+        error: error instanceof Error ? error.message : 'Erro desconhecido ao disparar faturamento',
       };
     }
   }
@@ -562,19 +675,19 @@ export class FaturamentoService {
     try {
       const todosDestinatarios = [
         ...dados.destinatarios,
-        ...(dados.destinatariosCC || []).map(email => `CC: ${email}`),
-        ...(dados.destinatariosBCC || []).map(email => `BCC: ${email}`)
+        ...(dados.destinatariosCC || []).map((email) => `CC: ${email}`),
+        ...(dados.destinatariosBCC || []).map((email) => `BCC: ${email}`),
       ];
 
-      await supabase
-        .from('email_logs')
-        .insert([{
+      await supabase.from('email_logs').insert([
+        {
           destinatario: todosDestinatarios.join(', '),
           assunto: `[FATURAMENTO] ${dados.assunto}`,
           status: dados.status,
           erro: dados.erro,
-          enviado_em: dados.data_envio
-        }]);
+          enviado_em: dados.data_envio,
+        },
+      ]);
     } catch (error) {
       console.error('Erro ao registrar log de faturamento:', error);
       // Não propagar o erro para não interromper o fluxo principal
@@ -605,10 +718,13 @@ export class FaturamentoService {
       }
 
       // Converter dados parciais para formato compatível com calcularTotaisPorCategoria
-      const requerimentosParciais = (data || []).map(item => ({
+      const requerimentosParciais = (data || []).map((item) => ({
         ...item,
         tipo_cobranca: item.tipo_cobranca as any,
-        horas_total: typeof item.horas_total === 'string' ? converterParaHorasDecimal(item.horas_total) : item.horas_total
+        horas_total:
+          typeof item.horas_total === 'string'
+            ? converterParaHorasDecimal(item.horas_total)
+            : item.horas_total,
       })) as Requerimento[];
 
       return this.calcularTotaisPorCategoria(requerimentosParciais);
@@ -635,7 +751,7 @@ export class FaturamentoService {
         .from('requerimentos')
         .update({
           status: 'faturado',
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
         })
         .in('id', requerimentoIds);
 
@@ -645,13 +761,13 @@ export class FaturamentoService {
 
       return {
         success: true,
-        message: `${requerimentoIds.length} requerimento(s) marcado(s) como faturado(s) com sucesso`
+        message: `${requerimentoIds.length} requerimento(s) marcado(s) como faturado(s) com sucesso`,
       };
     } catch (error) {
       console.error('Erro ao marcar requerimentos como enviados:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Erro desconhecido'
+        error: error instanceof Error ? error.message : 'Erro desconhecido',
       };
     }
   }

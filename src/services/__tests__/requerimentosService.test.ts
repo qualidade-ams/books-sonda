@@ -9,37 +9,37 @@ vi.mock('@/integrations/supabase/client', () => ({
     from: vi.fn(() => ({
       insert: vi.fn(() => ({
         select: vi.fn(() => ({
-          single: vi.fn()
-        }))
+          single: vi.fn(),
+        })),
       })),
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
           eq: vi.fn(() => ({
             single: vi.fn(),
             order: vi.fn(() => ({
-              order: vi.fn()
-            }))
+              order: vi.fn(),
+            })),
           })),
           order: vi.fn(() => ({
-            order: vi.fn()
+            order: vi.fn(),
           })),
-          single: vi.fn()
+          single: vi.fn(),
         })),
         gte: vi.fn(() => ({
           lte: vi.fn(() => ({
-            order: vi.fn()
-          }))
+            order: vi.fn(),
+          })),
         })),
-        order: vi.fn()
+        order: vi.fn(),
       })),
       update: vi.fn(() => ({
-        eq: vi.fn()
+        eq: vi.fn(),
       })),
       delete: vi.fn(() => ({
-        eq: vi.fn()
-      }))
-    }))
-  }
+        eq: vi.fn(),
+      })),
+    })),
+  },
 }));
 
 describe('RequerimentosService', () => {
@@ -58,7 +58,7 @@ describe('RequerimentosService', () => {
     linguagem: 'Funcional',
     tipo_cobranca: 'Faturado',
     mes_cobranca: '01/2024',
-    observacao: 'Observação de teste'
+    observacao: 'Observação de teste',
   };
 
   const mockRequerimento: Requerimento = {
@@ -81,7 +81,7 @@ describe('RequerimentosService', () => {
     enviado_faturamento: false,
     data_envio_faturamento: null,
     created_at: '2024-01-15T10:00:00Z',
-    updated_at: '2024-01-15T10:00:00Z'
+    updated_at: '2024-01-15T10:00:00Z',
   };
 
   beforeEach(() => {
@@ -98,22 +98,22 @@ describe('RequerimentosService', () => {
     it('deve criar um requerimento com dados válidos', async () => {
       // Arrange
       const mockClienteResponse = { data: { id: mockRequerimentoData.cliente_id }, error: null };
-      const mockInsertResponse = { 
-        data: { 
+      const mockInsertResponse = {
+        data: {
           ...mockRequerimento,
-          cliente: { id: mockRequerimentoData.cliente_id, nome_completo: 'Cliente Teste' }
-        }, 
-        error: null 
+          cliente: { id: mockRequerimentoData.cliente_id, nome_completo: 'Cliente Teste' },
+        },
+        error: null,
       };
 
       mockSupabaseFrom.mockReturnValueOnce({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
             eq: vi.fn().mockReturnValue({
-              single: vi.fn().mockResolvedValue(mockClienteResponse)
-            })
-          })
-        })
+              single: vi.fn().mockResolvedValue(mockClienteResponse),
+            }),
+          }),
+        }),
       });
 
       // Mock da verificação de duplicidade (nenhum requerimento existente)
@@ -121,18 +121,18 @@ describe('RequerimentosService', () => {
       const mockDuplicidadeChain: any = {
         eq: vi.fn(() => mockDuplicidadeChain),
         is: vi.fn(() => mockDuplicidadeChain),
-        limit: vi.fn().mockResolvedValue({ data: [], error: null })
+        limit: vi.fn().mockResolvedValue({ data: [], error: null }),
       };
       mockSupabaseFrom.mockReturnValueOnce({
-        select: vi.fn(() => mockDuplicidadeChain)
+        select: vi.fn(() => mockDuplicidadeChain),
       });
 
       mockSupabaseFrom.mockReturnValueOnce({
         insert: vi.fn().mockReturnValue({
           select: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockInsertResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockInsertResponse),
+          }),
+        }),
       });
 
       // Act
@@ -149,8 +149,9 @@ describe('RequerimentosService', () => {
       const invalidData = { ...mockRequerimentoData, chamado: '' };
 
       // Act & Assert
-      await expect(service.criarRequerimento(invalidData))
-        .rejects.toThrow('Dados inválidos: Chamado é obrigatório');
+      await expect(service.criarRequerimento(invalidData)).rejects.toThrow(
+        'Dados inválidos: Chamado é obrigatório'
+      );
     });
 
     it('deve lançar erro quando chamado tem formato inválido', async () => {
@@ -158,32 +159,35 @@ describe('RequerimentosService', () => {
       const invalidData = { ...mockRequerimentoData, chamado: 'RF@123' };
 
       // Act & Assert
-      await expect(service.criarRequerimento(invalidData))
-        .rejects.toThrow('Dados inválidos: Chamado deve conter apenas letras, números, hífen (-) e underscore (_)');
+      await expect(service.criarRequerimento(invalidData)).rejects.toThrow(
+        'Dados inválidos: Chamado deve conter apenas letras, números, hífen (-) e underscore (_)'
+      );
     });
 
     it('deve lançar erro quando descrição excede 500 caracteres', async () => {
       // Arrange
-      const invalidData = { 
-        ...mockRequerimentoData, 
-        descricao: 'a'.repeat(501) 
+      const invalidData = {
+        ...mockRequerimentoData,
+        descricao: 'a'.repeat(501),
       };
 
       // Act & Assert
-      await expect(service.criarRequerimento(invalidData))
-        .rejects.toThrow('Dados inválidos: Descrição deve ter no máximo 500 caracteres');
+      await expect(service.criarRequerimento(invalidData)).rejects.toThrow(
+        'Dados inválidos: Descrição deve ter no máximo 500 caracteres'
+      );
     });
 
     it('deve lançar erro quando observação excede 1000 caracteres', async () => {
       // Arrange
-      const invalidData = { 
-        ...mockRequerimentoData, 
-        observacao: 'a'.repeat(1001) 
+      const invalidData = {
+        ...mockRequerimentoData,
+        observacao: 'a'.repeat(1001),
       };
 
       // Act & Assert
-      await expect(service.criarRequerimento(invalidData))
-        .rejects.toThrow('Dados inválidos: Observação deve ter no máximo 1000 caracteres');
+      await expect(service.criarRequerimento(invalidData)).rejects.toThrow(
+        'Dados inválidos: Observação deve ter no máximo 1000 caracteres'
+      );
     });
 
     it('deve lançar erro quando cliente não existe', async () => {
@@ -194,83 +198,90 @@ describe('RequerimentosService', () => {
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
             eq: vi.fn().mockReturnValue({
-              single: vi.fn().mockResolvedValue(mockClienteResponse)
-            })
-          })
-        })
+              single: vi.fn().mockResolvedValue(mockClienteResponse),
+            }),
+          }),
+        }),
       });
 
       // Act & Assert
-      await expect(service.criarRequerimento(mockRequerimentoData))
-        .rejects.toThrow('Cliente não encontrado ou inativo');
+      await expect(service.criarRequerimento(mockRequerimentoData)).rejects.toThrow(
+        'Cliente não encontrado ou inativo'
+      );
     });
 
     it('deve lançar erro quando horas são negativas', async () => {
       // Arrange
-      const invalidData = { 
-        ...mockRequerimentoData, 
-        horas_funcional: -1 
+      const invalidData = {
+        ...mockRequerimentoData,
+        horas_funcional: -1,
       };
 
       // Act & Assert
-      await expect(service.criarRequerimento(invalidData))
-        .rejects.toThrow('Dados inválidos: Horas funcionais são obrigatórias e devem ser >= 0');
+      await expect(service.criarRequerimento(invalidData)).rejects.toThrow(
+        'Dados inválidos: Horas funcionais são obrigatórias e devem ser >= 0'
+      );
     });
 
     it('deve lançar erro quando não há horas (funcional e técnica zeradas)', async () => {
       // Arrange
-      const invalidData = { 
-        ...mockRequerimentoData, 
+      const invalidData = {
+        ...mockRequerimentoData,
         horas_funcional: 0,
-        horas_tecnico: 0
+        horas_tecnico: 0,
       };
 
       // Act & Assert
-      await expect(service.criarRequerimento(invalidData))
-        .rejects.toThrow('Dados inválidos: Deve haver pelo menos uma hora (funcional ou técnica)');
+      await expect(service.criarRequerimento(invalidData)).rejects.toThrow(
+        'Dados inválidos: Deve haver pelo menos uma hora (funcional ou técnica)'
+      );
     });
 
     it('deve lançar erro quando mês de cobrança está fora do range', async () => {
       // Arrange
-      const invalidData = { 
-        ...mockRequerimentoData, 
-        mes_cobranca: 13 
+      const invalidData = {
+        ...mockRequerimentoData,
+        mes_cobranca: 13,
       };
 
       // Act & Assert
-      await expect(service.criarRequerimento(invalidData))
-        .rejects.toThrow('Dados inválidos: Mês de cobrança é obrigatório e deve estar entre 1 e 12');
+      await expect(service.criarRequerimento(invalidData)).rejects.toThrow(
+        'Dados inválidos: Mês de cobrança é obrigatório e deve estar entre 1 e 12'
+      );
     });
 
     it('deve lançar erro quando data de aprovação é anterior à data de envio', async () => {
       // Arrange
-      const invalidData = { 
-        ...mockRequerimentoData, 
+      const invalidData = {
+        ...mockRequerimentoData,
         data_envio: '2024-01-16',
-        data_aprovacao: '2024-01-15'
+        data_aprovacao: '2024-01-15',
       };
 
       // Act & Assert
-      await expect(service.criarRequerimento(invalidData))
-        .rejects.toThrow('Dados inválidos: Data de aprovação não pode ser anterior à data de envio');
+      await expect(service.criarRequerimento(invalidData)).rejects.toThrow(
+        'Dados inválidos: Data de aprovação não pode ser anterior à data de envio'
+      );
     });
   });
 
   describe('listarRequerimentos', () => {
     it('deve listar requerimentos sem filtros', async () => {
       // Arrange
-      const mockResponse = { 
-        data: [{ 
-          ...mockRequerimento,
-          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' }
-        }], 
-        error: null 
+      const mockResponse = {
+        data: [
+          {
+            ...mockRequerimento,
+            cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' },
+          },
+        ],
+        error: null,
       };
 
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
-          order: vi.fn().mockResolvedValue(mockResponse)
-        })
+          order: vi.fn().mockResolvedValue(mockResponse),
+        }),
       });
 
       // Act
@@ -283,20 +294,22 @@ describe('RequerimentosService', () => {
 
     it('deve listar requerimentos com filtro de status', async () => {
       // Arrange
-      const mockResponse = { 
-        data: [{ 
-          ...mockRequerimento,
-          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' }
-        }], 
-        error: null 
+      const mockResponse = {
+        data: [
+          {
+            ...mockRequerimento,
+            cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' },
+          },
+        ],
+        error: null,
       };
 
       const mockQuery = {
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockResolvedValue(mockResponse)
-          })
-        })
+            order: vi.fn().mockResolvedValue(mockResponse),
+          }),
+        }),
       };
 
       mockSupabaseFrom.mockReturnValue(mockQuery);
@@ -311,20 +324,22 @@ describe('RequerimentosService', () => {
 
     it('deve listar requerimentos com filtro de tipo de cobrança', async () => {
       // Arrange
-      const mockResponse = { 
-        data: [{ 
-          ...mockRequerimento,
-          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' }
-        }], 
-        error: null 
+      const mockResponse = {
+        data: [
+          {
+            ...mockRequerimento,
+            cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' },
+          },
+        ],
+        error: null,
       };
 
       const mockQuery = {
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockResolvedValue(mockResponse)
-          })
-        })
+            order: vi.fn().mockResolvedValue(mockResponse),
+          }),
+        }),
       };
 
       mockSupabaseFrom.mockReturnValue(mockQuery);
@@ -343,8 +358,8 @@ describe('RequerimentosService', () => {
 
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
-          order: vi.fn().mockResolvedValue(mockResponse)
-        })
+          order: vi.fn().mockResolvedValue(mockResponse),
+        }),
       });
 
       // Act
@@ -360,33 +375,34 @@ describe('RequerimentosService', () => {
 
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
-          order: vi.fn().mockResolvedValue(mockResponse)
-        })
+          order: vi.fn().mockResolvedValue(mockResponse),
+        }),
       });
 
       // Act & Assert
-      await expect(service.listarRequerimentos())
-        .rejects.toThrow('Erro ao listar requerimentos: Database error');
+      await expect(service.listarRequerimentos()).rejects.toThrow(
+        'Erro ao listar requerimentos: Database error'
+      );
     });
   });
 
   describe('obterRequerimentoPorId', () => {
     it('deve retornar requerimento quando ID existe', async () => {
       // Arrange
-      const mockResponse = { 
-        data: { 
+      const mockResponse = {
+        data: {
           ...mockRequerimento,
-          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' }
-        }, 
-        error: null 
+          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' },
+        },
+        error: null,
       };
 
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockResponse),
+          }),
+        }),
       });
 
       // Act
@@ -403,9 +419,9 @@ describe('RequerimentosService', () => {
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockResponse),
+          }),
+        }),
       });
 
       // Act
@@ -417,8 +433,7 @@ describe('RequerimentosService', () => {
 
     it('deve lançar erro quando ID está vazio', async () => {
       // Act & Assert
-      await expect(service.obterRequerimentoPorId(''))
-        .rejects.toThrow('ID é obrigatório');
+      await expect(service.obterRequerimentoPorId('')).rejects.toThrow('ID é obrigatório');
     });
 
     it('deve lançar erro quando há erro no banco', async () => {
@@ -428,14 +443,15 @@ describe('RequerimentosService', () => {
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockResponse),
+          }),
+        }),
       });
 
       // Act & Assert
-      await expect(service.obterRequerimentoPorId(mockRequerimento.id))
-        .rejects.toThrow('Erro ao obter requerimento: Database error');
+      await expect(service.obterRequerimentoPorId(mockRequerimento.id)).rejects.toThrow(
+        'Erro ao obter requerimento: Database error'
+      );
     });
   });
 
@@ -447,8 +463,8 @@ describe('RequerimentosService', () => {
 
       mockSupabaseFrom.mockReturnValue({
         update: vi.fn().mockReturnValue({
-          eq: vi.fn().mockResolvedValue(mockResponse)
-        })
+          eq: vi.fn().mockResolvedValue(mockResponse),
+        }),
       });
 
       // Act
@@ -460,8 +476,9 @@ describe('RequerimentosService', () => {
 
     it('deve lançar erro quando ID está vazio', async () => {
       // Act & Assert
-      await expect(service.atualizarRequerimento('', { descricao: 'Nova descrição' }))
-        .rejects.toThrow('ID é obrigatório');
+      await expect(
+        service.atualizarRequerimento('', { descricao: 'Nova descrição' })
+      ).rejects.toThrow('ID é obrigatório');
     });
 
     it('deve lançar erro quando há erro no banco', async () => {
@@ -471,25 +488,26 @@ describe('RequerimentosService', () => {
 
       mockSupabaseFrom.mockReturnValue({
         update: vi.fn().mockReturnValue({
-          eq: vi.fn().mockResolvedValue(mockResponse)
-        })
+          eq: vi.fn().mockResolvedValue(mockResponse),
+        }),
       });
 
       // Act & Assert
-      await expect(service.atualizarRequerimento(mockRequerimento.id, updateData))
-        .rejects.toThrow('Erro ao atualizar requerimento: Database error');
+      await expect(service.atualizarRequerimento(mockRequerimento.id, updateData)).rejects.toThrow(
+        'Erro ao atualizar requerimento: Database error'
+      );
     });
   });
 
   describe('deletarRequerimento', () => {
     it('deve deletar requerimento quando não foi enviado para faturamento', async () => {
       // Arrange
-      const mockGetResponse = { 
-        data: { 
+      const mockGetResponse = {
+        data: {
           ...mockRequerimento,
-          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' }
-        }, 
-        error: null 
+          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' },
+        },
+        error: null,
       };
       const mockDeleteResponse = { error: null };
 
@@ -497,16 +515,16 @@ describe('RequerimentosService', () => {
       mockSupabaseFrom.mockReturnValueOnce({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockGetResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockGetResponse),
+          }),
+        }),
       });
 
       // Mock para delete
       mockSupabaseFrom.mockReturnValueOnce({
         delete: vi.fn().mockReturnValue({
-          eq: vi.fn().mockResolvedValue(mockDeleteResponse)
-        })
+          eq: vi.fn().mockResolvedValue(mockDeleteResponse),
+        }),
       });
 
       // Act
@@ -523,54 +541,55 @@ describe('RequerimentosService', () => {
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockGetResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockGetResponse),
+          }),
+        }),
       });
 
       // Act & Assert
-      await expect(service.deletarRequerimento('non-existent-id'))
-        .rejects.toThrow('Requerimento não encontrado');
+      await expect(service.deletarRequerimento('non-existent-id')).rejects.toThrow(
+        'Requerimento não encontrado'
+      );
     });
 
     it('deve lançar erro quando requerimento já foi enviado para faturamento', async () => {
       // Arrange
-      const requerimentoEnviado = { 
-        ...mockRequerimento, 
+      const requerimentoEnviado = {
+        ...mockRequerimento,
         enviado_faturamento: true,
-        cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' }
+        cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' },
       };
       const mockGetResponse = { data: requerimentoEnviado, error: null };
 
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockGetResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockGetResponse),
+          }),
+        }),
       });
 
       // Act & Assert
-      await expect(service.deletarRequerimento(mockRequerimento.id))
-        .rejects.toThrow('Não é possível deletar requerimento já enviado para faturamento');
+      await expect(service.deletarRequerimento(mockRequerimento.id)).rejects.toThrow(
+        'Não é possível deletar requerimento já enviado para faturamento'
+      );
     });
 
     it('deve lançar erro quando ID está vazio', async () => {
       // Act & Assert
-      await expect(service.deletarRequerimento(''))
-        .rejects.toThrow('ID é obrigatório');
+      await expect(service.deletarRequerimento('')).rejects.toThrow('ID é obrigatório');
     });
   });
 
   describe('enviarParaFaturamento', () => {
     it('deve enviar requerimento para faturamento', async () => {
       // Arrange
-      const mockGetResponse = { 
-        data: { 
+      const mockGetResponse = {
+        data: {
           ...mockRequerimento,
-          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' }
-        }, 
-        error: null 
+          cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' },
+        },
+        error: null,
       };
       const mockUpdateResponse = { error: null };
 
@@ -578,16 +597,16 @@ describe('RequerimentosService', () => {
       mockSupabaseFrom.mockReturnValueOnce({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockGetResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockGetResponse),
+          }),
+        }),
       });
 
       // Mock para update
       mockSupabaseFrom.mockReturnValueOnce({
         update: vi.fn().mockReturnValue({
-          eq: vi.fn().mockResolvedValue(mockUpdateResponse)
-        })
+          eq: vi.fn().mockResolvedValue(mockUpdateResponse),
+        }),
       });
 
       // Act
@@ -604,42 +623,43 @@ describe('RequerimentosService', () => {
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockGetResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockGetResponse),
+          }),
+        }),
       });
 
       // Act & Assert
-      await expect(service.enviarParaFaturamento('non-existent-id'))
-        .rejects.toThrow('Requerimento não encontrado');
+      await expect(service.enviarParaFaturamento('non-existent-id')).rejects.toThrow(
+        'Requerimento não encontrado'
+      );
     });
 
     it('deve lançar erro quando requerimento já foi enviado', async () => {
       // Arrange
-      const requerimentoEnviado = { 
-        ...mockRequerimento, 
+      const requerimentoEnviado = {
+        ...mockRequerimento,
         enviado_faturamento: true,
-        cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' }
+        cliente: { id: mockRequerimento.cliente_id, nome_completo: 'Cliente Teste' },
       };
       const mockGetResponse = { data: requerimentoEnviado, error: null };
 
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue(mockGetResponse)
-          })
-        })
+            single: vi.fn().mockResolvedValue(mockGetResponse),
+          }),
+        }),
       });
 
       // Act & Assert
-      await expect(service.enviarParaFaturamento(mockRequerimento.id))
-        .rejects.toThrow('Requerimento já foi enviado para faturamento');
+      await expect(service.enviarParaFaturamento(mockRequerimento.id)).rejects.toThrow(
+        'Requerimento já foi enviado para faturamento'
+      );
     });
 
     it('deve lançar erro quando ID está vazio', async () => {
       // Act & Assert
-      await expect(service.enviarParaFaturamento(''))
-        .rejects.toThrow('ID é obrigatório');
+      await expect(service.enviarParaFaturamento('')).rejects.toThrow('ID é obrigatório');
     });
   });
 
@@ -648,16 +668,16 @@ describe('RequerimentosService', () => {
       // Arrange
       const mockClientes = [
         { id: '1', nome_completo: 'Cliente 1' },
-        { id: '2', nome_completo: 'Cliente 2' }
+        { id: '2', nome_completo: 'Cliente 2' },
       ];
       const mockResponse = { data: mockClientes, error: null };
 
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockResolvedValue(mockResponse)
-          })
-        })
+            order: vi.fn().mockResolvedValue(mockResponse),
+          }),
+        }),
       });
 
       // Act
@@ -675,9 +695,9 @@ describe('RequerimentosService', () => {
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockResolvedValue(mockResponse)
-          })
-        })
+            order: vi.fn().mockResolvedValue(mockResponse),
+          }),
+        }),
       });
 
       // Act
@@ -694,14 +714,15 @@ describe('RequerimentosService', () => {
       mockSupabaseFrom.mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockResolvedValue(mockResponse)
-          })
-        })
+            order: vi.fn().mockResolvedValue(mockResponse),
+          }),
+        }),
       });
 
       // Act & Assert
-      await expect(service.buscarClientes())
-        .rejects.toThrow('Erro ao buscar clientes: Database error');
+      await expect(service.buscarClientes()).rejects.toThrow(
+        'Erro ao buscar clientes: Database error'
+      );
     });
   });
 
@@ -711,11 +732,13 @@ describe('RequerimentosService', () => {
       const mockRequerimentos = [
         { ...mockRequerimento, tipo_cobranca: 'Faturado', horas_total: 10 },
         { ...mockRequerimento, tipo_cobranca: 'Faturado', horas_total: 15 },
-        { ...mockRequerimento, tipo_cobranca: 'Banco de Horas', horas_total: 8 }
+        { ...mockRequerimento, tipo_cobranca: 'Banco de Horas', horas_total: 8 },
       ];
 
       // Mock para buscarRequerimentosParaFaturamento
-      vi.spyOn(service, 'buscarRequerimentosParaFaturamento').mockResolvedValue(mockRequerimentos as any);
+      vi.spyOn(service, 'buscarRequerimentosParaFaturamento').mockResolvedValue(
+        mockRequerimentos as any
+      );
 
       // Act
       const result = await service.gerarDadosFaturamento(1);
@@ -757,7 +780,7 @@ describe('RequerimentosService', () => {
         { mes_cobranca: '10/2026' },
         { mes_cobranca: '11/2026' },
         { mes_cobranca: '02/2026' },
-        { mes_cobranca: '09/2026' }
+        { mes_cobranca: '09/2026' },
       ]);
 
       const result = await service.listarMesesPendentesAnteriores(10, 2026);
@@ -765,7 +788,7 @@ describe('RequerimentosService', () => {
       expect(result).toEqual([
         { mes_cobranca: '12/2025', quantidade: 1 },
         { mes_cobranca: '02/2026', quantidade: 1 },
-        { mes_cobranca: '09/2026', quantidade: 3 }
+        { mes_cobranca: '09/2026', quantidade: 3 },
       ]);
     });
 
@@ -774,7 +797,7 @@ describe('RequerimentosService', () => {
         { mes_cobranca: null },
         { mes_cobranca: '' },
         { mes_cobranca: 'abc' },
-        { mes_cobranca: '08/2026' }
+        { mes_cobranca: '08/2026' },
       ]);
 
       const result = await service.listarMesesPendentesAnteriores(10, 2026);
@@ -804,8 +827,13 @@ describe('RequerimentosService', () => {
       // Arrange
       const mockRequerimentos = [
         { ...mockRequerimento, status: 'lancado', tipo_cobranca: 'Faturado', horas_total: 10 },
-        { ...mockRequerimento, status: 'enviado_faturamento', tipo_cobranca: 'Faturado', horas_total: 15 },
-        { ...mockRequerimento, status: 'lancado', tipo_cobranca: 'Banco de Horas', horas_total: 8 }
+        {
+          ...mockRequerimento,
+          status: 'enviado_faturamento',
+          tipo_cobranca: 'Faturado',
+          horas_total: 15,
+        },
+        { ...mockRequerimento, status: 'lancado', tipo_cobranca: 'Banco de Horas', horas_total: 8 },
       ];
 
       // Mock para listarRequerimentos
