@@ -188,6 +188,12 @@ const renderizar = (rota = '/admin/bancos-horas') =>
     </MemoryRouter>
   );
 
+// Período mostrado em "ir para período" (o seletor guarda os rótulos de todos, escondidos)
+const periodoEscolhido = () =>
+  screen
+    .getByRole('combobox', { name: 'controleBancoHoras.periodo.irPara' })
+    .querySelector('[aria-hidden="false"]')?.textContent;
+
 describe('ControleBancosHoras', () => {
   it('abre na primeira empresa, no primeiro banco e no período atual', () => {
     renderizar();
@@ -206,6 +212,38 @@ describe('ControleBancosHoras', () => {
     expect(screen.getByRole('heading', { name: 'Banco padrão' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /controleBancoHoras.periodo.anterior/ }));
     expect(screen.getByText('Jul – Set/2026')).toBeInTheDocument();
+  });
+
+  it('trocar de banco mantém o período escolhido, para comparar', () => {
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: /controleBancoHoras.periodo.anterior/ }));
+    expect(periodoEscolhido()).toBe('Jul – Set/2026');
+    fireEvent.click(screen.getByRole('button', { name: /Banco padrão/ }));
+    expect(screen.getByRole('heading', { name: 'Banco padrão' })).toBeInTheDocument();
+    expect(periodoEscolhido()).toBe('Jul – Set/2026');
+    fireEvent.click(screen.getByRole('button', { name: /BANCO COMEX/ }));
+    expect(periodoEscolhido()).toBe('Jul – Set/2026');
+  });
+
+  it('banco de horas e tickets: a cobrança escolhida fica ao trocar de período e de banco', () => {
+    const originais = bancosPorEmpresa.alfa;
+    bancosPorEmpresa.alfa = [
+      banco('b1', 'BANCO COMEX', { ordem: 1, tipoContrato: 'ambos' }),
+      banco('bp', 'Banco padrão', { ordem: 2, padrao: true, tipoContrato: 'ambos' }),
+    ];
+    try {
+      renderizar();
+      const tickets = () =>
+        screen.getByRole('radio', { name: 'controleBancoHoras.quadro.tickets' });
+      fireEvent.click(tickets());
+      fireEvent.click(screen.getByRole('button', { name: /controleBancoHoras.periodo.anterior/ }));
+      expect(tickets()).toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: /Banco padrão/ }));
+      expect(periodoEscolhido()).toBe('Jul – Set/2026');
+      expect(tickets()).toBeChecked();
+    } finally {
+      bancosPorEmpresa.alfa = originais;
+    }
   });
 
   it('empresa ainda no cálculo atual: aviso de modo sombra e sem bancos, o convite para cadastrar', async () => {
@@ -362,7 +400,7 @@ describe('ControleBancosHoras', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('exporta todos os bancos, cada um no período escolhido, também para quem só consulta', async () => {
+  it('exporta todos os bancos no período escolhido, também para quem só consulta', async () => {
     permissoes = ['bancos_horas_controle:view'];
     renderizar();
     fireEvent.click(screen.getByRole('button', { name: /Banco padrão/ }));
@@ -374,7 +412,7 @@ describe('ControleBancosHoras', () => {
     await waitFor(() => expect(exportarTabela).toHaveBeenCalled());
     const pedidos = buscarQuadro.mock.calls.map(([meses]) => meses.map((m) => `${m.ano}-${m.mes}`));
     expect(pedidos).toEqual([
-      ['2026-10', '2026-11', '2026-12'],
+      ['2026-7', '2026-8', '2026-9'],
       ['2026-7', '2026-8', '2026-9'],
     ]);
     const [exportacao, formato] = vi.mocked(exportarTabela).mock.calls[0];

@@ -40,7 +40,10 @@ const apontamentosRetroativos = {
     noFechamento: 'En el cierre',
     comRetroativos: 'Con los retroactivos',
     diferenca: 'Diferencia',
-    ticketsN: '{{n}} tickets',
+    ticketsN: {
+      um: '{{n}} ticket',
+      varios: '{{n}} tickets',
+    },
     consultoresAvisados: 'Consultores avisados',
     aprovar: 'Aprobar',
     descartar: 'Descartar',

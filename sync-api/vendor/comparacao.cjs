@@ -2049,6 +2049,10 @@ function diferencaDosItens(antes3, depois) {
   return itens;
 }
 var soma = (itens, campo) => itens.reduce((s, i) => s + i[campo], 0);
+function soQueConta(itens, tipoContrato) {
+  const horas = tipoContrato === "horas";
+  return itens.map((i) => ({ ...i, minutos: horas ? i.minutos : 0, tickets: horas ? 0 : i.tickets })).filter((i) => i.minutos !== 0 || i.tickets !== 0);
+}
 async function detectarRetroativosEmpresa(motor, repo, empresaId, hoje) {
   const cadastros = (await motor.bancos(empresaId)).filter((b) => b.ativo);
   if (cadastros.length === 0) return 0;
@@ -2083,13 +2087,20 @@ async function detectarRetroativosEmpresa(motor, repo, empresaId, hoje) {
       bancosDoMes
     );
     for (const f of doMes) {
-      const antes3 = itens.filter((i) => i.fechamentoId === f.id);
-      const depois = (agora.get(f.bancoId) ?? []).map((i) => ({
-        tipo: i.fonte,
-        itemId: i.itemId,
-        minutos: i.minutos,
-        tickets: i.tickets
-      }));
+      const tipoContrato = porId.get(f.bancoId)?.tipoContrato ?? "horas";
+      const antes3 = soQueConta(
+        itens.filter((i) => i.fechamentoId === f.id),
+        tipoContrato
+      );
+      const depois = soQueConta(
+        (agora.get(f.bancoId) ?? []).map((i) => ({
+          tipo: i.fonte,
+          itemId: i.itemId,
+          minutos: i.minutos,
+          tickets: i.tickets
+        })),
+        tipoContrato
+      );
       await repo.registrar({
         banco_id: f.bancoId,
         ano: mes.ano,

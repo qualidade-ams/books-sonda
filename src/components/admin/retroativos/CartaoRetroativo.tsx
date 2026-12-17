@@ -98,12 +98,18 @@ export function CartaoRetroativo({
   const podeSelecionar = podeEditar && r.situacao === 'pendente' && !!onSelecionar;
   const elegiveis = podeSelecionar ? r.itens.filter((i) => !i.aviso).map((i) => i.id) : [];
   const marcados = elegiveis.filter((id) => selecionados.includes(id));
+  // Singular para 1 e −1 (a diferença pode ser negativa)
+  const tickets = (n: number) => a(`cartao.ticketsN.${Math.abs(n) === 1 ? 'um' : 'varios'}`, { n });
   const quantidade = (i: Pick<ItemRetroativo, 'tipo' | 'minutos' | 'tickets'>) =>
-    i.tipo === 'ticket' ? (
-      a('cartao.ticketsN', { n: i.tickets })
-    ) : (
-      <HoursValue minutos={i.minutos} />
-    );
+    i.tipo === 'ticket' ? tickets(i.tickets) : <HoursValue minutos={i.minutos} />;
+  // Cabeçalho: apontamentos e tickets contados cada um com o próprio nome
+  const nTickets = r.itens.filter((i) => i.tipo === 'ticket').length;
+  const nApontamentos = r.itens.length - nTickets;
+  const contagem = [
+    (nApontamentos > 0 || nTickets === 0) &&
+      plural(t, 'apontamentosRetroativos.cartao.apontamentos', nApontamentos),
+    nTickets > 0 && tickets(nTickets),
+  ].filter(Boolean);
 
   return (
     <li className="ds-surgir overflow-hidden rounded-xl border border-ds-border bg-ds-bg-surface">
@@ -125,7 +131,7 @@ export function CartaoRetroativo({
           <p className="text-xs text-ds-fg-muted">
             {[
               mes,
-              plural(t, 'apontamentosRetroativos.cartao.apontamentos', r.itens.length),
+              ...contagem,
               a('cartao.detectadoEm', { data: formatarDataHora(r.detectadoEm, i18n.language) }),
             ].join(' · ')}
           </p>
@@ -136,9 +142,7 @@ export function CartaoRetroativo({
             <dd>
               <HoursValue minutos={r.consumoAntesMinutos} />
               {comTickets && (
-                <span className="block text-xs">
-                  {a('cartao.ticketsN', { n: r.consumoAntesTickets })}
-                </span>
+                <span className="block text-xs">{tickets(r.consumoAntesTickets)}</span>
               )}
             </dd>
           </div>
@@ -147,9 +151,7 @@ export function CartaoRetroativo({
             <dd>
               <HoursValue minutos={r.consumoDepoisMinutos} className="font-medium" />
               {comTickets && (
-                <span className="block text-xs font-medium">
-                  {a('cartao.ticketsN', { n: r.consumoDepoisTickets })}
-                </span>
+                <span className="block text-xs font-medium">{tickets(r.consumoDepoisTickets)}</span>
               )}
             </dd>
           </div>
@@ -164,7 +166,7 @@ export function CartaoRetroativo({
               />
               {comTickets && (
                 <span className="block text-xs font-semibold text-ds-danger-fg">
-                  {a('cartao.ticketsN', { n: r.consumoDepoisTickets - r.consumoAntesTickets })}
+                  {tickets(r.consumoDepoisTickets - r.consumoAntesTickets)}
                 </span>
               )}
             </dd>
