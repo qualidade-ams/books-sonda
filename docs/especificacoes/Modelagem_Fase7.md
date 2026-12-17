@@ -114,15 +114,15 @@ O `ON DELETE` da FK nova copia o da antiga. Na prática não dispara: `empresas`
 
 ## 7. Riscos
 
-| Risco                                                                             | Mitigação                                                                                                       |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Embutido apontando para relação que não existe (400 em produção)                  | FK nova antes do código; teste do `select` enviado; conferência das FKs no teste SQL                            |
-| Usuário que perdia a leitura da empresa pelo RLS                                  | Levantamento dos grupos (seção 4) e P4; teste rápido por tela com um usuário de cada grupo                      |
-| PDF do Book sem dados da empresa                                                  | P3 resolvida antes da etapa C4                                                                                  |
-| Coluna renomeada lida pelo nome antigo (`vigencia_inicial`, `anexo`)              | Adaptador no service devolve o formato antigo à tela; `select('*')` vira lista explícita                        |
-| Pacote do sync-api desatualizado                                                  | Regerar e testar os pacotes na mesma etapa; publicar o sync-api depois do merge                                 |
-| Book antigo (gerado antes da liberação) perde a página de consumo                 | Parâmetros de banco do legado continuam lidos da tabela antiga (P1)                                             |
-| Empresa com FISCAL e GALLERY juntos no legado (só a SUZANO): a view dá só GALLERY | Decidir antes da C1 (Taxas) e da C4 (organograma do Book por produto); o teste da C0 avisa quem está nesse caso |
+| Risco                                                                             | Mitigação                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Embutido apontando para relação que não existe (400 em produção)                  | FK nova antes do código; teste do `select` enviado; conferência das FKs no teste SQL                                                                                |
+| Usuário que perdia a leitura da empresa pelo RLS                                  | Levantamento dos grupos (seção 4) e P4; teste rápido por tela com um usuário de cada grupo                                                                          |
+| PDF do Book sem dados da empresa                                                  | P3 resolvida antes da etapa C4                                                                                                                                      |
+| Coluna renomeada lida pelo nome antigo (`vigencia_inicial`, `anexo`)              | Adaptador no service devolve o formato antigo à tela; `select('*')` vira lista explícita                                                                            |
+| Pacote do sync-api desatualizado                                                  | Regerar e testar os pacotes na mesma etapa; publicar o sync-api depois do merge                                                                                     |
+| Book antigo (gerado antes da liberação) perde a página de consumo                 | Parâmetros de banco do legado continuam lidos da tabela antiga (P1)                                                                                                 |
+| Empresa com FISCAL e GALLERY juntos no legado (só a SUZANO): a view dá só GALLERY | **Decidido em 17/12/2026: fica assim.** No cadastro novo GALLERY e eDocs fazem parte da FISCAIS; as taxas da SUZANO já são GALLERY e OUTROS. O teste da C0 só avisa |
 
 ---
 
