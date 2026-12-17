@@ -8,14 +8,17 @@ import {
   ClienteFiltros,
   Cliente_STATUS,
   FINALIDADE_ENVIO,
-  FinalidadeEnvio
+  FinalidadeEnvio,
 } from '@/types/clientBooksTypes';
 
 /**
  * Classe de erro específica para operações de cliente
  */
 export class ClienteError extends Error {
-  constructor(message: string, public code: string) {
+  constructor(
+    message: string,
+    public code: string
+  ) {
     super(message);
     this.name = 'ClienteError';
   }
@@ -51,7 +54,7 @@ export class ClientesService {
         data_status: new Date().toISOString(),
         descricao_status: data.descricaoStatus || null,
         principal_contato: data.principalContato,
-        finalidade_envio: data.finalidadeEnvio || FINALIDADE_ENVIO.BOOK
+        finalidade_envio: data.finalidadeEnvio || FINALIDADE_ENVIO.BOOK,
       };
 
       // Inserir cliente
@@ -70,7 +73,10 @@ export class ClientesService {
       if (error instanceof ClienteError) {
         throw error;
       }
-      throw new ClienteError(`Erro inesperado ao criar cliente: ${error.message}`, 'UNEXPECTED_ERROR');
+      throw new ClienteError(
+        `Erro inesperado ao criar cliente: ${error.message}`,
+        'UNEXPECTED_ERROR'
+      );
     }
   }
 
@@ -79,11 +85,9 @@ export class ClientesService {
    */
   async listarClientes(filtros?: ClienteFiltros): Promise<ClienteCompleto[]> {
     try {
-      let query = supabase
-        .from('clientes')
-        .select(`
+      let query = supabase.from('clientes').select(`
           *,
-          empresa:empresas_clientes(
+          empresa:empresas(
             id,
             nome_completo,
             nome_abreviado,
@@ -114,7 +118,9 @@ export class ClientesService {
       }
 
       if (filtros?.busca) {
-        query = query.or(`nome_completo.ilike.%${filtros.busca}%,email.ilike.%${filtros.busca}%,funcao.ilike.%${filtros.busca}%`);
+        query = query.or(
+          `nome_completo.ilike.%${filtros.busca}%,email.ilike.%${filtros.busca}%,funcao.ilike.%${filtros.busca}%`
+        );
       }
 
       const { data, error } = await query.order('nome_completo');
@@ -125,12 +131,15 @@ export class ClientesService {
       }
 
       console.log('Clientes retornados do banco:', data);
-      return data as ClienteCompleto[] || [];
+      return (data as ClienteCompleto[]) || [];
     } catch (error) {
       if (error instanceof ClienteError) {
         throw error;
       }
-      throw new ClienteError(`Erro inesperado ao listar clientes: ${error.message}`, 'UNEXPECTED_ERROR');
+      throw new ClienteError(
+        `Erro inesperado ao listar clientes: ${error.message}`,
+        'UNEXPECTED_ERROR'
+      );
     }
   }
 
@@ -148,9 +157,10 @@ export class ClientesService {
     try {
       const { data, error } = await supabase
         .from('clientes')
-        .select(`
+        .select(
+          `
           *,
-          empresa:empresas_clientes(
+          empresa:empresas(
             id,
             nome_completo,
             nome_abreviado,
@@ -158,7 +168,8 @@ export class ClientesService {
             template_padrao,
             email_gestor
           )
-        `)
+        `
+        )
         .eq('id', id)
         .single();
 
@@ -166,12 +177,15 @@ export class ClientesService {
         throw new ClienteError(`Erro ao obter cliente: ${error.message}`, 'GET_ERROR');
       }
 
-      return data as ClienteCompleto || null;
+      return (data as ClienteCompleto) || null;
     } catch (error) {
       if (error instanceof ClienteError) {
         throw error;
       }
-      throw new ClienteError(`Erro inesperado ao obter cliente: ${error.message}`, 'UNEXPECTED_ERROR');
+      throw new ClienteError(
+        `Erro inesperado ao obter cliente: ${error.message}`,
+        'UNEXPECTED_ERROR'
+      );
     }
   }
 
@@ -188,10 +202,13 @@ export class ClientesService {
 
       // Validar dados se fornecidos
       if (data.nomeCompleto || data.email || data.empresaId || data.finalidadeEnvio) {
-        await this.validarDadosCliente({
-          ...clienteAtual,
-          ...data
-        } as ClienteFormData, true);
+        await this.validarDadosCliente(
+          {
+            ...clienteAtual,
+            ...data,
+          } as ClienteFormData,
+          true
+        );
       }
 
       // Verificar e-mail único se foi alterado
@@ -224,10 +241,7 @@ export class ClientesService {
       updateData.updated_at = new Date().toISOString();
 
       // Atualizar cliente
-      const { error } = await supabase
-        .from('clientes')
-        .update(updateData)
-        .eq('id', id);
+      const { error } = await supabase.from('clientes').update(updateData).eq('id', id);
 
       if (error) {
         throw new ClienteError(`Erro ao atualizar cliente: ${error.message}`, 'UPDATE_ERROR');
@@ -236,7 +250,10 @@ export class ClientesService {
       if (error instanceof ClienteError) {
         throw error;
       }
-      throw new ClienteError(`Erro inesperado ao atualizar cliente: ${error.message}`, 'UNEXPECTED_ERROR');
+      throw new ClienteError(
+        `Erro inesperado ao atualizar cliente: ${error.message}`,
+        'UNEXPECTED_ERROR'
+      );
     }
   }
 
@@ -250,20 +267,20 @@ export class ClientesService {
       }
 
       if (status === Cliente_STATUS.INATIVO && !descricao) {
-        throw new ClienteError('Descrição é obrigatória para status Inativo', 'DESCRIPTION_REQUIRED');
+        throw new ClienteError(
+          'Descrição é obrigatória para status Inativo',
+          'DESCRIPTION_REQUIRED'
+        );
       }
 
       const updateData: ClienteUpdate = {
         status: status as any,
         data_status: new Date().toISOString(),
         descricao_status: descricao,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       };
 
-      const { error } = await supabase
-        .from('clientes')
-        .update(updateData)
-        .eq('id', id);
+      const { error } = await supabase.from('clientes').update(updateData).eq('id', id);
 
       if (error) {
         throw new ClienteError(`Erro ao atualizar status: ${error.message}`, 'UPDATE_STATUS_ERROR');
@@ -272,7 +289,10 @@ export class ClientesService {
       if (error instanceof ClienteError) {
         throw error;
       }
-      throw new ClienteError(`Erro inesperado ao atualizar status: ${error.message}`, 'UNEXPECTED_ERROR');
+      throw new ClienteError(
+        `Erro inesperado ao atualizar status: ${error.message}`,
+        'UNEXPECTED_ERROR'
+      );
     }
   }
 
@@ -320,10 +340,7 @@ export class ClientesService {
         );
       }
 
-      const { error } = await supabase
-        .from('clientes')
-        .delete()
-        .eq('id', id);
+      const { error } = await supabase.from('clientes').delete().eq('id', id);
 
       if (error) {
         throw new ClienteError(`Erro ao deletar cliente: ${error.message}`, 'DELETE_ERROR');
@@ -332,7 +349,10 @@ export class ClientesService {
       if (error instanceof ClienteError) {
         throw error;
       }
-      throw new ClienteError(`Erro inesperado ao deletar cliente: ${error.message}`, 'UNEXPECTED_ERROR');
+      throw new ClienteError(
+        `Erro inesperado ao deletar cliente: ${error.message}`,
+        'UNEXPECTED_ERROR'
+      );
     }
   }
 
@@ -343,30 +363,38 @@ export class ClientesService {
     try {
       const { data, error } = await supabase
         .from('clientes')
-        .select(`
+        .select(
+          `
           *,
-          empresa:empresas_clientes(
+          empresa:empresas(
             id,
             nome_completo,
             nome_abreviado,
             status
           )
-        `)
+        `
+        )
         .eq('empresa_id', empresaId)
         .eq('principal_contato', true)
         .eq('status', Cliente_STATUS.ATIVO as any)
         .single();
 
       if (error && error.code !== 'PGRST116') {
-        throw new ClienteError(`Erro ao obter principal contato: ${error.message}`, 'GET_PRINCIPAL_ERROR');
+        throw new ClienteError(
+          `Erro ao obter principal contato: ${error.message}`,
+          'GET_PRINCIPAL_ERROR'
+        );
       }
 
-      return data as ClienteCompleto || null;
+      return (data as ClienteCompleto) || null;
     } catch (error) {
       if (error instanceof ClienteError) {
         throw error;
       }
-      throw new ClienteError(`Erro inesperado ao obter principal contato: ${error.message}`, 'UNEXPECTED_ERROR');
+      throw new ClienteError(
+        `Erro inesperado ao obter principal contato: ${error.message}`,
+        'UNEXPECTED_ERROR'
+      );
     }
   }
 
@@ -374,7 +402,10 @@ export class ClientesService {
    * Listar e-mails dos contatos ativos da empresa com as finalidades de envio informadas
    * (ex.: destinatários do Saldo Parcial = 'saldo_parcial' ou 'ambos')
    */
-  async listarEmailsPorFinalidade(empresaId: string, finalidades: FinalidadeEnvio[]): Promise<string[]> {
+  async listarEmailsPorFinalidade(
+    empresaId: string,
+    finalidades: FinalidadeEnvio[]
+  ): Promise<string[]> {
     const { data, error } = await supabase
       .from('clientes')
       .select('email')
@@ -386,7 +417,7 @@ export class ClientesService {
       throw new ClienteError(`Erro ao listar e-mails dos contatos: ${error.message}`, 'LIST_ERROR');
     }
 
-    return (data || []).map(c => c.email).filter(Boolean);
+    return (data || []).map((c) => c.email).filter(Boolean);
   }
 
   /**
@@ -395,7 +426,7 @@ export class ClientesService {
   async listarAtivos(empresaId: string): Promise<ClienteCompleto[]> {
     return this.listarClientes({
       empresaId,
-      status: [Cliente_STATUS.ATIVO as any]
+      status: [Cliente_STATUS.ATIVO as any],
     });
   }
 
@@ -420,7 +451,10 @@ export class ClientesService {
         .eq('status', Cliente_STATUS.ATIVO as any);
 
       if (errorBusca) {
-        throw new ClienteError(`Erro ao buscar clientes ativos: ${errorBusca.message}`, 'SEARCH_ERROR');
+        throw new ClienteError(
+          `Erro ao buscar clientes ativos: ${errorBusca.message}`,
+          'SEARCH_ERROR'
+        );
       }
 
       if (!clientesAtivos || clientesAtivos.length === 0) {
@@ -432,7 +466,7 @@ export class ClientesService {
         status: Cliente_STATUS.INATIVO as any,
         data_status: new Date().toISOString(),
         descricao_status: descricao,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       };
 
       const { error: errorUpdate } = await supabase
@@ -450,7 +484,10 @@ export class ClientesService {
       if (error instanceof ClienteError) {
         throw error;
       }
-      throw new ClienteError(`Erro inesperado ao inativar clientes: ${error.message}`, 'UNEXPECTED_ERROR');
+      throw new ClienteError(
+        `Erro inesperado ao inativar clientes: ${error.message}`,
+        'UNEXPECTED_ERROR'
+      );
     }
   }
 
@@ -470,7 +507,10 @@ export class ClientesService {
     }
 
     if (data.nomeCompleto && data.nomeCompleto.length > 255) {
-      throw new ClienteError('Nome completo deve ter no máximo 255 caracteres', 'NOME_COMPLETO_TOO_LONG');
+      throw new ClienteError(
+        'Nome completo deve ter no máximo 255 caracteres',
+        'NOME_COMPLETO_TOO_LONG'
+      );
     }
 
     if (data.email && !this.validarEmail(data.email)) {
@@ -485,7 +525,10 @@ export class ClientesService {
       throw new ClienteError('Status inválido', 'INVALID_STATUS');
     }
 
-    if (data.finalidadeEnvio && !Object.values(FINALIDADE_ENVIO).includes(data.finalidadeEnvio as any)) {
+    if (
+      data.finalidadeEnvio &&
+      !Object.values(FINALIDADE_ENVIO).includes(data.finalidadeEnvio as any)
+    ) {
       throw new ClienteError('Finalidade de envio inválida', 'INVALID_FINALIDADE');
     }
 
@@ -496,7 +539,7 @@ export class ClientesService {
     // Verificar se empresa existe e está ativa
     if (data.empresaId) {
       const { data: empresa, error } = await supabase
-        .from('empresas_clientes')
+        .from('empresas')
         .select('id, status')
         .eq('id', data.empresaId)
         .single();
@@ -506,7 +549,10 @@ export class ClientesService {
       }
 
       if (empresa.status !== 'ativo') {
-        throw new ClienteError('Não é possível associar cliente a empresa inativa', 'EMPRESA_INACTIVE');
+        throw new ClienteError(
+          'Não é possível associar cliente a empresa inativa',
+          'EMPRESA_INACTIVE'
+        );
       }
     }
   }
@@ -516,7 +562,11 @@ export class ClientesService {
     return emailRegex.test(email);
   }
 
-  private async verificarEmailUnico(email: string, empresaId: string, excludeId?: string): Promise<void> {
+  private async verificarEmailUnico(
+    email: string,
+    empresaId: string,
+    excludeId?: string
+  ): Promise<void> {
     let query = supabase
       .from('clientes')
       .select('id')
@@ -530,20 +580,29 @@ export class ClientesService {
     const { data, error } = await query;
 
     if (error) {
-      throw new ClienteError(`Erro ao verificar e-mail único: ${error.message}`, 'EMAIL_CHECK_ERROR');
+      throw new ClienteError(
+        `Erro ao verificar e-mail único: ${error.message}`,
+        'EMAIL_CHECK_ERROR'
+      );
     }
 
     if (data && data.length > 0) {
-      throw new ClienteError('Já existe um cliente com este e-mail nesta empresa', 'EMAIL_ALREADY_EXISTS');
+      throw new ClienteError(
+        'Já existe um cliente com este e-mail nesta empresa',
+        'EMAIL_ALREADY_EXISTS'
+      );
     }
   }
 
-  private async removerPrincipalContatoExistente(empresaId: string, excludeId?: string): Promise<void> {
+  private async removerPrincipalContatoExistente(
+    empresaId: string,
+    excludeId?: string
+  ): Promise<void> {
     let query = supabase
       .from('clientes')
       .update({
         principal_contato: false,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       })
       .eq('empresa_id', empresaId)
       .eq('principal_contato', true);
@@ -555,7 +614,10 @@ export class ClientesService {
     const { error } = await query;
 
     if (error) {
-      throw new ClienteError(`Erro ao remover principal contato existente: ${error.message}`, 'REMOVE_PRINCIPAL_ERROR');
+      throw new ClienteError(
+        `Erro ao remover principal contato existente: ${error.message}`,
+        'REMOVE_PRINCIPAL_ERROR'
+      );
     }
   }
 }
