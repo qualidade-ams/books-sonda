@@ -8,7 +8,7 @@ import type {
   EmpresaCliente,
   Cliente,
   StatusDisparo,
-  StatusControleMensal
+  StatusControleMensal,
 } from '@/types/clientBooks';
 
 export interface RelatorioMetricas {
@@ -54,9 +54,7 @@ class HistoricoService {
   async buscarHistoricoDetalhado(filtros: FiltrosAvancados): Promise<HistoricoDisparoCompleto[]> {
     try {
       // 1. Buscar dados básicos do histórico
-      let query = supabase
-        .from('historico_disparos')
-        .select('*');
+      let query = supabase.from('historico_disparos').select('*');
 
       // Aplicar filtros básicos
       if (filtros.empresaId) {
@@ -101,7 +99,8 @@ class HistoricoService {
       if (filtros.mes && filtros.ano) {
         const dataInicio = new Date(filtros.ano, filtros.mes - 1, 1);
         const dataFim = new Date(filtros.ano, filtros.mes, 0, 23, 59, 59);
-        query = query.gte('data_disparo', dataInicio.toISOString())
+        query = query
+          .gte('data_disparo', dataInicio.toISOString())
           .lte('data_disparo', dataFim.toISOString());
       }
 
@@ -123,9 +122,9 @@ class HistoricoService {
       console.log(`📊 Histórico encontrado: ${historico.length} registros`);
 
       // 2. Buscar empresas relacionadas
-      const empresaIds = [...new Set(historico.map(h => h.empresa_id).filter(Boolean))];
+      const empresaIds = [...new Set(historico.map((h) => h.empresa_id).filter(Boolean))];
       let empresas: any[] = [];
-      
+
       if (empresaIds.length > 0) {
         const { data: empresasData, error: empresasError } = await supabase
           .from('empresas_clientes')
@@ -140,9 +139,9 @@ class HistoricoService {
       }
 
       // 3. Buscar clientes relacionados
-      const clienteIds = [...new Set(historico.map(h => h.cliente_id).filter(Boolean))];
+      const clienteIds = [...new Set(historico.map((h) => h.cliente_id).filter(Boolean))];
       let clientes: any[] = [];
-      
+
       if (clienteIds.length > 0) {
         const { data: clientesData, error: clientesError } = await supabase
           .from('clientes')
@@ -157,35 +156,36 @@ class HistoricoService {
       }
 
       // 4. Combinar dados
-      const historicoCompleto = historico.map(item => {
-        const empresa = empresas.find(e => e.id === item.empresa_id);
-        const cliente = clientes.find(c => c.id === item.cliente_id);
+      const historicoCompleto = historico.map((item) => {
+        const empresa = empresas.find((e) => e.id === item.empresa_id);
+        const cliente = clientes.find((c) => c.id === item.cliente_id);
 
         return {
           ...item,
           empresas_clientes: empresa || null,
-          clientes: cliente || null
+          clientes: cliente || null,
         };
       });
 
       // 5. Aplicar filtros de status se necessário
       let historicoFiltrado = historicoCompleto;
-      
+
       if (!filtros.incluirInativos) {
-        historicoFiltrado = historicoCompleto.filter(item => {
+        historicoFiltrado = historicoCompleto.filter((item) => {
           const empresaAtiva = !item.empresas_clientes || item.empresas_clientes.status === 'ativo';
           const clienteAtivo = !item.clientes || item.clientes.status === 'ativo';
-          
+
           return empresaAtiva && clienteAtivo;
         });
       }
 
       console.log(`✅ Histórico final: ${historicoFiltrado.length} registros após filtros`);
       return historicoFiltrado;
-
     } catch (error) {
       console.error('Erro na consulta do histórico:', error);
-      throw new Error(`Erro ao buscar histórico detalhado: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao buscar histórico detalhado: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -199,13 +199,12 @@ class HistoricoService {
     offset: number = 0
   ): Promise<any[]> {
     try {
-      const { data, error } = await supabase
-        .rpc('buscar_historico_com_anexos', {
-          p_empresa_id: empresaId || null,
-          p_mes_referencia: mesReferencia?.toISOString().slice(0, 10) || null,
-          p_limit: limit,
-          p_offset: offset
-        });
+      const { data, error } = await supabase.rpc('buscar_historico_com_anexos', {
+        p_empresa_id: empresaId || null,
+        p_mes_referencia: mesReferencia?.toISOString().slice(0, 10) || null,
+        p_limit: limit,
+        p_offset: offset,
+      });
 
       if (error) {
         console.error('Erro ao buscar histórico com anexos:', error);
@@ -215,14 +214,19 @@ class HistoricoService {
       return data || [];
     } catch (error) {
       console.error('Erro na consulta do histórico com anexos:', error);
-      throw new Error(`Erro ao buscar histórico com anexos: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao buscar histórico com anexos: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
   /**
    * Busca estatísticas de anexos por período
    */
-  async buscarEstatisticasAnexos(dataInicio: Date, dataFim: Date): Promise<{
+  async buscarEstatisticasAnexos(
+    dataInicio: Date,
+    dataFim: Date
+  ): Promise<{
     totalAnexos: number;
     anexosProcessados: number;
     anexosComErro: number;
@@ -231,11 +235,10 @@ class HistoricoService {
     empresasComAnexos: number;
   }> {
     try {
-      const { data, error } = await supabase
-        .rpc('estatisticas_anexos_periodo', {
-          p_data_inicio: dataInicio.toISOString().slice(0, 10),
-          p_data_fim: dataFim.toISOString().slice(0, 10)
-        });
+      const { data, error } = await supabase.rpc('estatisticas_anexos_periodo', {
+        p_data_inicio: dataInicio.toISOString().slice(0, 10),
+        p_data_fim: dataFim.toISOString().slice(0, 10),
+      });
 
       if (error) {
         console.error('Erro ao buscar estatísticas de anexos:', error);
@@ -249,11 +252,13 @@ class HistoricoService {
         anexosComErro: resultado?.anexos_com_erro || 0,
         anexosPendentes: resultado?.anexos_pendentes || 0,
         tamanhoTotalMb: resultado?.tamanho_total_mb || 0,
-        empresasComAnexos: resultado?.empresas_com_anexos || 0
+        empresasComAnexos: resultado?.empresas_com_anexos || 0,
       };
     } catch (error) {
       console.error('Erro na consulta de estatísticas de anexos:', error);
-      throw new Error(`Erro ao buscar estatísticas de anexos: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao buscar estatísticas de anexos: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -269,13 +274,13 @@ class HistoricoService {
       const historico = await this.buscarHistoricoDetalhado({
         mes,
         ano,
-        incluirInativos: false
+        incluirInativos: false,
       });
 
       // Buscar controles mensais
       const controlesMensais = await this.buscarControlesMensais({
         mes,
-        ano
+        ano,
       });
 
       return {
@@ -283,11 +288,12 @@ class HistoricoService {
         ano,
         metricas,
         historico,
-        controlesMensais
+        controlesMensais,
       };
-
     } catch (error) {
-      throw new Error(`Erro ao gerar relatório mensal: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao gerar relatório mensal: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -336,12 +342,14 @@ class HistoricoService {
 
       // Calcular taxa de sucesso
       const totalEmailsMes = (emailsEnviadosMes || 0) + (emailsFalharamMes || 0);
-      const taxaSucessoMes = totalEmailsMes > 0
-        ? ((emailsEnviadosMes || 0) / totalEmailsMes) * 100
-        : 0;
+      const taxaSucessoMes =
+        totalEmailsMes > 0 ? ((emailsEnviadosMes || 0) / totalEmailsMes) * 100 : 0;
 
       // Buscar empresas com e sem books no mês
-      const { empresasComBooks, empresasSemBooks } = await this.buscarTodasEmpresasRelatorio(mes, ano);
+      const { empresasComBooks, empresasSemBooks } = await this.buscarTodasEmpresasRelatorio(
+        mes,
+        ano
+      );
 
       return {
         totalEmpresas: totalEmpresas || 0,
@@ -352,11 +360,12 @@ class HistoricoService {
         emailsFalharamMes: emailsFalharamMes || 0,
         taxaSucessoMes: Math.round(taxaSucessoMes * 100) / 100,
         empresasSemBooks,
-        empresasComBooks
+        empresasComBooks,
       };
-
     } catch (error) {
-      throw new Error(`Erro ao calcular métricas mensais: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao calcular métricas mensais: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -395,25 +404,27 @@ class HistoricoService {
       }
 
       // Identificar empresas sem disparos
-      const empresasComDisparosIds = new Set(
-        (empresasComDisparos || []).map(d => d.empresa_id)
-      );
+      const empresasComDisparosIds = new Set((empresasComDisparos || []).map((d) => d.empresa_id));
 
       const empresasSemBooks = empresasAtivas.filter(
-        empresa => !empresasComDisparosIds.has(empresa.id)
+        (empresa) => !empresasComDisparosIds.has(empresa.id)
       );
 
       return empresasSemBooks;
-
     } catch (error) {
-      throw new Error(`Erro ao identificar empresas sem books: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao identificar empresas sem books: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
   /**
    * Busca todas as empresas (com e sem books) para o relatório mensal
    */
-  async buscarTodasEmpresasRelatorio(mes: number, ano: number): Promise<{
+  async buscarTodasEmpresasRelatorio(
+    mes: number,
+    ano: number
+  ): Promise<{
     empresasComBooks: EmpresaCliente[];
     empresasSemBooks: EmpresaCliente[];
   }> {
@@ -448,22 +459,21 @@ class HistoricoService {
       }
 
       // Separar empresas com e sem books
-      const empresasComDisparosIds = new Set(
-        (empresasComDisparos || []).map(d => d.empresa_id)
-      );
+      const empresasComDisparosIds = new Set((empresasComDisparos || []).map((d) => d.empresa_id));
 
-      const empresasComBooks = empresasAtivas.filter(
-        empresa => empresasComDisparosIds.has(empresa.id)
+      const empresasComBooks = empresasAtivas.filter((empresa) =>
+        empresasComDisparosIds.has(empresa.id)
       );
 
       const empresasSemBooks = empresasAtivas.filter(
-        empresa => !empresasComDisparosIds.has(empresa.id)
+        (empresa) => !empresasComDisparosIds.has(empresa.id)
       );
 
       return { empresasComBooks, empresasSemBooks };
-
     } catch (error) {
-      throw new Error(`Erro ao buscar empresas para relatório: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao buscar empresas para relatório: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -472,9 +482,7 @@ class HistoricoService {
    */
   async buscarControlesMensais(filtros: ControleMensalFiltros): Promise<ControleMensalCompleto[]> {
     try {
-      let query = supabase
-        .from('controle_mensal')
-        .select(`
+      let query = supabase.from('controle_mensal').select(`
           *,
           empresas_clientes(*)
         `);
@@ -495,8 +503,7 @@ class HistoricoService {
         query = query.in('empresa_id', filtros.empresaIds);
       }
 
-      query = query.order('ano', { ascending: false })
-        .order('mes', { ascending: false });
+      query = query.order('ano', { ascending: false }).order('mes', { ascending: false });
 
       const { data, error } = await query;
 
@@ -504,13 +511,18 @@ class HistoricoService {
         throw new Error(`Erro ao buscar controles mensais: ${error.message}`);
       }
 
-      return data?.filter(item => item.empresas_clientes).map(item => ({
-        ...item,
-        empresa: item.empresas_clientes
-      })) as ControleMensalCompleto[] || [];
-
+      return (
+        (data
+          ?.filter((item) => item.empresas_clientes)
+          .map((item) => ({
+            ...item,
+            empresa: item.empresas_clientes,
+          })) as ControleMensalCompleto[]) || []
+      );
     } catch (error) {
-      throw new Error(`Erro ao buscar controles mensais: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao buscar controles mensais: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -532,7 +544,7 @@ class HistoricoService {
     try {
       console.log('🔍 [buscarEstatisticasPerformance] Buscando estatísticas...');
       console.log('📅 Período:', { dataInicio, dataFim });
-      
+
       // Buscar todos os disparos no período (padrão + personalizados)
       const { data: disparos, error } = await supabase
         .from('historico_disparos')
@@ -544,30 +556,37 @@ class HistoricoService {
         console.error('❌ [buscarEstatisticasPerformance] Erro na query:', error);
         throw new Error(`Erro ao buscar estatísticas: ${error.message}`);
       }
-      
-      console.log('✅ [buscarEstatisticasPerformance] Disparos encontrados:', disparos?.length || 0);
-      
+
+      console.log(
+        '✅ [buscarEstatisticasPerformance] Disparos encontrados:',
+        disparos?.length || 0
+      );
+
       // Buscar e-mails dos clientes em uma query separada
-      const clienteIds = [...new Set(disparos?.map(d => d.cliente_id).filter(Boolean) || [])];
-      console.log('📧 [buscarEstatisticasPerformance] Buscando e-mails de', clienteIds.length, 'clientes...');
-      
+      const clienteIds = [...new Set(disparos?.map((d) => d.cliente_id).filter(Boolean) || [])];
+      console.log(
+        '📧 [buscarEstatisticasPerformance] Buscando e-mails de',
+        clienteIds.length,
+        'clientes...'
+      );
+
       const { data: clientes, error: errorClientes } = await supabase
         .from('clientes')
         .select('id, email')
         .in('id', clienteIds);
-      
+
       if (errorClientes) {
         console.warn('⚠️ [buscarEstatisticasPerformance] Erro ao buscar e-mails:', errorClientes);
       }
-      
+
       // Criar mapa de cliente_id -> email
       const emailMap = new Map<string, string>();
-      clientes?.forEach(cliente => {
+      clientes?.forEach((cliente) => {
         if (cliente.email) {
           emailMap.set(cliente.id, cliente.email);
         }
       });
-      
+
       console.log('✅ [buscarEstatisticasPerformance] E-mails encontrados:', emailMap.size);
 
       if (!disparos || disparos.length === 0) {
@@ -578,33 +597,36 @@ class HistoricoService {
           taxaSucesso: 0,
           empresasAtendidas: 0,
           clientesAtendidos: 0,
-          mediaDisparosPorDia: 0
+          mediaDisparosPorDia: 0,
         };
       }
 
       // Agrupar por empresa para contar disparos por empresa (não por cliente)
-      const empresasMap = new Map<string, { enviados: number; falhas: number; emails: Set<string> }>();
-      
-      disparos.forEach(disparo => {
+      const empresasMap = new Map<
+        string,
+        { enviados: number; falhas: number; emails: Set<string> }
+      >();
+
+      disparos.forEach((disparo) => {
         const empresaId = disparo.empresa_id;
-        
+
         if (!empresasMap.has(empresaId)) {
           empresasMap.set(empresaId, {
             enviados: 0,
             falhas: 0,
-            emails: new Set()
+            emails: new Set(),
           });
         }
-        
+
         const empresa = empresasMap.get(empresaId)!;
-        
+
         // Contar status por empresa
         if (disparo.status === 'enviado') {
           empresa.enviados++;
         } else if (disparo.status === 'falhou') {
           empresa.falhas++;
         }
-        
+
         // Coletar e-mails únicos usando o mapa
         const email = emailMap.get(disparo.cliente_id);
         if (email) {
@@ -628,14 +650,16 @@ class HistoricoService {
           empresasComFalha++;
         }
         // Coletar todos os e-mails únicos
-        dados.emails.forEach(email => todosEmails.add(email));
+        dados.emails.forEach((email) => todosEmails.add(email));
       });
 
       // Taxa de sucesso baseada em empresas
       const taxaSucesso = totalEmpresas > 0 ? (empresasComSucesso / totalEmpresas) * 100 : 0;
 
       // Calcular média de disparos por dia (baseado em empresas)
-      const diasPeriodo = Math.ceil((dataFim.getTime() - dataInicio.getTime()) / (1000 * 60 * 60 * 24));
+      const diasPeriodo = Math.ceil(
+        (dataFim.getTime() - dataInicio.getTime()) / (1000 * 60 * 60 * 24)
+      );
       const mediaDisparosPorDia = diasPeriodo > 0 ? totalEmpresas / diasPeriodo : 0;
 
       const resultado = {
@@ -645,16 +669,17 @@ class HistoricoService {
         taxaSucesso: Math.round(taxaSucesso * 100) / 100,
         empresasAtendidas: totalEmpresas, // Total de empresas únicas
         clientesAtendidos: todosEmails.size, // E-mails únicos que receberam
-        mediaDisparosPorDia: Math.round(mediaDisparosPorDia * 100) / 100
+        mediaDisparosPorDia: Math.round(mediaDisparosPorDia * 100) / 100,
       };
-      
-      console.log('📊 [buscarEstatisticasPerformance] Resultado:', resultado);
-      
-      return resultado;
 
+      console.log('📊 [buscarEstatisticasPerformance] Resultado:', resultado);
+
+      return resultado;
     } catch (error) {
       console.error('❌ [buscarEstatisticasPerformance] Erro geral:', error);
-      throw new Error(`Erro ao buscar estatísticas de performance: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao buscar estatísticas de performance: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -695,18 +720,19 @@ class HistoricoService {
       const historico = await this.buscarHistoricoDetalhado({
         empresaId,
         dataInicio,
-        incluirInativos: true
+        incluirInativos: true,
       });
 
       // Calcular estatísticas
       const totalEnvios = historico.length;
-      const sucessos = historico.filter(h => h.status === 'enviado').length;
-      const falhas = historico.filter(h => h.status === 'falhou').length;
+      const sucessos = historico.filter((h) => h.status === 'enviado').length;
+      const falhas = historico.filter((h) => h.status === 'falhou').length;
       const taxaSucesso = totalEnvios > 0 ? (sucessos / totalEnvios) * 100 : 0;
 
-      const ultimoEnvio = historico.length > 0 && historico[0].data_disparo
-        ? new Date(historico[0].data_disparo)
-        : undefined;
+      const ultimoEnvio =
+        historico.length > 0 && historico[0].data_disparo
+          ? new Date(historico[0].data_disparo)
+          : undefined;
 
       return {
         empresa,
@@ -716,12 +742,13 @@ class HistoricoService {
           sucessos,
           falhas,
           taxaSucesso: Math.round(taxaSucesso * 100) / 100,
-          ultimoEnvio
-        }
+          ultimoEnvio,
+        },
       };
-
     } catch (error) {
-      throw new Error(`Erro ao buscar histórico da empresa: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao buscar histórico da empresa: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -731,12 +758,14 @@ class HistoricoService {
   async buscarClientesComFalhas(
     limite: number = 10,
     meses: number = 3
-  ): Promise<{
-    cliente: Cliente;
-    empresa: EmpresaCliente;
-    totalFalhas: number;
-    ultimaFalha?: Date;
-  }[]> {
+  ): Promise<
+    {
+      cliente: Cliente;
+      empresa: EmpresaCliente;
+      totalFalhas: number;
+      ultimaFalha?: Date;
+    }[]
+  > {
     try {
       // Calcular data de início
       const dataInicio = new Date();
@@ -745,12 +774,14 @@ class HistoricoService {
       // Buscar falhas agrupadas por cliente
       const { data: falhas, error } = await supabase
         .from('historico_disparos')
-        .select(`
+        .select(
+          `
           cliente_id,
           data_disparo,
           clientes(*),
           empresas_clientes(*)
-        `)
+        `
+        )
         .eq('status', 'falhou')
         .gte('data_disparo', dataInicio.toISOString())
         .order('data_disparo', { ascending: false });
@@ -764,11 +795,14 @@ class HistoricoService {
       }
 
       // Agrupar por cliente
-      const falhasPorCliente = new Map<string, {
-        cliente: Cliente;
-        empresa: EmpresaCliente;
-        falhas: Date[];
-      }>();
+      const falhasPorCliente = new Map<
+        string,
+        {
+          cliente: Cliente;
+          empresa: EmpresaCliente;
+          falhas: Date[];
+        }
+      >();
 
       for (const falha of falhas) {
         if (!falha.clientes || !falha.empresas_clientes) continue;
@@ -780,7 +814,7 @@ class HistoricoService {
           falhasPorCliente.set(clienteId, {
             cliente: falha.clientes,
             empresa: falha.empresas_clientes,
-            falhas: []
+            falhas: [],
           });
         }
 
@@ -789,19 +823,20 @@ class HistoricoService {
 
       // Converter para array e ordenar por número de falhas
       const resultado = Array.from(falhasPorCliente.values())
-        .map(item => ({
+        .map((item) => ({
           cliente: item.cliente,
           empresa: item.empresa,
           totalFalhas: item.falhas.length,
-          ultimaFalha: item.falhas.length > 0 ? item.falhas[0] : undefined
+          ultimaFalha: item.falhas.length > 0 ? item.falhas[0] : undefined,
         }))
         .sort((a, b) => b.totalFalhas - a.totalFalhas)
         .slice(0, limite);
 
       return resultado;
-
     } catch (error) {
-      throw new Error(`Erro ao buscar clientes com falhas: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao buscar clientes com falhas: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -822,23 +857,25 @@ class HistoricoService {
 
       // Preparar dados baseado no formato
       if (config.incluirDetalhes) {
-        dados = historico.map(item => ({
-          'Data Disparo': item.data_disparo ? new Intl.DateTimeFormat('pt-BR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-          }).format(new Date(item.data_disparo)) : '',
-          'Empresa': item.empresas_clientes?.nome_completo || '',
-          'Cliente': item.clientes?.nome_completo || '',
-          'Email': item.clientes?.email || '',
-          'Status': this.formatarStatus(item.status),
-          'Template': item.template_id || '',
-          'Assunto': item.assunto || '',
-          'Erro': item.erro_detalhes || '',
-          'Emails CC': item.emails_cc?.join(', ') || ''
+        dados = historico.map((item) => ({
+          'Data Disparo': item.data_disparo
+            ? new Intl.DateTimeFormat('pt-BR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              }).format(new Date(item.data_disparo))
+            : '',
+          Empresa: item.empresas_clientes?.nome_completo || '',
+          Cliente: item.clientes?.nome_completo || '',
+          Email: item.clientes?.email || '',
+          Status: this.formatarStatus(item.status),
+          Template: item.template_id || '',
+          Assunto: item.assunto || '',
+          Erro: item.erro_detalhes || '',
+          'Emails CC': item.emails_cc?.join(', ') || '',
         }));
       }
 
@@ -849,14 +886,14 @@ class HistoricoService {
         // Adicionar linha de métricas no início
         dados.unshift({
           'Data Disparo': 'MÉTRICAS DO MÊS',
-          'Empresa': `Total de Empresas: ${metricas.totalEmpresas}`,
-          'Cliente': `Empresas Ativas: ${metricas.empresasAtivas}`,
-          'Email': `E-mails Enviados: ${metricas.emailsEnviadosMes}`,
-          'Status': `Taxa de Sucesso: ${metricas.taxaSucessoMes}%`,
-          'Template': '',
-          'Assunto': '',
-          'Erro': '',
-          'Emails CC': ''
+          Empresa: `Total de Empresas: ${metricas.totalEmpresas}`,
+          Cliente: `Empresas Ativas: ${metricas.empresasAtivas}`,
+          Email: `E-mails Enviados: ${metricas.emailsEnviadosMes}`,
+          Status: `Taxa de Sucesso: ${metricas.taxaSucessoMes}%`,
+          Template: '',
+          Assunto: '',
+          Erro: '',
+          'Emails CC': '',
         });
       }
 
@@ -872,11 +909,12 @@ class HistoricoService {
       return {
         dados,
         nomeArquivo,
-        tipo: config.formato
+        tipo: config.formato,
       };
-
     } catch (error) {
-      throw new Error(`Erro ao exportar dados: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      throw new Error(
+        `Erro ao exportar dados: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
     }
   }
 
@@ -884,10 +922,10 @@ class HistoricoService {
 
   private formatarStatus(status: StatusDisparo | string): string {
     const statusMap: Record<string, string> = {
-      'enviado': 'Enviado',
-      'falhou': 'Falhou',
-      'agendado': 'Agendado',
-      'cancelado': 'Cancelado'
+      enviado: 'Enviado',
+      falhou: 'Falhou',
+      agendado: 'Agendado',
+      cancelado: 'Cancelado',
     };
 
     return statusMap[status] || status;
