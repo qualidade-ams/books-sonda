@@ -1,6 +1,6 @@
 # Modelagem da Fase 7: religação dos demais módulos à tabela nova de empresas
 
-Versão 0.2, 17/12/2026: aprovada (P1 a P10 como propostas, seção 11). C0 entregue na migration `20261217000001_fase7_c0_base_religacao.sql`. C1: migration `20261217000003_fase7_c1_chaves_empresas.sql` (FKs novas) e a lista compartilhada lendo `empresas`; os parâmetros de banco do legado são juntados por id a partir da tabela antiga (P1). O status `suspenso` saiu da lista, dos filtros de Clientes e Histórico e da tela atual de empresas; nos contadores do Dashboard (`useEstatisticasEmpresas`, aba Empresas) sai na C5.
+Versão 0.2, 17/12/2026: aprovada (P1 a P10 como propostas, seção 11). C0 entregue na migration `20261217000001_fase7_c0_base_religacao.sql`. C1: migration `20261217000003_fase7_c1_chaves_empresas.sql` (FKs novas) e a lista compartilhada lendo `empresas`; os parâmetros de banco do legado são juntados por id a partir da tabela antiga (P1). O status `suspenso` saiu da lista, dos filtros de Clientes e Histórico e da tela atual de empresas; nos contadores do Dashboard (`useEstatisticasEmpresas`, aba Empresas) sai na C5. C2: migration `20261217000004_fase7_c2_chave_requerimentos.sql` (FK nova em `requerimentos.cliente_id`); Requerimentos e Faturamento leem o cliente (nome, tipo de cobrança, AMS, status) de `empresas`. A segmentação do formulário segue no cadastro antigo (parâmetro de banco do legado, P1) e o `requerimentosBookService` (nome e `tipo_contrato` no Book) fica para a C4.
 
 Base:
 

@@ -106,7 +106,7 @@ export class RequerimentosService {
       .select(
         `
         *,
-        cliente:empresas_clientes!cliente_id(
+        cliente:empresas!cliente_id(
           id,
           nome_abreviado
         )
@@ -267,7 +267,7 @@ export class RequerimentosService {
   async listarRequerimentos(filtros?: FiltrosRequerimentos): Promise<Requerimento[]> {
     let query = supabase.from('requerimentos').select(`
         *,
-        cliente:empresas_clientes!cliente_id(
+        cliente:empresas!cliente_id(
           id,
           nome_abreviado
         )
@@ -453,7 +453,7 @@ export class RequerimentosService {
       .select(
         `
         *,
-        cliente:empresas_clientes!cliente_id(
+        cliente:empresas!cliente_id(
           id,
           nome_abreviado
         )
@@ -796,7 +796,7 @@ export class RequerimentosService {
           if (req.cliente_id) {
             try {
               const { data: cliente, error: clienteError } = await supabase
-                .from('empresas_clientes')
+                .from('empresas')
                 .select('nome_abreviado, nome_completo')
                 .eq('id', req.cliente_id)
                 .maybeSingle();
@@ -862,7 +862,7 @@ export class RequerimentosService {
           if (req.cliente_id) {
             try {
               const { data: cliente, error: clienteError } = await supabase
-                .from('empresas_clientes')
+                .from('empresas')
                 .select('nome_abreviado, nome_completo')
                 .eq('id', req.cliente_id)
                 .maybeSingle();
@@ -910,11 +910,11 @@ export class RequerimentosService {
   }
 
   /**
-   * Buscar clientes da tabela empresas_clientes
+   * Buscar clientes (empresas ativas do cadastro novo, Fase 7)
    */
   async buscarClientes(): Promise<ClienteRequerimento[]> {
     const { data, error } = await supabase
-      .from('empresas_clientes')
+      .from('empresas')
       .select('id, nome_abreviado, tipo_cobranca, tem_ams')
       .eq('status', 'ativo')
       .order('nome_abreviado');
@@ -923,7 +923,8 @@ export class RequerimentosService {
       throw new Error(`Erro ao buscar clientes: ${error.message}`);
     }
 
-    return data || [];
+    // Em empresas, tipo_cobranca é texto (mesmos valores do enum antigo)
+    return (data || []) as ClienteRequerimento[];
   }
 
   /**
@@ -1145,7 +1146,7 @@ export class RequerimentosService {
    */
   private async verificarClienteExiste(clienteId: string): Promise<void> {
     const { data, error } = await supabase
-      .from('empresas_clientes')
+      .from('empresas')
       .select('id')
       .eq('id', clienteId)
       .eq('status', 'ativo')

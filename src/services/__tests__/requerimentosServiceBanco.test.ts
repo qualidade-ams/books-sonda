@@ -25,7 +25,7 @@ function montarBanco() {
   inseridos = [];
   apagados = [];
   from.mockImplementation(((tabela: string) => {
-    if (tabela === 'empresas_clientes') {
+    if (tabela === 'empresas') {
       const cadeia: any = {
         eq: () => cadeia,
         single: async () => ({ data: { id: 'empresa-1' }, error: null }),

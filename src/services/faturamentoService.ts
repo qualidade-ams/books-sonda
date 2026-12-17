@@ -53,7 +53,7 @@ export class FaturamentoService {
         .select(
           `
           *,
-          empresas_clientes!inner(nome_completo, nome_abreviado)
+          empresas_clientes:empresas!cliente_id!inner(nome_completo, nome_abreviado)
         `
         )
         .eq('status', 'enviado_faturamento')

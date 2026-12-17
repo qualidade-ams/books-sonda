@@ -5,7 +5,7 @@ export interface Requerimento {
   chamado: string;
   ticket_externo?: string; // Ticket externo do apontamentos_tickets_aranda
   cliente_id: string;
-  cliente_nome?: string; // Join com empresas_clientes
+  cliente_nome?: string; // Join com empresas
   empresa_segmentacao_nome?: string; // Nome lógico da empresa de segmentação (ex: "NIQUEL", "IOB")
   modulo: ModuloType;
   descricao: string;
@@ -188,7 +188,7 @@ export interface EmailFaturamento {
   };
 }
 
-// Interface para cliente (empresas_clientes)
+// Interface para cliente (empresas, Fase 7)
 export interface ClienteRequerimento {
   id: string;
   nome_abreviado: string;

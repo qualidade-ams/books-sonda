@@ -140,7 +140,7 @@ describe('RequerimentosService', () => {
 
       // Assert
       expect(result).toEqual(mockRequerimento);
-      expect(mockSupabaseFrom).toHaveBeenCalledWith('empresas_clientes');
+      expect(mockSupabaseFrom).toHaveBeenCalledWith('empresas');
       expect(mockSupabaseFrom).toHaveBeenCalledWith('requerimentos');
     });
 
@@ -685,7 +685,7 @@ describe('RequerimentosService', () => {
 
       // Assert
       expect(result).toEqual(mockClientes);
-      expect(mockSupabaseFrom).toHaveBeenCalledWith('empresas_clientes');
+      expect(mockSupabaseFrom).toHaveBeenCalledWith('empresas');
     });
 
     it('deve retornar array vazio quando não há clientes', async () => {
