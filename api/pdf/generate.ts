@@ -1,7 +1,7 @@
 /**
  * API Route para geração de PDF usando Puppeteer
  * Endpoint: POST /api/pdf/generate
- * 
+ *
  * Recebe HTML ou URL e retorna PDF com fidelidade visual total
  * Compatível com Vercel (usa @sparticuz/chromium) e desenvolvimento local
  */
@@ -38,11 +38,7 @@ const BROWSER_PATHS = {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   ],
-  linux: [
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium-browser',
-    '/usr/bin/microsoft-edge',
-  ],
+  linux: ['/usr/bin/google-chrome', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'],
 };
 
 function findLocalBrowser(): string | null {
@@ -103,7 +99,12 @@ export default async function handler(
       browser = await puppeteer.launch({
         executablePath: localBrowser,
         headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-gpu',
+        ],
       });
     } else {
       console.log('🔧 Usando @sparticuz/chromium (Vercel)...');
@@ -137,7 +138,7 @@ export default async function handler(
     await page.setViewport({
       width: 2200,
       height: 1328,
-      deviceScaleFactor: 1
+      deviceScaleFactor: 1,
     });
     console.log('✅ Viewport configurado: 2200x1328');
 
@@ -146,12 +147,12 @@ export default async function handler(
     if (body.html) {
       await page.setContent(body.html, {
         waitUntil: 'networkidle0',
-        timeout: 45000
+        timeout: 45000,
       });
     } else if (body.url) {
       await page.goto(body.url, {
         waitUntil: 'networkidle0',
-        timeout: 45000
+        timeout: 45000,
       });
     }
 
@@ -176,7 +177,7 @@ export default async function handler(
     }
 
     // Pequena pausa para renderização final
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 500));
 
     console.log('📸 Gerando PDF...');
 
@@ -204,17 +205,18 @@ export default async function handler(
     res.setHeader('Content-Length', pdf.length.toString());
 
     res.end(pdf);
-
   } catch (error) {
     console.error('❌ Erro ao gerar PDF:', error);
     console.error('📋 Stack trace:', error instanceof Error ? error.stack : 'N/A');
 
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({
-      error: 'Erro ao gerar PDF',
-      message: error instanceof Error ? error.message : 'Erro desconhecido'
-    }));
+    res.end(
+      JSON.stringify({
+        error: 'Erro ao gerar PDF',
+        message: error instanceof Error ? error.message : 'Erro desconhecido',
+      })
+    );
   } finally {
     if (browser) {
       await browser.close();
