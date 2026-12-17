@@ -34,12 +34,20 @@ const TIMEOUT_PDF_MS = 90_000;
  * PDF do book pela rota de impressão /pdf/book/:id, renderizada pelo Puppeteer
  * do front (/api/pdf/generate). `appUrl` é a URL de PRODUÇÃO do front (APP_URL):
  * preview da Vercel com proteção responde 401.
+ * `obterToken`: sessão do usuário técnico (Fase 7, P3): prova à função do PDF que o pedido
+ * vem de um usuário logado; a página é lida com o usuário técnico.
  */
-export function criarGeradorPdfBook(deps: { appUrl: string; fetch: typeof fetch; timeoutMs?: number }) {
+export function criarGeradorPdfBook(deps: {
+  appUrl: string;
+  fetch: typeof fetch;
+  timeoutMs?: number;
+  obterToken?: () => Promise<string | undefined>;
+}) {
   const base = (deps.appUrl || '').replace(/\/+$/, '');
 
   return async (bookId: string): Promise<Blob> => {
     if (!base) throw new Error('APP_URL não configurada no .env do sync-api (URL de produção do front)');
+    const accessToken = deps.obterToken ? await deps.obterToken() : undefined;
 
     const controle = new AbortController();
     const timer = setTimeout(() => controle.abort(), deps.timeoutMs ?? TIMEOUT_PDF_MS);
@@ -49,6 +57,7 @@ export function criarGeradorPdfBook(deps: { appUrl: string; fetch: typeof fetch;
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           url: `${base}/pdf/book/${encodeURIComponent(bookId)}?lang=pt-BR`,
+          accessToken,
           filename: `book_${bookId}.pdf`,
           // Mesmas opções do booksPDFServiceV2 (geração pela tela)
           options: {

@@ -30,6 +30,8 @@ interface GeneratePDFFromHTMLParams {
 
 interface GeneratePDFFromURLParams {
   url: string;
+  /** Token de quem pede: a função confere e abre a página com o usuário técnico (Fase 7, P3) */
+  accessToken?: string;
   filename?: string;
   options?: PDFGenerationOptions;
 }
@@ -161,6 +163,7 @@ class PuppeteerPDFService {
    */
   async gerarPDFDeURL({
     url,
+    accessToken,
     filename = `documento_${Date.now()}.pdf`,
     options = {},
   }: GeneratePDFFromURLParams): Promise<Blob> {
@@ -174,6 +177,7 @@ class PuppeteerPDFService {
         },
         body: JSON.stringify({
           url,
+          accessToken,
           filename,
           options: {
             printBackground: true,

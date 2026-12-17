@@ -31,6 +31,29 @@ describe('criarGeradorPdfBook', () => {
     await expect(gerar('book-1')).rejects.toThrow(/HTTP 500.*Chromium caiu/);
   });
 
+  it('manda a sessão do usuário técnico para o PDF ler com login (Fase 7, P3)', async () => {
+    const fetch = vi.fn(async () => respostaPdf()) as any;
+    const gerar = criarGeradorPdfBook({ appUrl: 'https://app.vercel.app', fetch, obterToken: async () => 'tk-tecnico' });
+
+    await gerar('book-1');
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body).accessToken).toBe('tk-tecnico');
+  });
+
+  it('se não conseguir entrar como usuário técnico, não gera o PDF', async () => {
+    const fetch = vi.fn(async () => respostaPdf()) as any;
+    const gerar = criarGeradorPdfBook({
+      appUrl: 'https://app.vercel.app',
+      fetch,
+      obterToken: async () => {
+        throw new Error('login falhou');
+      },
+    });
+
+    await expect(gerar('book-1')).rejects.toThrow(/login falhou/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('sem APP_URL configurada, explica o que falta', async () => {
     const gerar = criarGeradorPdfBook({ appUrl: '', fetch: vi.fn() as any });
     await expect(gerar('book-1')).rejects.toThrow(/APP_URL/);

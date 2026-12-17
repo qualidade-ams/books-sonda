@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   ordem: [] as string[],
   garantirSnapshot: vi.fn(),
   gerarPDFDeURL: vi.fn(),
+  getSession: vi.fn(),
+}));
+
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: { auth: { getSession: mocks.getSession } },
 }));
 
 vi.mock('../requerimentosBookService', () => ({
@@ -28,6 +33,9 @@ describe('booksPDFServiceV2.gerarPDF', () => {
     mocks.garantirSnapshot.mockReset().mockImplementation(async () => {
       mocks.ordem.push('snapshot');
     });
+    mocks.getSession
+      .mockReset()
+      .mockResolvedValue({ data: { session: { access_token: 'token-logado' } }, error: null });
     mocks.gerarPDFDeURL.mockReset().mockImplementation(async () => {
       mocks.ordem.push('pdf');
       return new Blob(['pdf']);
@@ -50,5 +58,21 @@ describe('booksPDFServiceV2.gerarPDF', () => {
 
     expect(blob).toBeInstanceOf(Blob);
     expect(mocks.gerarPDFDeURL).toHaveBeenCalledTimes(1);
+  });
+
+  it('manda o token de quem está logado (a função do PDF confere antes de ler com o usuário técnico)', async () => {
+    await booksPDFServiceV2.gerarPDF('book-1');
+
+    expect(mocks.gerarPDFDeURL).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: 'token-logado' })
+    );
+  });
+
+  it('sem sessão, gera o PDF como antes (sem token)', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
+
+    await booksPDFServiceV2.gerarPDF('book-1');
+
+    expect(mocks.gerarPDFDeURL.mock.calls[0][0].accessToken).toBeUndefined();
   });
 });
