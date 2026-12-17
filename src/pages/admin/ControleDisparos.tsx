@@ -44,7 +44,6 @@ import {
 
 import { useToast } from '@/hooks/use-toast';
 import { useControleDisparos } from '@/hooks/useControleDisparos';
-import { useEmpresas } from '@/hooks/useEmpresas';
 import ProtectedAction from '@/components/auth/ProtectedAction';
 import DisparosLoadingSkeleton from '@/components/admin/DisparosLoadingSkeleton';
 import FiltrosStatusDisparos from '@/components/admin/FiltrosStatusDisparos';
@@ -116,8 +115,6 @@ const ControleDisparos = () => {
     agendarDisparo,
     refetch,
   } = useControleDisparos(mesAtual, anoAtual);
-
-  const { empresas } = useEmpresas({ status: ['ativo'] }) as any;
 
   // Filtrar dados baseado no status e busca por nome de empresa
   const statusMensalFiltrado = useMemo<StatusMensal[]>(() => {
@@ -330,13 +327,9 @@ const ControleDisparos = () => {
     if (!empresaSelecionada || !dataAgendamento) return;
 
     try {
-      // Buscar clientes da empresa
-      const empresa = (empresas as any)?.find((e: any) => e.id === empresaSelecionada);
-      if (!empresa?.clientes) return;
-
+      // Os clientes (ativos que recebem Book) são resolvidos pelo serviço
       const agendamento: AgendamentoDisparo = {
         empresaId: empresaSelecionada,
-        clienteIds: empresa.clientes.map((c: any) => c.id),
         dataAgendamento: new Date(dataAgendamento),
         observacoes: observacoesAgendamento,
       };

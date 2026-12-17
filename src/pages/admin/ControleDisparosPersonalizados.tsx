@@ -46,7 +46,6 @@ import {
 
 import { useToast } from '@/hooks/use-toast';
 import { useControleDisparosPersonalizados } from '@/hooks/useControleDisparosPersonalizados';
-import { useEmpresas } from '@/hooks/useEmpresas';
 import { useAnexos } from '@/hooks/useAnexos';
 import ProtectedAction from '@/components/auth/ProtectedAction';
 import { AnexoUpload } from '@/components/admin/anexos/AnexoUpload';
@@ -123,8 +122,6 @@ const ControleDisparosPersonalizados = () => {
     reenviarFalhas,
     agendarDisparo,
   } = useControleDisparosPersonalizados(mesAtual, anoAtual);
-
-  const { empresas } = useEmpresas({ status: ['ativo'] }) as any;
 
   // Hook para gerenciamento de anexos
   const { obterAnexosPorEmpresa, obterSummary, isUploading: isUploadingAnexos } = useAnexos();
@@ -402,13 +399,9 @@ const ControleDisparosPersonalizados = () => {
     if (!empresaSelecionada || !dataAgendamento) return;
 
     try {
-      // Buscar clientes da empresa
-      const empresa = (empresas as any)?.find((e: any) => e.id === empresaSelecionada);
-      if (!empresa?.clientes) return;
-
+      // Os clientes (ativos que recebem Book) são resolvidos pelo serviço
       const agendamento: AgendamentoDisparo = {
         empresaId: empresaSelecionada,
-        clienteIds: empresa.clientes.map((c: any) => c.id),
         dataAgendamento: new Date(dataAgendamento),
         observacoes: observacoesAgendamento,
       };

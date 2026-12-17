@@ -293,7 +293,8 @@ export interface StatusMensal {
 
 export interface AgendamentoDisparo {
   empresaId: string;
-  clienteIds: string[];
+  /** Sem lista, o serviço agenda para os clientes ativos que recebem Book */
+  clienteIds?: string[];
   dataAgendamento: Date;
   templateId?: string;
   observacoes?: string;
