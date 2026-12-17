@@ -1,6 +1,6 @@
 # Modelagem da Fase 7: religação dos demais módulos à tabela nova de empresas
 
-Versão 0.1, 17/12/2026: para aprovação. As perguntas estão na seção 11.
+Versão 0.2, 17/12/2026: aprovada (P1 a P10 como propostas, seção 11). C0 entregue na migration `20261217000001_fase7_c0_base_religacao.sql`.
 
 Base:
 
@@ -52,7 +52,7 @@ Base:
 - `useEmpresas()` (via `empresasClientesService.listarEmpresasPaginado`) entrega a lista de empresas a cerca de 25 telas. Trocá-lo religa muitas telas de uma vez.
 - Os pacotes `sync-api/vendor/geracaoBooks.cjs` e `saldoParcial.cjs` embutem services do `src`. Toda etapa que mexer nesses services regera os pacotes, e o sync-api é publicado depois do merge.
 
-**Banco:** 27 FKs para `empresas_clientes` (26 tabelas filhas mais a consolidadora). A view `books_com_empresa` e as funções `buscar_books_por_periodo`, `buscar_historico_com_anexos`, `gerar_caminho_anexo`, `notificacoes_nome_empresa`, `validar_limite_anexos_empresa` e `user_has_baseline_permission` leem `empresas_clientes`. As funções de sincronização e conferência (`sinc_*`, `conferir_sincronizacao_empresas`, `sync_percentual_repasse_*`) ficam até a Fase 8.
+**Banco:** 27 FKs para `empresas_clientes` (26 tabelas filhas mais a consolidadora). A view `books_com_empresa` e as funções `buscar_books_por_periodo`, `buscar_historico_com_anexos`, `gerar_caminho_anexo`, `notificacoes_nome_empresa`, `validar_limite_anexos_empresa` e `user_has_baseline_permission` leem `empresas_clientes`. Dessas, só a view e três funções passam para `empresas` na C0: `buscar_historico_com_anexos` (colunas que não existem em `empresas_clientes` nem em `historico_disparos`) e `validar_limite_anexos_empresa` (coluna e tabelas que não existem) já estão quebradas e sem uso, e saem na Fase 8; `user_has_baseline_permission` é do baseline legado (P1). As funções de sincronização e conferência (`sinc_*`, `conferir_sincronizacao_empresas`, `sync_percentual_repasse_*`) ficam até a Fase 8.
 
 ---
 
@@ -93,7 +93,7 @@ O `ON DELETE` da FK nova copia o da antiga. Na prática não dispara: `empresas`
 
 | #   | Etapa                                                                                                                                                                                                                                                                  | Banco                                                                                                                                                                       |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C0  | Base: view `empresas_produtos_derivados`; view `books_com_empresa` e as 6 funções passam a ler `empresas`; permissão do Arquitetura (P4)                                                                                                                               | migration + teste                                                                                                                                                           |
+| C0  | Base: view `empresas_produtos_derivados`; view `books_com_empresa` e as 3 funções em uso passam a ler `empresas`; permissão do Arquitetura (P4)                                                                                                                        | migration + teste                                                                                                                                                           |
 | C1  | Lista compartilhada: `useEmpresas()` passa a ler `empresas` (+ soluções e produtos derivados) devolvendo o mesmo formato; status `suspenso` sai; escritas mortas do cadastro antigo e `historicoAlternativo` saem. Clientes, Plano de ação, Elogios, Pesquisas e Taxas | FKs novas: `clientes`, `empresa_grupos`, `elogios`, `pesquisas_satisfacao`, `taxas_clientes`, `empresa_anexos`, `anexos_temporarios`, `notificacoes`, consolidadora         |
 | C2  | Requerimentos e Faturamento (embutido `cliente_id`, tipo de cobrança)                                                                                                                                                                                                  | FK nova: `requerimentos.cliente_id`                                                                                                                                         |
 | C3  | Disparos de Books e Histórico (`vigencia_inicio`, `book_anexo`, `select('*')` vira colunas explícitas)                                                                                                                                                                 | FKs novas: `controle_mensal`, `historico_disparos`                                                                                                                          |
@@ -114,14 +114,15 @@ O `ON DELETE` da FK nova copia o da antiga. Na prática não dispara: `empresas`
 
 ## 7. Riscos
 
-| Risco                                                                | Mitigação                                                                                  |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Embutido apontando para relação que não existe (400 em produção)     | FK nova antes do código; teste do `select` enviado; conferência das FKs no teste SQL       |
-| Usuário que perdia a leitura da empresa pelo RLS                     | Levantamento dos grupos (seção 4) e P4; teste rápido por tela com um usuário de cada grupo |
-| PDF do Book sem dados da empresa                                     | P3 resolvida antes da etapa C4                                                             |
-| Coluna renomeada lida pelo nome antigo (`vigencia_inicial`, `anexo`) | Adaptador no service devolve o formato antigo à tela; `select('*')` vira lista explícita   |
-| Pacote do sync-api desatualizado                                     | Regerar e testar os pacotes na mesma etapa; publicar o sync-api depois do merge            |
-| Book antigo (gerado antes da liberação) perde a página de consumo    | Parâmetros de banco do legado continuam lidos da tabela antiga (P1)                        |
+| Risco                                                                             | Mitigação                                                                                                       |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Embutido apontando para relação que não existe (400 em produção)                  | FK nova antes do código; teste do `select` enviado; conferência das FKs no teste SQL                            |
+| Usuário que perdia a leitura da empresa pelo RLS                                  | Levantamento dos grupos (seção 4) e P4; teste rápido por tela com um usuário de cada grupo                      |
+| PDF do Book sem dados da empresa                                                  | P3 resolvida antes da etapa C4                                                                                  |
+| Coluna renomeada lida pelo nome antigo (`vigencia_inicial`, `anexo`)              | Adaptador no service devolve o formato antigo à tela; `select('*')` vira lista explícita                        |
+| Pacote do sync-api desatualizado                                                  | Regerar e testar os pacotes na mesma etapa; publicar o sync-api depois do merge                                 |
+| Book antigo (gerado antes da liberação) perde a página de consumo                 | Parâmetros de banco do legado continuam lidos da tabela antiga (P1)                                             |
+| Empresa com FISCAL e GALLERY juntos no legado (só a SUZANO): a view dá só GALLERY | Decidir antes da C1 (Taxas) e da C4 (organograma do Book por produto); o teste da C0 avisa quem está nesse caso |
 
 ---
 
@@ -150,6 +151,8 @@ Por etapa: migration da etapa no SQL Editor (FK nova e o que mais tiver) → mer
 ---
 
 ## 11. Perguntas
+
+Todas aprovadas como propostas em 17/12/2026.
 
 | #   | Pergunta                                                                                                                                                     | Proposta                                                                                                                                                                                                                                                                                                                  |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
