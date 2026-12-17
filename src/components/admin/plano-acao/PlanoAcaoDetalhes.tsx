@@ -39,7 +39,7 @@ export function PlanoAcaoDetalhes({ plano, historico }: PlanoAcaoDetalhesProps) 
   const { t } = useTranslation();
   // Buscar especialistas salvos na tabela de relacionamento (pesquisa_especialistas)
   const { data: especialistasPesquisa = [] } = useEspecialistasPesquisa(plano.pesquisa_id);
-  
+
   // Buscar dados do coordenador
   const { data: coordenador } = useCoordenador(plano.pesquisa?.coordenador_id);
 
@@ -49,7 +49,7 @@ export function PlanoAcaoDetalhes({ plano, historico }: PlanoAcaoDetalhesProps) 
     queryFn: async () => {
       if (plano.empresa_id) {
         const { data } = await supabase
-          .from('empresas_clientes')
+          .from('empresas')
           .select('nome_abreviado')
           .eq('id', plano.empresa_id)
           .single();
@@ -57,7 +57,7 @@ export function PlanoAcaoDetalhes({ plano, historico }: PlanoAcaoDetalhesProps) 
       }
       if (plano.pesquisa?.empresa) {
         const { data } = await supabase
-          .from('empresas_clientes')
+          .from('empresas')
           .select('nome_abreviado')
           .eq('nome_completo', plano.pesquisa.empresa)
           .maybeSingle();
@@ -67,7 +67,7 @@ export function PlanoAcaoDetalhes({ plano, historico }: PlanoAcaoDetalhesProps) 
     },
     enabled: !!plano.empresa_id || !!plano.pesquisa?.empresa,
   });
-  
+
   return (
     <Tabs defaultValue="informacoes" className="w-full">
       <TabsList className="grid w-full grid-cols-4">
@@ -91,140 +91,167 @@ export function PlanoAcaoDetalhes({ plano, historico }: PlanoAcaoDetalhesProps) 
 
       {/* Aba: Informações */}
       <TabsContent value="informacoes" className="space-y-6 mt-6">
-      {/* Informações da Pesquisa */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t('dashboard.plansTab.detail.surveyInfo')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <p className="text-sm text-muted-foreground">{t('dashboard.plansTab.detail.company')}</p>
-              <p className="font-medium">{empresa?.nome_abreviado || plano.pesquisa?.empresa || '-'}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{t('dashboard.plansTab.detail.client')}</p>
-              <p className="font-medium">{plano.pesquisa?.cliente || '-'}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{t('dashboard.plansTab.detail.ticket')}</p>
-              <p className="font-medium">
-                {plano.pesquisa?.tipo_caso} {plano.pesquisa?.nro_caso}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{t('dashboard.plansTab.detail.response')}</p>
-              <p className="font-medium">{plano.pesquisa?.resposta || '-'}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{t('dashboard.plansTab.detail.consultants')}</p>
-              {especialistasPesquisa.length > 0 ? (
+        {/* Informações da Pesquisa */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">{t('dashboard.plansTab.detail.surveyInfo')}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {t('dashboard.plansTab.detail.company')}
+                </p>
                 <p className="font-medium">
-                  {especialistasPesquisa.map(esp => esp.nome).join(', ')}
-                </p>
-              ) : plano.pesquisa?.prestador ? (
-                <p className="font-medium">{plano.pesquisa.prestador}</p>
-              ) : (
-                <p className="font-medium text-muted-foreground">-</p>
-              )}
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{t('dashboard.plansTab.detail.coordinator')}</p>
-              <p className="font-medium">{coordenador?.nome || '-'}</p>
-            </div>
-          </div>
-          
-          {(plano.comentario_cliente || plano.pesquisa?.comentario_pesquisa) && (
-            <>
-              <Separator className="my-4" />
-              <div>
-                <p className="text-sm text-muted-foreground mb-1">{t('dashboard.plansTab.detail.clientComment')}</p>
-                <p className="text-sm bg-muted p-3 rounded-md">
-                  {plano.comentario_cliente || plano.pesquisa?.comentario_pesquisa}
+                  {empresa?.nome_abreviado || plano.pesquisa?.empresa || '-'}
                 </p>
               </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Ação Corretiva e Preventiva */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t('dashboard.plansTab.detail.plannedActions')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Tipo de Ação */}
-          {plano.tipo_acao && (
-            <div>
-              <p className="text-sm font-medium mb-2">{t('dashboard.plansTab.detail.actionType')}</p>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-sm">
-                  {plano.tipo_acao}
-                </Badge>
-                <span className="text-sm text-muted-foreground">
-                  {TIPO_ACAO_OPTIONS.find(opt => opt.value === plano.tipo_acao)?.description}
-                </span>
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {t('dashboard.plansTab.detail.client')}
+                </p>
+                <p className="font-medium">{plano.pesquisa?.cliente || '-'}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {t('dashboard.plansTab.detail.ticket')}
+                </p>
+                <p className="font-medium">
+                  {plano.pesquisa?.tipo_caso} {plano.pesquisa?.nro_caso}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {t('dashboard.plansTab.detail.response')}
+                </p>
+                <p className="font-medium">{plano.pesquisa?.resposta || '-'}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {t('dashboard.plansTab.detail.consultants')}
+                </p>
+                {especialistasPesquisa.length > 0 ? (
+                  <p className="font-medium">
+                    {especialistasPesquisa.map((esp) => esp.nome).join(', ')}
+                  </p>
+                ) : plano.pesquisa?.prestador ? (
+                  <p className="font-medium">{plano.pesquisa.prestador}</p>
+                ) : (
+                  <p className="font-medium text-muted-foreground">-</p>
+                )}
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {t('dashboard.plansTab.detail.coordinator')}
+                </p>
+                <p className="font-medium">{coordenador?.nome || '-'}</p>
               </div>
             </div>
-          )}
-          
-          <div>
-            <p className="text-sm font-medium mb-2">{t('dashboard.plansTab.detail.correctiveAction')}</p>
-            <p className="text-sm bg-muted p-3 rounded-md">
-              {plano.descricao_acao_corretiva}
-            </p>
-          </div>
-          {plano.acao_preventiva && (
-            <div>
-              <p className="text-sm font-medium mb-2">{t('dashboard.plansTab.detail.preventiveAction')}</p>
-              <p className="text-sm bg-muted p-3 rounded-md">{plano.acao_preventiva}</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
-      {/* Status e Prioridade */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t('dashboard.plansTab.detail.planStatus')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div>
-              <p className="text-sm text-muted-foreground mb-2">{t('dashboard.plansTab.detail.priority')}</p>
-              <Badge className={getCorPrioridade(plano.prioridade)}>
-                {t(`dashboard.plansTab.priorities.${plano.prioridade}`)}
-              </Badge>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground mb-2">{t('dashboard.plansTab.detail.status')}</p>
-              <Badge className={getCorStatus(plano.status_plano)}>
-                {t(`dashboard.plansTab.statuses.${plano.status_plano}`)}
-              </Badge>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground mb-2">{t('dashboard.plansTab.detail.startDate')}</p>
-              <p className="text-sm font-medium flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                {format(new Date(plano.data_inicio), 'dd/MM/yyyy', { locale: ptBR })}
-              </p>
-            </div>
-            {plano.data_conclusao && (
+            {(plano.comentario_cliente || plano.pesquisa?.comentario_pesquisa) && (
+              <>
+                <Separator className="my-4" />
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">
+                    {t('dashboard.plansTab.detail.clientComment')}
+                  </p>
+                  <p className="text-sm bg-muted p-3 rounded-md">
+                    {plano.comentario_cliente || plano.pesquisa?.comentario_pesquisa}
+                  </p>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Ação Corretiva e Preventiva */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">
+              {t('dashboard.plansTab.detail.plannedActions')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Tipo de Ação */}
+            {plano.tipo_acao && (
               <div>
-                <p className="text-sm text-muted-foreground mb-2">{t('dashboard.plansTab.detail.conclusionDate')}</p>
-                <p className="text-sm font-medium flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" />
-                  {format(new Date(plano.data_conclusao), 'dd/MM/yyyy', { locale: ptBR })}
+                <p className="text-sm font-medium mb-2">
+                  {t('dashboard.plansTab.detail.actionType')}
                 </p>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-sm">
+                    {plano.tipo_acao}
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    {TIPO_ACAO_OPTIONS.find((opt) => opt.value === plano.tipo_acao)?.description}
+                  </span>
+                </div>
               </div>
             )}
-          </div>
-        </CardContent>
-      </Card>
 
+            <div>
+              <p className="text-sm font-medium mb-2">
+                {t('dashboard.plansTab.detail.correctiveAction')}
+              </p>
+              <p className="text-sm bg-muted p-3 rounded-md">{plano.descricao_acao_corretiva}</p>
+            </div>
+            {plano.acao_preventiva && (
+              <div>
+                <p className="text-sm font-medium mb-2">
+                  {t('dashboard.plansTab.detail.preventiveAction')}
+                </p>
+                <p className="text-sm bg-muted p-3 rounded-md">{plano.acao_preventiva}</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-
+        {/* Status e Prioridade */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">{t('dashboard.plansTab.detail.planStatus')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground mb-2">
+                  {t('dashboard.plansTab.detail.priority')}
+                </p>
+                <Badge className={getCorPrioridade(plano.prioridade)}>
+                  {t(`dashboard.plansTab.priorities.${plano.prioridade}`)}
+                </Badge>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-2">
+                  {t('dashboard.plansTab.detail.status')}
+                </p>
+                <Badge className={getCorStatus(plano.status_plano)}>
+                  {t(`dashboard.plansTab.statuses.${plano.status_plano}`)}
+                </Badge>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-2">
+                  {t('dashboard.plansTab.detail.startDate')}
+                </p>
+                <p className="text-sm font-medium flex items-center gap-1">
+                  <Calendar className="h-3 w-3" />
+                  {format(new Date(plano.data_inicio), 'dd/MM/yyyy', { locale: ptBR })}
+                </p>
+              </div>
+              {plano.data_conclusao && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    {t('dashboard.plansTab.detail.conclusionDate')}
+                  </p>
+                  <p className="text-sm font-medium flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {format(new Date(plano.data_conclusao), 'dd/MM/yyyy', { locale: ptBR })}
+                  </p>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </TabsContent>
 
       {/* Aba: Contato */}
@@ -237,19 +264,27 @@ export function PlanoAcaoDetalhes({ plano, historico }: PlanoAcaoDetalhesProps) 
         {plano.status_final ? (
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">{t('dashboard.plansTab.detail.finalResult')}</CardTitle>
+              <CardTitle className="text-lg">
+                {t('dashboard.plansTab.detail.finalResult')}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground mb-1">{t('dashboard.plansTab.detail.finalStatus')}</p>
+                  <p className="text-sm text-muted-foreground mb-1">
+                    {t('dashboard.plansTab.detail.finalStatus')}
+                  </p>
                   <p className="text-sm font-medium capitalize">
-                    {t(`dashboard.plansTab.finalStatuses.${plano.status_final}`, { defaultValue: plano.status_final.replace(/_/g, ' ') })}
+                    {t(`dashboard.plansTab.finalStatuses.${plano.status_final}`, {
+                      defaultValue: plano.status_final.replace(/_/g, ' '),
+                    })}
                   </p>
                 </div>
                 {plano.data_fechamento && (
                   <div>
-                    <p className="text-sm text-muted-foreground mb-1">{t('dashboard.plansTab.detail.closingDate')}</p>
+                    <p className="text-sm text-muted-foreground mb-1">
+                      {t('dashboard.plansTab.detail.closingDate')}
+                    </p>
                     <p className="text-sm font-medium">
                       {format(new Date(plano.data_fechamento), "dd/MM/yyyy 'às' HH:mm", {
                         locale: ptBR,
@@ -273,7 +308,9 @@ export function PlanoAcaoDetalhes({ plano, historico }: PlanoAcaoDetalhesProps) 
         {historico && historico.length > 0 ? (
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">{t('dashboard.plansTab.detail.updateHistory')}</CardTitle>
+              <CardTitle className="text-lg">
+                {t('dashboard.plansTab.detail.updateHistory')}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">

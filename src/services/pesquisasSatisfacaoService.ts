@@ -4,13 +4,13 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { aplicarTodasTransformacoes } from '@/utils/pesquisasTransformations';
-import type { 
-  Pesquisa, 
-  PesquisaFormData, 
-  FiltrosPesquisas, 
+import type {
+  Pesquisa,
+  PesquisaFormData,
+  FiltrosPesquisas,
   EstatisticasPesquisas,
   PesquisaInsert,
-  PesquisaUpdate
+  PesquisaUpdate,
 } from '@/types/pesquisasSatisfacao';
 
 // ============================================
@@ -30,12 +30,14 @@ export async function buscarTodasPesquisas(filtros?: FiltrosPesquisas): Promise<
   while (hasMore) {
     let query = supabase
       .from('pesquisas_satisfacao')
-      .select(`
+      .select(
+        `
         *,
-        empresas_clientes!empresa_id (
+        empresas_clientes:empresas!empresa_id (
           nome_abreviado
         )
-      `)
+      `
+      )
       .range(offset, offset + BATCH_SIZE - 1)
       .order('created_at', { ascending: false });
 
@@ -44,10 +46,12 @@ export async function buscarTodasPesquisas(filtros?: FiltrosPesquisas): Promise<
     // Aplicar apenas filtros explícitos se fornecidos
     if (filtros) {
       console.log('🔍 Filtros recebidos no serviço:', filtros);
-      
+
       if (filtros.busca && filtros.busca.trim()) {
         console.log('📝 Aplicando filtro de busca:', filtros.busca);
-        query = query.or(`empresa.ilike.%${filtros.busca}%,cliente.ilike.%${filtros.busca}%,prestador.ilike.%${filtros.busca}%,nro_caso.ilike.%${filtros.busca}%`);
+        query = query.or(
+          `empresa.ilike.%${filtros.busca}%,cliente.ilike.%${filtros.busca}%,prestador.ilike.%${filtros.busca}%,nro_caso.ilike.%${filtros.busca}%`
+        );
       }
 
       if (filtros.origem && filtros.origem !== 'todos') {
@@ -62,7 +66,7 @@ export async function buscarTodasPesquisas(filtros?: FiltrosPesquisas): Promise<
 
       if (filtros.resposta && filtros.resposta !== 'todas') {
         console.log('💬 Aplicando filtro de resposta:', filtros.resposta);
-        
+
         // Tratar filtro "sem_resposta" para buscar registros com resposta null, vazia ou "-"
         if (filtros.resposta === 'sem_resposta') {
           console.log('🔍 Filtrando pesquisas SEM resposta (null, vazio ou "-")');
@@ -95,71 +99,74 @@ export async function buscarTodasPesquisas(filtros?: FiltrosPesquisas): Promise<
       // Filtro por ano da data de fechamento
       if (filtros.ano_fechamento) {
         console.log('🔍 Filtrando pesquisas por ano da data_fechamento:', filtros.ano_fechamento);
-        
+
         // Filtrar registros que têm data_fechamento não nula
         query = query.not('data_fechamento', 'is', null);
-        
+
         const anoInicio = `${filtros.ano_fechamento}-01-01`;
         const anoFim = `${filtros.ano_fechamento}-12-31`;
-        
+
         query = query.gte('data_fechamento', anoInicio);
         query = query.lte('data_fechamento', anoFim);
-        
+
         console.log(`📅 Buscando registros com data_fechamento entre ${anoInicio} e ${anoFim}`);
       }
 
       // Filtro por mês da data de fechamento (só se ano também estiver definido)
       if (filtros.mes_fechamento && filtros.ano_fechamento) {
         const mesStr = filtros.mes_fechamento.toString().padStart(2, '0');
-        
-        console.log('🔍 Refinando filtro para mês específico da data_fechamento:', { 
-          mes: filtros.mes_fechamento, 
+
+        console.log('🔍 Refinando filtro para mês específico da data_fechamento:', {
+          mes: filtros.mes_fechamento,
           ano: filtros.ano_fechamento,
-          mesStr
+          mesStr,
         });
-        
+
         // Calcular primeiro e último dia do mês
         const mesInicio = `${filtros.ano_fechamento}-${mesStr}-01`;
         const proximoMes = filtros.mes_fechamento === 12 ? 1 : filtros.mes_fechamento + 1;
-        const proximoAno = filtros.mes_fechamento === 12 ? filtros.ano_fechamento + 1 : filtros.ano_fechamento;
+        const proximoAno =
+          filtros.mes_fechamento === 12 ? filtros.ano_fechamento + 1 : filtros.ano_fechamento;
         const proximoMesStr = proximoMes.toString().padStart(2, '0');
         const mesFim = `${proximoAno}-${proximoMesStr}-01`;
-        
+
         // Remover filtros de ano anteriores e aplicar filtro de mês específico
         query = query.gte('data_fechamento', mesInicio);
         query = query.lt('data_fechamento', mesFim);
-        
-        console.log(`📆 Buscando registros com data_fechamento entre ${mesInicio} e ${mesFim} (exclusivo)`);
+
+        console.log(
+          `📆 Buscando registros com data_fechamento entre ${mesInicio} e ${mesFim} (exclusivo)`
+        );
       }
 
       // Filtro por ano da data de resposta
       if (filtros.ano) {
         console.log('🔍 Filtrando pesquisas por ano da data_resposta:', filtros.ano);
-        
+
         // Filtrar registros que têm data_resposta não nula
         query = query.not('data_resposta', 'is', null);
-        
+
         // Usar função SQL para extrair o ano da data_resposta
         // Supabase suporta funções SQL como extract
         const anoInicio = `${filtros.ano}-01-01`;
         const anoFim = `${filtros.ano}-12-31`;
-        
+
         query = query.gte('data_resposta', anoInicio);
         query = query.lte('data_resposta', anoFim);
-        
+
         console.log(`📅 Buscando registros entre ${anoInicio} e ${anoFim}`);
       }
 
       // Filtro por mês da data de resposta (só se ano também estiver definido)
       if (filtros.mes && filtros.ano) {
         const mesStr = filtros.mes.toString().padStart(2, '0');
-        
-        console.log('🔍 Refinando filtro para mês específico da data_resposta:', { 
-          mes: filtros.mes, 
+
+        console.log('🔍 Refinando filtro para mês específico da data_resposta:', {
+          mes: filtros.mes,
           ano: filtros.ano,
-          mesStr
+          mesStr,
         });
-        
+
         // Calcular primeiro e último dia do mês
         const mesInicio = `${filtros.ano}-${mesStr}-01`;
         const proximoMes = filtros.mes === 12 ? 1 : filtros.mes + 1;
@@ -167,11 +174,11 @@ export async function buscarTodasPesquisas(filtros?: FiltrosPesquisas): Promise<
         const proximoAno = filtros.mes === 12 ? anoNumerico + 1 : anoNumerico;
         const proximoMesStr = proximoMes.toString().padStart(2, '0');
         const mesFim = `${proximoAno}-${proximoMesStr}-01`;
-        
+
         // Remover filtros de ano anteriores e aplicar filtro de mês específico
         query = query.gte('data_resposta', mesInicio);
         query = query.lt('data_resposta', mesFim);
-        
+
         console.log(`📆 Buscando registros entre ${mesInicio} e ${mesFim} (exclusivo)`);
       }
 
@@ -201,46 +208,46 @@ export async function buscarTodasPesquisas(filtros?: FiltrosPesquisas): Promise<
   }
 
   console.log(`📊 Total de TODAS as pesquisas carregadas: ${allData.length}`);
-  
+
   // Debug: Se há filtros aplicados, mostrar algumas estatísticas
   if (filtros && Object.keys(filtros).length > 0) {
     console.log('📈 Estatísticas dos dados filtrados:');
     if (allData.length > 0) {
-      const respostasUnicas = [...new Set(allData.map(p => p.resposta))];
+      const respostasUnicas = [...new Set(allData.map((p) => p.resposta))];
       console.log('💬 Respostas encontradas:', respostasUnicas);
-      
-      const origensUnicas = [...new Set(allData.map(p => p.origem))];
+
+      const origensUnicas = [...new Set(allData.map((p) => p.origem))];
       console.log('🏢 Origens encontradas:', origensUnicas);
-      
+
       // Analisar datas de resposta
-      const datasResposta = allData.map(p => p.data_resposta).filter(Boolean);
+      const datasResposta = allData.map((p) => p.data_resposta).filter(Boolean);
       console.log('📅 Total de registros com data_resposta:', datasResposta.length);
-      
+
       if (datasResposta.length > 0) {
-        const anosResposta = [...new Set(datasResposta.map(d => new Date(d).getFullYear()))];
+        const anosResposta = [...new Set(datasResposta.map((d) => new Date(d).getFullYear()))];
         console.log('📅 Anos de resposta encontrados:', anosResposta.sort());
-        
-        const mesesResposta = [...new Set(datasResposta.map(d => new Date(d).getMonth() + 1))];
+
+        const mesesResposta = [...new Set(datasResposta.map((d) => new Date(d).getMonth() + 1))];
         console.log('📆 Meses de resposta encontrados:', mesesResposta.sort());
       }
-      
+
       if (filtros.resposta) {
-        const comResposta = allData.filter(p => p.resposta === filtros.resposta);
+        const comResposta = allData.filter((p) => p.resposta === filtros.resposta);
         console.log(`🎯 Registros com resposta "${filtros.resposta}":`, comResposta.length);
       }
-      
+
       if (filtros.ano) {
-        const comAno = allData.filter(p => p.ano_abertura === filtros.ano);
+        const comAno = allData.filter((p) => p.ano_abertura === filtros.ano);
         console.log(`📅 Registros com ano ${filtros.ano}:`, comAno.length);
       }
-      
+
       if (filtros.mes) {
-        const comMes = allData.filter(p => p.mes_abertura === filtros.mes);
+        const comMes = allData.filter((p) => p.mes_abertura === filtros.mes);
         console.log(`📆 Registros com mês ${filtros.mes}:`, comMes.length);
       }
     }
   }
-  
+
   return allData;
 }
 
@@ -257,12 +264,14 @@ export async function buscarPesquisas(filtros?: FiltrosPesquisas): Promise<Pesqu
   while (hasMore) {
     let query = supabase
       .from('pesquisas_satisfacao')
-      .select(`
+      .select(
+        `
         *,
-        empresas_clientes!empresa_id (
+        empresas_clientes:empresas!empresa_id (
           nome_abreviado
         )
-      `)
+      `
+      )
       .range(offset, offset + BATCH_SIZE - 1)
       .order('created_at', { ascending: false });
 
@@ -270,16 +279,18 @@ export async function buscarPesquisas(filtros?: FiltrosPesquisas): Promise<Pesqu
     // Regra: Se comentario_pesquisa é NULL E resposta é "Muito Satisfeito", "Satisfeito" ou "Neutro", não exibir
     query = query.or(
       'comentario_pesquisa.not.is.null,' + // Tem comentário OU
-      'and(comentario_pesquisa.is.null,resposta.not.in.(Muito Satisfeito,Satisfeito,Neutro))' // Sem comentário mas resposta negativa
+        'and(comentario_pesquisa.is.null,resposta.not.in.(Muito Satisfeito,Satisfeito,Neutro))' // Sem comentário mas resposta negativa
     );
-    
+
     // Filtro adicional: Excluir pesquisas já enviadas para Plano de Ação ou Elogios
     query = query.not('status', 'in', '(enviado_plano_acao,enviado_elogios)');
 
     // Aplicar filtros
     if (filtros) {
       if (filtros.busca) {
-        query = query.or(`empresa.ilike.%${filtros.busca}%,cliente.ilike.%${filtros.busca}%,prestador.ilike.%${filtros.busca}%,nro_caso.ilike.%${filtros.busca}%`);
+        query = query.or(
+          `empresa.ilike.%${filtros.busca}%,cliente.ilike.%${filtros.busca}%,prestador.ilike.%${filtros.busca}%,nro_caso.ilike.%${filtros.busca}%`
+        );
       }
 
       if (filtros.origem && filtros.origem !== 'todos') {
@@ -318,23 +329,23 @@ export async function buscarPesquisas(filtros?: FiltrosPesquisas): Promise<Pesqu
       if (filtros.mes && filtros.ano) {
         const mesStr = filtros.mes.toString().padStart(2, '0');
         const anoStr = filtros.ano.toString();
-        
-        console.log('🔍 Filtrando pesquisas por mês/ano:', { 
-          mes: filtros.mes, 
+
+        console.log('🔍 Filtrando pesquisas por mês/ano:', {
+          mes: filtros.mes,
           ano: filtros.ano,
           mesStr,
-          anoStr
+          anoStr,
         });
-        
+
         // Usar função SQL para extrair mês e ano da data_resposta
         // Isso funciona melhor com datas no formato ISO
         query = query.not('data_resposta', 'is', null);
-        
+
         // Filtrar usando SQL functions para extrair mês e ano
         // Format: YYYY-MM-DD, então podemos usar substring
         const anoMesPrefix = `${anoStr}-${mesStr}`;
         query = query.like('data_resposta', `${anoMesPrefix}%`);
-        
+
         console.log('📅 Buscando registros com data_resposta começando com:', anoMesPrefix);
       }
 
@@ -364,18 +375,19 @@ export async function buscarPesquisas(filtros?: FiltrosPesquisas): Promise<Pesqu
   }
 
   console.log(`📊 Total de registros carregados: ${allData.length}`);
-  
+
   // Log de debug para ver algumas datas
   if (allData.length > 0) {
-    console.log('📅 Primeiros 5 registros com suas datas:', 
-      allData.slice(0, 5).map(p => ({
+    console.log(
+      '📅 Primeiros 5 registros com suas datas:',
+      allData.slice(0, 5).map((p) => ({
         id: p.id,
         empresa: p.empresa,
-        data_resposta: p.data_resposta
+        data_resposta: p.data_resposta,
       }))
     );
   }
-  
+
   return allData;
 }
 
@@ -385,12 +397,14 @@ export async function buscarPesquisas(filtros?: FiltrosPesquisas): Promise<Pesqu
 export async function buscarPesquisaPorId(id: string): Promise<Pesquisa | null> {
   const { data, error } = await supabase
     .from('pesquisas_satisfacao')
-    .select(`
+    .select(
+      `
       *,
-      empresas_clientes!empresa_id (
+      empresas_clientes:empresas!empresa_id (
         nome_abreviado
       )
-    `)
+    `
+    )
     .eq('id', id)
     .single();
 
@@ -407,8 +421,10 @@ export async function buscarPesquisaPorId(id: string): Promise<Pesquisa | null> 
  */
 export async function criarPesquisa(dados: PesquisaFormData): Promise<Pesquisa> {
   // Buscar dados do usuário autenticado
-  const { data: { user } } = await supabase.auth.getUser();
-  
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   let autorNome = 'Sistema';
   if (user) {
     const { data: profile } = await supabase
@@ -416,7 +432,7 @@ export async function criarPesquisa(dados: PesquisaFormData): Promise<Pesquisa> 
       .select('full_name')
       .eq('id', user.id)
       .single();
-    
+
     autorNome = profile?.full_name || user.email || 'Sistema';
   }
 
@@ -424,7 +440,7 @@ export async function criarPesquisa(dados: PesquisaFormData): Promise<Pesquisa> 
   const transformacao = aplicarTodasTransformacoes({
     empresa: dados.empresa,
     cliente: dados.cliente,
-    solicitante: dados.solicitante || null
+    solicitante: dados.solicitante || null,
   });
 
   if (transformacao.foiTransformado) {
@@ -434,16 +450,16 @@ export async function criarPesquisa(dados: PesquisaFormData): Promise<Pesquisa> 
   // Extrair ano e mês da data_resposta se fornecida
   let ano_abertura = dados.ano_abertura || null;
   let mes_abertura = dados.mes_abertura || null;
-  
+
   if (dados.data_resposta) {
     const dataResposta = new Date(dados.data_resposta);
     ano_abertura = dataResposta.getFullYear();
     mes_abertura = dataResposta.getMonth() + 1; // getMonth() retorna 0-11, precisamos 1-12
-    
+
     console.log('📅 [CRIAR] Extraído ano/mês da data_resposta:', {
       data_resposta: dados.data_resposta,
       ano_abertura,
-      mes_abertura
+      mes_abertura,
     });
   }
 
@@ -471,7 +487,7 @@ export async function criarPesquisa(dados: PesquisaFormData): Promise<Pesquisa> 
     data_envio: null,
     autor_id: user?.id || null,
     autor_nome: autorNome,
-    observacao: dados.observacao || null
+    observacao: dados.observacao || null,
   };
 
   const { data, error } = await supabase
@@ -488,16 +504,16 @@ export async function criarPesquisa(dados: PesquisaFormData): Promise<Pesquisa> 
   // Salvar relacionamentos com especialistas (se houver)
   if (dados.especialistas_ids && dados.especialistas_ids.length > 0) {
     console.log('🔗 [CRIAR] Salvando relacionamentos com especialistas:', dados.especialistas_ids);
-    
-    const relacionamentos = dados.especialistas_ids.map(especialistaId => ({
+
+    const relacionamentos = dados.especialistas_ids.map((especialistaId) => ({
       pesquisa_id: data.id,
-      especialista_id: especialistaId
+      especialista_id: especialistaId,
     }));
-    
+
     const { error: errorRelacionamentos } = await supabase
       .from('pesquisa_especialistas')
       .insert(relacionamentos);
-    
+
     if (errorRelacionamentos) {
       console.error('❌ [CRIAR] Erro ao salvar relacionamentos:', errorRelacionamentos);
       console.warn('⚠️ [CRIAR] Pesquisa criada mas relacionamentos não foram salvos');
@@ -511,7 +527,10 @@ export async function criarPesquisa(dados: PesquisaFormData): Promise<Pesquisa> 
         .in('id', dados.especialistas_ids);
 
       if (especialistaData && especialistaData.length > 0) {
-        const nomesPrestadores = especialistaData.map(e => e.nome).filter(Boolean).join(', ');
+        const nomesPrestadores = especialistaData
+          .map((e) => e.nome)
+          .filter(Boolean)
+          .join(', ');
         if (nomesPrestadores) {
           await supabase
             .from('pesquisas_satisfacao')
@@ -529,7 +548,10 @@ export async function criarPesquisa(dados: PesquisaFormData): Promise<Pesquisa> 
 /**
  * Atualizar pesquisa existente
  */
-export async function atualizarPesquisa(id: string, dados: Partial<PesquisaFormData>): Promise<Pesquisa> {
+export async function atualizarPesquisa(
+  id: string,
+  dados: Partial<PesquisaFormData>
+): Promise<Pesquisa> {
   // Buscar dados atuais da pesquisa para aplicar transformação
   const pesquisaAtual = await buscarPesquisaPorId(id);
   if (!pesquisaAtual) {
@@ -540,7 +562,7 @@ export async function atualizarPesquisa(id: string, dados: Partial<PesquisaFormD
   const dadosParaTransformacao = {
     empresa: dados.empresa !== undefined ? dados.empresa : pesquisaAtual.empresa,
     cliente: dados.cliente !== undefined ? dados.cliente : pesquisaAtual.cliente,
-    solicitante: dados.solicitante !== undefined ? dados.solicitante : pesquisaAtual.solicitante
+    solicitante: dados.solicitante !== undefined ? dados.solicitante : pesquisaAtual.solicitante,
   };
 
   // Aplicar transformações automáticas
@@ -558,25 +580,25 @@ export async function atualizarPesquisa(id: string, dados: Partial<PesquisaFormD
     updateData.ano_abertura = dataResposta.getFullYear();
     updateData.mes_abertura = dataResposta.getMonth() + 1; // getMonth() retorna 0-11, precisamos 1-12
     updateData.data_resposta = dados.data_resposta.toISOString();
-    
+
     // Para pesquisas manuais, data_fechamento deve ser igual a data_resposta
     if (pesquisaAtual.origem === 'manual') {
       updateData.data_fechamento = dados.data_resposta.toISOString();
       console.log('📅 [ATUALIZAR] Pesquisa manual: data_fechamento = data_resposta');
     }
-    
+
     console.log('📅 [ATUALIZAR] Extraído ano/mês da data_resposta:', {
       data_resposta: dados.data_resposta,
       ano_abertura: updateData.ano_abertura,
       mes_abertura: updateData.mes_abertura,
-      data_fechamento: updateData.data_fechamento
+      data_fechamento: updateData.data_fechamento,
     });
   } else if (dados.data_resposta === null) {
     // Se data_resposta foi explicitamente definida como null, limpar também ano e mês
     updateData.data_resposta = null;
     updateData.ano_abertura = null;
     updateData.mes_abertura = null;
-    
+
     // Para pesquisas manuais, limpar também data_fechamento
     if (pesquisaAtual.origem === 'manual') {
       updateData.data_fechamento = null;
@@ -590,12 +612,14 @@ export async function atualizarPesquisa(id: string, dados: Partial<PesquisaFormD
   if (dados.cliente !== undefined) updateData.cliente = transformacao.dadosTransformados.cliente;
   if (dados.email_cliente !== undefined) updateData.email_cliente = dados.email_cliente || null;
   if (dados.prestador !== undefined) updateData.prestador = dados.prestador || null;
-  if (dados.solicitante !== undefined) updateData.solicitante = transformacao.dadosTransformados.solicitante || null;
+  if (dados.solicitante !== undefined)
+    updateData.solicitante = transformacao.dadosTransformados.solicitante || null;
   if (dados.nro_caso !== undefined) updateData.nro_caso = dados.nro_caso || null;
   if (dados.tipo_caso !== undefined) updateData.tipo_caso = dados.tipo_caso || null;
   // ano_abertura e mes_abertura já foram tratados acima baseado em data_resposta
   if (dados.resposta !== undefined) updateData.resposta = dados.resposta || null;
-  if (dados.comentario_pesquisa !== undefined) updateData.comentario_pesquisa = dados.comentario_pesquisa || null;
+  if (dados.comentario_pesquisa !== undefined)
+    updateData.comentario_pesquisa = dados.comentario_pesquisa || null;
   if (dados.observacao !== undefined) updateData.observacao = dados.observacao || null;
   if (dados.empresa_id !== undefined) updateData.empresa_id = dados.empresa_id || null;
   if (dados.cliente_id !== undefined) updateData.cliente_id = dados.cliente_id || null;
@@ -614,31 +638,34 @@ export async function atualizarPesquisa(id: string, dados: Partial<PesquisaFormD
 
   // Atualizar relacionamentos com especialistas (se fornecido)
   if (dados.especialistas_ids !== undefined) {
-    console.log('🔗 [ATUALIZAR] Atualizando relacionamentos com especialistas:', dados.especialistas_ids);
-    
+    console.log(
+      '🔗 [ATUALIZAR] Atualizando relacionamentos com especialistas:',
+      dados.especialistas_ids
+    );
+
     // Remover relacionamentos antigos
     const { error: errorDelete } = await supabase
       .from('pesquisa_especialistas')
       .delete()
       .eq('pesquisa_id', id);
-    
+
     if (errorDelete) {
       console.error('❌ [ATUALIZAR] Erro ao remover relacionamentos antigos:', errorDelete);
     } else {
       console.log('✅ [ATUALIZAR] Relacionamentos antigos removidos');
     }
-    
+
     // Inserir novos relacionamentos (se houver)
     if (dados.especialistas_ids.length > 0) {
-      const relacionamentos = dados.especialistas_ids.map(especialistaId => ({
+      const relacionamentos = dados.especialistas_ids.map((especialistaId) => ({
         pesquisa_id: id,
-        especialista_id: especialistaId
+        especialista_id: especialistaId,
       }));
-      
+
       const { error: errorInsert } = await supabase
         .from('pesquisa_especialistas')
         .insert(relacionamentos);
-      
+
       if (errorInsert) {
         console.error('❌ [ATUALIZAR] Erro ao salvar novos relacionamentos:', errorInsert);
         console.warn('⚠️ [ATUALIZAR] Pesquisa atualizada mas relacionamentos não foram salvos');
@@ -655,7 +682,10 @@ export async function atualizarPesquisa(id: string, dados: Partial<PesquisaFormD
           .in('id', dados.especialistas_ids);
 
         if (especialistaData && especialistaData.length > 0) {
-          const nomesPrestadores = especialistaData.map(e => e.nome).filter(Boolean).join(', ');
+          const nomesPrestadores = especialistaData
+            .map((e) => e.nome)
+            .filter(Boolean)
+            .join(', ');
           if (nomesPrestadores) {
             await supabase
               .from('pesquisas_satisfacao')
@@ -665,7 +695,9 @@ export async function atualizarPesquisa(id: string, dados: Partial<PesquisaFormD
           }
         }
       } else {
-        console.log('ℹ️ [ATUALIZAR] Prestador já fornecido nos dados, pulando sincronização automática');
+        console.log(
+          'ℹ️ [ATUALIZAR] Prestador já fornecido nos dados, pulando sincronização automática'
+        );
       }
     } else {
       console.log('ℹ️ [ATUALIZAR] Nenhum relacionamento para salvar (lista vazia)');
@@ -679,10 +711,7 @@ export async function atualizarPesquisa(id: string, dados: Partial<PesquisaFormD
  * Excluir pesquisa
  */
 export async function excluirPesquisa(id: string): Promise<void> {
-  const { error } = await supabase
-    .from('pesquisas_satisfacao')
-    .delete()
-    .eq('id', id);
+  const { error } = await supabase.from('pesquisas_satisfacao').delete().eq('id', id);
 
   if (error) {
     console.error('Erro ao excluir pesquisa:', error);
@@ -702,7 +731,7 @@ export async function marcarComoEnviados(ids: string[]): Promise<void> {
     .from('pesquisas_satisfacao')
     .update({
       status: 'enviado',
-      data_envio: new Date().toISOString()
+      data_envio: new Date().toISOString(),
     })
     .in('id', ids);
 
@@ -716,10 +745,7 @@ export async function marcarComoEnviados(ids: string[]): Promise<void> {
  * Excluir múltiplos pesquisas
  */
 export async function excluirPesquisasEmLote(ids: string[]): Promise<void> {
-  const { error } = await supabase
-    .from('pesquisas_satisfacao')
-    .delete()
-    .in('id', ids);
+  const { error } = await supabase.from('pesquisas_satisfacao').delete().in('id', ids);
 
   if (error) {
     console.error('Erro ao excluir pesquisas em lote:', error);
@@ -734,46 +760,52 @@ export async function excluirPesquisasEmLote(ids: string[]): Promise<void> {
 /**
  * Obter estatísticas de TODAS as pesquisas (sem filtros automáticos)
  */
-export async function obterTodasEstatisticas(filtros?: FiltrosPesquisas): Promise<EstatisticasPesquisas> {
+export async function obterTodasEstatisticas(
+  filtros?: FiltrosPesquisas
+): Promise<EstatisticasPesquisas> {
   const pesquisas = await buscarTodasPesquisas(filtros);
-  
+
   // Buscar pesquisas pendentes da tela Lançar Pesquisas (COM filtro automático)
   const pesquisasPendentesLancamento = await buscarPesquisas();
 
   const estatisticas: EstatisticasPesquisas = {
     total: pesquisas.length,
-    pendentes: pesquisas.filter(e => e.status === 'pendente').length,
-    enviados: pesquisas.filter(e => e.status === 'enviado_plano_acao' || e.status === 'enviado_elogios').length,
-    sql_server: pesquisas.filter(e => e.origem === 'sql_server').length,
-    manuais: pesquisas.filter(e => e.origem === 'manual').length,
-    sem_resposta: pesquisas.filter(e => !e.data_resposta).length, // Pesquisas sem data de resposta
+    pendentes: pesquisas.filter((e) => e.status === 'pendente').length,
+    enviados: pesquisas.filter(
+      (e) => e.status === 'enviado_plano_acao' || e.status === 'enviado_elogios'
+    ).length,
+    sql_server: pesquisas.filter((e) => e.origem === 'sql_server').length,
+    manuais: pesquisas.filter((e) => e.origem === 'manual').length,
+    sem_resposta: pesquisas.filter((e) => !e.data_resposta).length, // Pesquisas sem data de resposta
     pendentes_lancamento: pesquisasPendentesLancamento.length, // Pesquisas pendentes da tela Lançar Pesquisas
     // Estatísticas de respostas
-    respondidos: pesquisas.filter(e => e.resposta && e.resposta !== 'sem_resposta').length,
-    muito_satisfeito: pesquisas.filter(e => e.resposta === 'muito_satisfeito').length,
-    satisfeito: pesquisas.filter(e => e.resposta === 'satisfeito').length,
-    neutro: pesquisas.filter(e => e.resposta === 'neutro').length,
-    insatisfeito: pesquisas.filter(e => e.resposta === 'insatisfeito').length,
-    muito_insatisfeito: pesquisas.filter(e => e.resposta === 'muito_insatisfeito').length,
+    respondidos: pesquisas.filter((e) => e.resposta && e.resposta !== 'sem_resposta').length,
+    muito_satisfeito: pesquisas.filter((e) => e.resposta === 'muito_satisfeito').length,
+    satisfeito: pesquisas.filter((e) => e.resposta === 'satisfeito').length,
+    neutro: pesquisas.filter((e) => e.resposta === 'neutro').length,
+    insatisfeito: pesquisas.filter((e) => e.resposta === 'insatisfeito').length,
+    muito_insatisfeito: pesquisas.filter((e) => e.resposta === 'muito_insatisfeito').length,
     por_empresa: {},
     por_categoria: {},
-    por_mes: {}
+    por_mes: {},
   };
 
   // Agrupar por empresa
-  pesquisas.forEach(pesquisa => {
-    estatisticas.por_empresa[pesquisa.empresa] = (estatisticas.por_empresa[pesquisa.empresa] || 0) + 1;
+  pesquisas.forEach((pesquisa) => {
+    estatisticas.por_empresa[pesquisa.empresa] =
+      (estatisticas.por_empresa[pesquisa.empresa] || 0) + 1;
   });
 
   // Agrupar por categoria
-  pesquisas.forEach(pesquisa => {
+  pesquisas.forEach((pesquisa) => {
     if (pesquisa.categoria) {
-      estatisticas.por_categoria[pesquisa.categoria] = (estatisticas.por_categoria[pesquisa.categoria] || 0) + 1;
+      estatisticas.por_categoria[pesquisa.categoria] =
+        (estatisticas.por_categoria[pesquisa.categoria] || 0) + 1;
     }
   });
 
   // Agrupar por mês
-  pesquisas.forEach(pesquisa => {
+  pesquisas.forEach((pesquisa) => {
     if (pesquisa.ano_abertura && pesquisa.mes_abertura) {
       const chave = `${pesquisa.ano_abertura}-${String(pesquisa.mes_abertura).padStart(2, '0')}`;
       estatisticas.por_mes[chave] = (estatisticas.por_mes[chave] || 0) + 1;
@@ -786,46 +818,50 @@ export async function obterTodasEstatisticas(filtros?: FiltrosPesquisas): Promis
 /**
  * Obter estatísticas dos pesquisas (COM filtros automáticos)
  */
-export async function obterEstatisticas(filtros?: FiltrosPesquisas): Promise<EstatisticasPesquisas> {
+export async function obterEstatisticas(
+  filtros?: FiltrosPesquisas
+): Promise<EstatisticasPesquisas> {
   const pesquisas = await buscarPesquisas(filtros);
-  
+
   // Buscar todas as pesquisas para calcular "sem_resposta" e "pendentes_lancamento"
   const todasPesquisas = await buscarTodasPesquisas();
 
   const estatisticas: EstatisticasPesquisas = {
     total: pesquisas.length,
-    pendentes: pesquisas.filter(e => e.status === 'pendente').length,
-    enviados: pesquisas.filter(e => e.status === 'enviado').length,
-    sql_server: pesquisas.filter(e => e.origem === 'sql_server').length,
-    manuais: pesquisas.filter(e => e.origem === 'manual').length,
-    sem_resposta: todasPesquisas.filter(e => !e.data_resposta).length, // Pesquisas sem data de resposta
+    pendentes: pesquisas.filter((e) => e.status === 'pendente').length,
+    enviados: pesquisas.filter((e) => e.status === 'enviado').length,
+    sql_server: pesquisas.filter((e) => e.origem === 'sql_server').length,
+    manuais: pesquisas.filter((e) => e.origem === 'manual').length,
+    sem_resposta: todasPesquisas.filter((e) => !e.data_resposta).length, // Pesquisas sem data de resposta
     pendentes_lancamento: pesquisas.length, // Pesquisas pendentes da tela Lançar Pesquisas (já filtradas)
     // Estatísticas de respostas
-    respondidos: pesquisas.filter(e => e.resposta && e.resposta !== 'sem_resposta').length,
-    muito_satisfeito: pesquisas.filter(e => e.resposta === 'muito_satisfeito').length,
-    satisfeito: pesquisas.filter(e => e.resposta === 'satisfeito').length,
-    neutro: pesquisas.filter(e => e.resposta === 'neutro').length,
-    insatisfeito: pesquisas.filter(e => e.resposta === 'insatisfeito').length,
-    muito_insatisfeito: pesquisas.filter(e => e.resposta === 'muito_insatisfeito').length,
+    respondidos: pesquisas.filter((e) => e.resposta && e.resposta !== 'sem_resposta').length,
+    muito_satisfeito: pesquisas.filter((e) => e.resposta === 'muito_satisfeito').length,
+    satisfeito: pesquisas.filter((e) => e.resposta === 'satisfeito').length,
+    neutro: pesquisas.filter((e) => e.resposta === 'neutro').length,
+    insatisfeito: pesquisas.filter((e) => e.resposta === 'insatisfeito').length,
+    muito_insatisfeito: pesquisas.filter((e) => e.resposta === 'muito_insatisfeito').length,
     por_empresa: {},
     por_categoria: {},
-    por_mes: {}
+    por_mes: {},
   };
 
   // Agrupar por empresa
-  pesquisas.forEach(pesquisa => {
-    estatisticas.por_empresa[pesquisa.empresa] = (estatisticas.por_empresa[pesquisa.empresa] || 0) + 1;
+  pesquisas.forEach((pesquisa) => {
+    estatisticas.por_empresa[pesquisa.empresa] =
+      (estatisticas.por_empresa[pesquisa.empresa] || 0) + 1;
   });
 
   // Agrupar por categoria
-  pesquisas.forEach(pesquisa => {
+  pesquisas.forEach((pesquisa) => {
     if (pesquisa.categoria) {
-      estatisticas.por_categoria[pesquisa.categoria] = (estatisticas.por_categoria[pesquisa.categoria] || 0) + 1;
+      estatisticas.por_categoria[pesquisa.categoria] =
+        (estatisticas.por_categoria[pesquisa.categoria] || 0) + 1;
     }
   });
 
   // Agrupar por mês
-  pesquisas.forEach(pesquisa => {
+  pesquisas.forEach((pesquisa) => {
     if (pesquisa.ano_abertura && pesquisa.mes_abertura) {
       const chave = `${pesquisa.ano_abertura}-${String(pesquisa.mes_abertura).padStart(2, '0')}`;
       estatisticas.por_mes[chave] = (estatisticas.por_mes[chave] || 0) + 1;
@@ -853,7 +889,7 @@ export async function buscarEmpresas(): Promise<string[]> {
     return [];
   }
 
-  const empresasUnicas = [...new Set(data.map(item => item.empresa))];
+  const empresasUnicas = [...new Set(data.map((item) => item.empresa))];
   return empresasUnicas.sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
@@ -872,7 +908,9 @@ export async function buscarCategorias(): Promise<string[]> {
     return [];
   }
 
-  const categoriasUnicas = [...new Set(data.map(item => item.categoria).filter(Boolean) as string[])];
+  const categoriasUnicas = [
+    ...new Set(data.map((item) => item.categoria).filter(Boolean) as string[]),
+  ];
   return categoriasUnicas.sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
@@ -891,7 +929,7 @@ export async function buscarGrupos(): Promise<string[]> {
     return [];
   }
 
-  const gruposUnicos = [...new Set(data.map(item => item.grupo).filter(Boolean) as string[])];
+  const gruposUnicos = [...new Set(data.map((item) => item.grupo).filter(Boolean) as string[])];
   return gruposUnicos.sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
@@ -905,34 +943,34 @@ export async function buscarGrupos(): Promise<string[]> {
 export async function enviarParaPlanoAcao(id: string): Promise<void> {
   // Buscar dados da pesquisa
   const pesquisa = await buscarPesquisaPorId(id);
-  
+
   if (!pesquisa) {
     throw new Error('Pesquisa não encontrada');
   }
 
   // Buscar dados do usuário autenticado
-  const { data: { user } } = await supabase.auth.getUser();
-  
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   // Criar plano de ação automaticamente
-  const { error: planoError } = await supabase
-    .from('planos_acao')
-    .insert({
-      pesquisa_id: pesquisa.id,
-      comentario_cliente: pesquisa.comentario_pesquisa || '', // Comentário do cliente vem da pesquisa
-      descricao_acao_corretiva: '', // Campo vazio para ser preenchido pelo usuário
-      acao_preventiva: null,
-      prioridade: pesquisa.resposta === 'Muito Insatisfeito' ? 'alta' : 'media',
-      status_plano: 'aberto',
-      data_inicio: new Date().toISOString().split('T')[0], // Data atual no formato YYYY-MM-DD
-      data_conclusao: null,
-      data_primeiro_contato: null,
-      meio_contato: null,
-      resumo_comunicacao: null,
-      retorno_cliente: null,
-      status_final: null,
-      data_fechamento: null,
-      criado_por: user?.id || null
-    });
+  const { error: planoError } = await supabase.from('planos_acao').insert({
+    pesquisa_id: pesquisa.id,
+    comentario_cliente: pesquisa.comentario_pesquisa || '', // Comentário do cliente vem da pesquisa
+    descricao_acao_corretiva: '', // Campo vazio para ser preenchido pelo usuário
+    acao_preventiva: null,
+    prioridade: pesquisa.resposta === 'Muito Insatisfeito' ? 'alta' : 'media',
+    status_plano: 'aberto',
+    data_inicio: new Date().toISOString().split('T')[0], // Data atual no formato YYYY-MM-DD
+    data_conclusao: null,
+    data_primeiro_contato: null,
+    meio_contato: null,
+    resumo_comunicacao: null,
+    retorno_cliente: null,
+    status_final: null,
+    data_fechamento: null,
+    criado_por: user?.id || null,
+  });
 
   if (planoError) {
     console.error('Erro ao criar plano de ação:', planoError);
@@ -942,9 +980,9 @@ export async function enviarParaPlanoAcao(id: string): Promise<void> {
   // Atualizar status da pesquisa
   const { error } = await supabase
     .from('pesquisas_satisfacao')
-    .update({ 
+    .update({
       status: 'enviado_plano_acao',
-      data_envio: new Date().toISOString()
+      data_envio: new Date().toISOString(),
     })
     .eq('id', id);
 
@@ -960,7 +998,7 @@ export async function enviarParaPlanoAcao(id: string): Promise<void> {
 export async function enviarParaElogios(id: string): Promise<void> {
   // Buscar dados da pesquisa
   const pesquisa = await buscarPesquisaPorId(id);
-  
+
   if (!pesquisa) {
     throw new Error('Pesquisa não encontrada');
   }
@@ -979,19 +1017,19 @@ export async function enviarParaElogios(id: string): Promise<void> {
   }
 
   // Buscar dados do usuário autenticado
-  const { data: { user } } = await supabase.auth.getUser();
-  
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   // Criar elogio vinculado à pesquisa
-  const { error: elogioError } = await supabase
-    .from('elogios')
-    .insert({
-      pesquisa_id: pesquisa.id,
-      chamado: pesquisa.nro_caso,
-      data_resposta: pesquisa.data_resposta,
-      observacao: null,
-      status: 'registrado',
-      criado_por: user?.id || null
-    });
+  const { error: elogioError } = await supabase.from('elogios').insert({
+    pesquisa_id: pesquisa.id,
+    chamado: pesquisa.nro_caso,
+    data_resposta: pesquisa.data_resposta,
+    observacao: null,
+    status: 'registrado',
+    criado_por: user?.id || null,
+  });
 
   if (elogioError) {
     console.error('Erro ao criar elogio:', elogioError);
@@ -1001,9 +1039,9 @@ export async function enviarParaElogios(id: string): Promise<void> {
   // Atualizar status da pesquisa
   const { error } = await supabase
     .from('pesquisas_satisfacao')
-    .update({ 
+    .update({
       status: 'enviado_elogios',
-      data_envio: new Date().toISOString()
+      data_envio: new Date().toISOString(),
     })
     .eq('id', id);
 

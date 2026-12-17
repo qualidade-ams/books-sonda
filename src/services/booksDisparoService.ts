@@ -70,6 +70,22 @@ class BooksDisparoService {
   }
 
   /** Obtém o ID do usuário autenticado na sessão atual */
+  /** Ids dos clientes ativos da empresa que recebem Book; sem nenhum, o agendamento não segue */
+  private async clientesAtivosDoBook(empresaId: string): Promise<string[]> {
+    const { data, error } = await supabase
+      .from('clientes')
+      .select('id')
+      .eq('empresa_id', empresaId)
+      .eq('status', 'ativo')
+      .in('finalidade_envio', FINALIDADES_BOOK);
+
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) {
+      throw new Error('Nenhum cliente ativo encontrado para a empresa');
+    }
+    return data.map((c) => c.id);
+  }
+
   private async getUsuarioLogadoId(): Promise<string | null> {
     try {
       const {
@@ -556,8 +572,13 @@ class BooksDisparoService {
       // Obter ID do usuário logado para registrar no histórico
       const usuarioLogadoId = await this.getUsuarioLogadoId();
 
+      // Sem lista informada, agenda para os clientes ativos que recebem Book (mesmo filtro do disparo)
+      const clienteIds = agendamento.clienteIds?.length
+        ? agendamento.clienteIds
+        : await this.clientesAtivosDoBook(agendamento.empresaId);
+
       // Registrar agendamentos no histórico
-      const agendamentos: HistoricoDisparoInsert[] = agendamento.clienteIds.map((clienteId) => ({
+      const agendamentos: HistoricoDisparoInsert[] = clienteIds.map((clienteId) => ({
         empresa_id: agendamento.empresaId,
         cliente_id: clienteId,
         colaborador_id: usuarioLogadoId,
@@ -581,7 +602,7 @@ class BooksDisparoService {
           empresa_id: agendamento.empresaId,
           status: 'agendado',
           data_agendamento: agendamento.dataAgendamento.toISOString(),
-          clientes_count: agendamento.clienteIds.length,
+          clientes_count: clienteIds.length,
         },
         usuarioLogadoId
       );

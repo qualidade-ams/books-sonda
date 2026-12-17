@@ -13,7 +13,6 @@ import {
   Building2,
   CheckCircle,
   XCircle,
-  AlertCircle,
 } from 'lucide-react';
 import AdminLayout from '@/components/admin/LayoutAdmin';
 import { useAberturaPeloLink } from '@/hooks/useAberturaPeloLink';
@@ -213,7 +212,6 @@ const EmpresasClientes = () => {
     total: empresasArray.length,
     ativas: empresasArray.filter((e) => e.status === 'ativo').length,
     inativas: empresasArray.filter((e) => e.status === 'inativo').length,
-    suspensas: empresasArray.filter((e) => e.status === 'suspenso').length,
   };
 
   // Handlers para filtros
@@ -381,7 +379,7 @@ const EmpresasClientes = () => {
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
             <ProtectedAction screenKey="empresas_clientes" requiredLevel="view">
-              <EmpresaImportExportButtons empresas={empresasArray} soExportar />
+              <EmpresaImportExportButtons empresas={empresasArray} />
             </ProtectedAction>
           </div>
         </div>
@@ -398,7 +396,7 @@ const EmpresasClientes = () => {
         </Alert>
 
         {/* Estatísticas */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:gap-4">
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-2 mb-2">
@@ -426,16 +424,6 @@ const EmpresasClientes = () => {
                 <p className="text-sm text-red-600">Inativas</p>
               </div>
               <p className="text-2xl font-bold text-red-600">{stats.inativas}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-2 mb-2">
-                <AlertCircle className="h-4 w-4 text-orange-600" />
-                <p className="text-sm text-orange-600">Suspensas</p>
-              </div>
-              <p className="text-2xl font-bold text-orange-600">{stats.suspensas}</p>
             </CardContent>
           </Card>
         </div>

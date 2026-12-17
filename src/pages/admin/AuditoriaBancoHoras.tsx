@@ -1,9 +1,9 @@
 /**
  * Página de Auditoria do Banco de Horas
- * 
+ *
  * Exibe log completo de todas as ações realizadas no sistema de banco de horas,
  * com filtros avançados, paginação e opções de exportação.
- * 
+ *
  * Funcionalidades:
  * - Tabela com todas as ações (data, usuário, ação, descrição)
  * - Filtros por empresa, data, usuário e ação
@@ -11,15 +11,15 @@
  * - Paginação
  * - Exportação para CSV/PDF
  * - Visualização de detalhes da ação (dados_acao em JSON)
- * 
+ *
  * @module pages/admin/AuditoriaBancoHoras
  * @requirements 13.1-13.10
  */
 
 import { useState, useMemo } from 'react';
-import { 
-  FileText, 
-  Download, 
+import {
+  FileText,
+  Download,
   Filter,
   X,
   Search,
@@ -29,7 +29,7 @@ import {
   Calendar,
   User,
   Activity,
-  AlertCircle
+  AlertCircle,
 } from 'lucide-react';
 import AdminLayout from '@/components/admin/LayoutAdmin';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -66,7 +66,7 @@ import {
   formatarAcao,
   getCorAcao,
   type AuditLogFilters,
-  type PaginationOptions
+  type PaginationOptions,
 } from '@/hooks/useBancoHorasAuditLog';
 import { useEmpresas } from '@/hooks/useEmpresas';
 import { useToast } from '@/hooks/use-toast';
@@ -76,12 +76,12 @@ import { ptBR } from 'date-fns/locale';
 
 /**
  * Página AuditoriaBancoHoras
- * 
+ *
  * Implementa visualização completa do audit log com filtros, paginação e exportação.
  */
 export default function AuditoriaBancoHoras() {
   const { toast } = useToast();
-  
+
   // Estado de filtros
   const [showFilters, setShowFilters] = useState(false);
   const [filtros, setFiltros] = useState<AuditLogFilters>({
@@ -90,19 +90,19 @@ export default function AuditoriaBancoHoras() {
     dataFim: undefined,
     usuarioId: undefined,
     acao: undefined,
-    busca: ''
+    busca: '',
   });
-  
+
   // Estado de paginação
   const [pagination, setPagination] = useState<PaginationOptions>({
     page: 1,
-    pageSize: 50
+    pageSize: 50,
   });
-  
+
   // Estado de modal de detalhes
   const [logSelecionado, setLogSelecionado] = useState<BancoHorasAuditLog | null>(null);
   const [modalDetalhesAberto, setModalDetalhesAberto] = useState(false);
-  
+
   // Buscar dados
   const { empresas, isLoading: isLoadingEmpresas } = useEmpresas();
   const { data: acoesDisponiveis, isLoading: isLoadingAcoes } = useAcoesDisponiveis();
@@ -110,9 +110,9 @@ export default function AuditoriaBancoHoras() {
     data: auditData,
     isLoading: isLoadingAudit,
     isFetching: isFetchingAudit,
-    refetch: refetchAudit
+    refetch: refetchAudit,
   } = useBancoHorasAuditLog(filtros, pagination);
-  
+
   // Verificar se há filtros ativos
   const hasActiveFilters = useMemo(() => {
     return (
@@ -124,7 +124,7 @@ export default function AuditoriaBancoHoras() {
       (filtros.busca && filtros.busca.trim() !== '')
     );
   }, [filtros]);
-  
+
   // Limpar filtros
   const limparFiltros = () => {
     setFiltros({
@@ -133,30 +133,30 @@ export default function AuditoriaBancoHoras() {
       dataFim: undefined,
       usuarioId: undefined,
       acao: undefined,
-      busca: ''
+      busca: '',
     });
     setPagination({ page: 1, pageSize: 50 });
   };
-  
+
   // Handlers de paginação
   const handlePaginaAnterior = () => {
     if (pagination.page > 1) {
-      setPagination(prev => ({ ...prev, page: prev.page - 1 }));
+      setPagination((prev) => ({ ...prev, page: prev.page - 1 }));
     }
   };
-  
+
   const handleProximaPagina = () => {
     if (auditData && pagination.page < auditData.totalPages) {
-      setPagination(prev => ({ ...prev, page: prev.page + 1 }));
+      setPagination((prev) => ({ ...prev, page: prev.page + 1 }));
     }
   };
-  
+
   // Handler de visualização de detalhes
   const handleVisualizarDetalhes = (log: BancoHorasAuditLog) => {
     setLogSelecionado(log);
     setModalDetalhesAberto(true);
   };
-  
+
   // Handler de exportação
   const handleExportar = (formato: 'csv' | 'pdf') => {
     toast({
@@ -164,22 +164,22 @@ export default function AuditoriaBancoHoras() {
       description: `A exportação para ${formato.toUpperCase()} será implementada em breve.`,
     });
   };
-  
+
   // Formatar data
   const formatarData = (data: Date | string) => {
     const dataObj = typeof data === 'string' ? new Date(data) : data;
     return format(dataObj, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
   };
-  
+
   // Calcular índices de exibição
   const startIndex = auditData ? (pagination.page - 1) * pagination.pageSize + 1 : 0;
-  const endIndex = auditData 
+  const endIndex = auditData
     ? Math.min(pagination.page * pagination.pageSize, auditData.totalCount)
     : 0;
-  
+
   // Loading state
   const isLoading = isLoadingEmpresas || isLoadingAcoes || isLoadingAudit;
-  
+
   return (
     <AdminLayout>
       <div className="min-h-screen bg-bg-secondary">
@@ -301,7 +301,7 @@ export default function AuditoriaBancoHoras() {
                     <Filter className="h-4 w-4" />
                     <span>Filtros</span>
                   </Button>
-                  
+
                   {hasActiveFilters && (
                     <Button
                       variant="outline"
@@ -337,9 +337,11 @@ export default function AuditoriaBancoHoras() {
                     {/* Filtro Empresa */}
                     <div>
                       <div className="text-sm font-medium mb-2">Empresa</div>
-                      <Select 
-                        value={filtros.empresaId || 'all'} 
-                        onValueChange={(value) => setFiltros({ ...filtros, empresaId: value === 'all' ? undefined : value })}
+                      <Select
+                        value={filtros.empresaId || 'all'}
+                        onValueChange={(value) =>
+                          setFiltros({ ...filtros, empresaId: value === 'all' ? undefined : value })
+                        }
                       >
                         <SelectTrigger className="focus:ring-sonda-blue focus:border-sonda-blue">
                           <SelectValue placeholder="Todas as empresas" />
@@ -348,7 +350,7 @@ export default function AuditoriaBancoHoras() {
                           <SelectItem value="all">Todas as empresas</SelectItem>
                           {empresas?.map((empresa) => (
                             <SelectItem key={empresa.id} value={empresa.id}>
-                              {empresa.nome}
+                              {empresa.nome_abreviado || empresa.nome_completo}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -358,9 +360,11 @@ export default function AuditoriaBancoHoras() {
                     {/* Filtro Ação */}
                     <div>
                       <div className="text-sm font-medium mb-2">Ação</div>
-                      <Select 
-                        value={filtros.acao || 'all'} 
-                        onValueChange={(value) => setFiltros({ ...filtros, acao: value === 'all' ? undefined : value })}
+                      <Select
+                        value={filtros.acao || 'all'}
+                        onValueChange={(value) =>
+                          setFiltros({ ...filtros, acao: value === 'all' ? undefined : value })
+                        }
                       >
                         <SelectTrigger className="focus:ring-sonda-blue focus:border-sonda-blue">
                           <SelectValue placeholder="Todas as ações" />
@@ -384,10 +388,12 @@ export default function AuditoriaBancoHoras() {
                       <Input
                         type="date"
                         value={filtros.dataInicio ? format(filtros.dataInicio, 'yyyy-MM-dd') : ''}
-                        onChange={(e) => setFiltros({ 
-                          ...filtros, 
-                          dataInicio: e.target.value ? new Date(e.target.value) : undefined 
-                        })}
+                        onChange={(e) =>
+                          setFiltros({
+                            ...filtros,
+                            dataInicio: e.target.value ? new Date(e.target.value) : undefined,
+                          })
+                        }
                         className="focus:ring-sonda-blue focus:border-sonda-blue"
                       />
                     </div>
@@ -396,10 +402,12 @@ export default function AuditoriaBancoHoras() {
                       <Input
                         type="date"
                         value={filtros.dataFim ? format(filtros.dataFim, 'yyyy-MM-dd') : ''}
-                        onChange={(e) => setFiltros({ 
-                          ...filtros, 
-                          dataFim: e.target.value ? new Date(e.target.value) : undefined 
-                        })}
+                        onChange={(e) =>
+                          setFiltros({
+                            ...filtros,
+                            dataFim: e.target.value ? new Date(e.target.value) : undefined,
+                          })
+                        }
                         className="focus:ring-sonda-blue focus:border-sonda-blue"
                       />
                     </div>
@@ -420,14 +428,11 @@ export default function AuditoriaBancoHoras() {
                 <div className="flex justify-center items-center py-12">
                   <div className="text-center">
                     <AlertCircle className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-                    <p className="text-gray-500 mb-2 font-medium">
-                      Nenhum registro encontrado
-                    </p>
+                    <p className="text-gray-500 mb-2 font-medium">Nenhum registro encontrado</p>
                     <p className="text-sm text-gray-400">
-                      {hasActiveFilters 
+                      {hasActiveFilters
                         ? 'Tente ajustar os filtros para ver mais resultados'
-                        : 'Não há registros de auditoria disponíveis'
-                      }
+                        : 'Não há registros de auditoria disponíveis'}
                     </p>
                   </div>
                 </div>
@@ -440,7 +445,9 @@ export default function AuditoriaBancoHoras() {
                         <TableHead className="font-semibold text-gray-700">Ação</TableHead>
                         <TableHead className="font-semibold text-gray-700">Descrição</TableHead>
                         <TableHead className="font-semibold text-gray-700">Usuário</TableHead>
-                        <TableHead className="font-semibold text-gray-700 text-center w-24">Detalhes</TableHead>
+                        <TableHead className="font-semibold text-gray-700 text-center w-24">
+                          Detalhes
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -449,24 +456,20 @@ export default function AuditoriaBancoHoras() {
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <Calendar className="h-4 w-4 text-gray-500" />
-                              <span className="text-sm">
-                                {formatarData(log.created_at)}
-                              </span>
+                              <span className="text-sm">{formatarData(log.created_at)}</span>
                             </div>
                           </TableCell>
-                          
+
                           <TableCell>
                             <Badge className={`${getCorAcao(log.acao)} text-xs`}>
                               {formatarAcao(log.acao)}
                             </Badge>
                           </TableCell>
-                          
+
                           <TableCell>
-                            <span className="text-sm text-gray-700">
-                              {log.descricao || '-'}
-                            </span>
+                            <span className="text-sm text-gray-700">{log.descricao || '-'}</span>
                           </TableCell>
-                          
+
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <User className="h-4 w-4 text-gray-500" />
@@ -475,7 +478,7 @@ export default function AuditoriaBancoHoras() {
                               </span>
                             </div>
                           </TableCell>
-                          
+
                           <TableCell className="text-center">
                             <Button
                               variant="outline"
@@ -494,7 +497,8 @@ export default function AuditoriaBancoHoras() {
                   {/* Paginação */}
                   <div className="flex items-center justify-between px-2 py-4 border-t">
                     <div className="text-sm text-gray-500">
-                      Mostrando {startIndex} a {endIndex} de {auditData.totalCount.toLocaleString('pt-BR')} resultados
+                      Mostrando {startIndex} a {endIndex} de{' '}
+                      {auditData.totalCount.toLocaleString('pt-BR')} resultados
                     </div>
                     <div className="flex items-center space-x-2">
                       <Button
@@ -558,9 +562,7 @@ export default function AuditoriaBancoHoras() {
 
                 <div>
                   <div className="text-sm font-medium text-gray-700 mb-1">Descrição</div>
-                  <div className="text-sm text-gray-900">
-                    {logSelecionado.descricao || '-'}
-                  </div>
+                  <div className="text-sm text-gray-900">{logSelecionado.descricao || '-'}</div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

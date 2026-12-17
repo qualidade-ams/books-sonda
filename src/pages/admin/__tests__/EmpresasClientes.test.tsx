@@ -48,7 +48,7 @@ vi.mock('@/hooks/useEmpresas', () => ({
 }));
 vi.mock('@/hooks/useGrupos', () => ({ useGrupos: () => ({ grupos: [] }) }));
 vi.mock('@/hooks/useEmpresasStats', () => ({
-  useEmpresasStats: () => ({ data: { total: 1, ativas: 1, inativas: 0, suspensas: 0 } }),
+  useEmpresasStats: () => ({ data: { total: 1, ativas: 1, inativas: 0 } }),
 }));
 vi.mock('@/hooks/useBookTemplates', () => ({
   useBookTemplates: () => ({
@@ -94,6 +94,12 @@ describe('EmpresasClientes (tela atual, só consulta)', () => {
     expect(screen.queryAllByTitle('Excluir')).toHaveLength(0);
     expect(screen.getByRole('button', { name: /Exportar/ })).toBeInTheDocument();
     expect(screen.getAllByTitle('Visualizar').length).toBeGreaterThan(0);
+  });
+
+  it('sem o contador de suspensas: o status não existe mais (Fase 7, P5)', () => {
+    renderizar();
+    expect(screen.getByText('Inativas')).toBeInTheDocument();
+    expect(screen.queryByText('Suspensas')).not.toBeInTheDocument();
   });
 
   it('o link antigo ?editar=<id> abre a empresa na tela nova', () => {

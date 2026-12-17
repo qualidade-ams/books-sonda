@@ -21,7 +21,7 @@ interface ExportResult {
 function formatarData(data: string | null): string {
   if (!data) return '-';
   try {
-    return format(new Date(data), "dd/MM/yyyy HH:mm", { locale: ptBR });
+    return format(new Date(data), 'dd/MM/yyyy HH:mm', { locale: ptBR });
   } catch {
     return '-';
   }
@@ -32,10 +32,10 @@ function formatarData(data: string | null): string {
  */
 async function buscarEmpresasParaDePara(): Promise<Map<string, string>> {
   const empresasMap = new Map<string, string>();
-  
+
   try {
     const { data: empresas, error } = await supabase
-      .from('empresas_clientes')
+      .from('empresas')
       .select('nome_completo, nome_abreviado')
       .eq('status', 'ativo');
 
@@ -45,7 +45,7 @@ async function buscarEmpresasParaDePara(): Promise<Map<string, string>> {
     }
 
     if (empresas) {
-      empresas.forEach(empresa => {
+      empresas.forEach((empresa) => {
         if (empresa.nome_completo && empresa.nome_abreviado) {
           // Normalizar nome completo para comparação (uppercase e trim)
           const nomeNormalizado = empresa.nome_completo.toUpperCase().trim();
@@ -67,21 +67,21 @@ async function buscarEmpresasParaDePara(): Promise<Map<string, string>> {
  */
 function obterNomeAbreviado(nomeCompleto: string, empresasMap: Map<string, string>): string {
   if (!nomeCompleto) return '-';
-  
+
   const nomeNormalizado = nomeCompleto.toUpperCase().trim();
-  
+
   // Caso especial: SONDA INTERNO
   if (nomeNormalizado === 'SONDA INTERNO') {
     return 'SONDA INTERNO';
   }
-  
+
   const nomeAbreviado = empresasMap.get(nomeNormalizado);
-  
+
   if (nomeAbreviado) {
     console.log(`✅ De-para: "${nomeCompleto}" → "${nomeAbreviado}"`);
     return nomeAbreviado;
   }
-  
+
   console.log(`⚠️ Empresa não encontrada no cadastro: "${nomeCompleto}"`);
   return '-';
 }
@@ -96,7 +96,7 @@ export async function exportarPesquisasExcel(
   try {
     // Buscar empresas para fazer de-para
     const empresasMap = await buscarEmpresasParaDePara();
-    
+
     // Criar workbook
     const wb = XLSX.utils.book_new();
 
@@ -121,38 +121,35 @@ export async function exportarPesquisasExcel(
     ];
 
     const wsResumo = XLSX.utils.aoa_to_sheet(resumoData);
-    
+
     // Larguras das colunas
-    wsResumo['!cols'] = [
-      { wch: 30 },
-      { wch: 15 }
-    ];
+    wsResumo['!cols'] = [{ wch: 30 }, { wch: 15 }];
 
     XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo');
 
     // Aba 2: Dados Completos
-    const dadosExport = pesquisas.map(p => ({
-      'Origem': p.origem === 'sql_server' ? 'SQL Server' : 'Manual',
-      'Empresa': p.empresa,
+    const dadosExport = pesquisas.map((p) => ({
+      Origem: p.origem === 'sql_server' ? 'SQL Server' : 'Manual',
+      Empresa: p.empresa,
       'Nome Abreviado': obterNomeAbreviado(p.empresa, empresasMap),
-      'Cliente': p.cliente,
-      'Categoria': p.categoria || '-',
-      'Grupo': p.grupo || '-',
-      'Prestador': p.prestador || '-',
+      Cliente: p.cliente,
+      Categoria: p.categoria || '-',
+      Grupo: p.grupo || '-',
+      Prestador: p.prestador || '-',
       'Tipo Caso': p.tipo_caso || '-',
       'Nº Caso': p.nro_caso || '-',
       'Ano Abertura': p.ano_abertura || '-',
       'Mês Abertura': p.mes_abertura || '-',
       'Data Resposta': formatarData(p.data_resposta),
-      'Resposta': p.resposta || '-',
-      'Comentário': p.comentario_pesquisa || '-',
-      'Observação': p.observacao || '-',
-      'Autor': p.autor_nome || '-',
+      Resposta: p.resposta || '-',
+      Comentário: p.comentario_pesquisa || '-',
+      Observação: p.observacao || '-',
+      Autor: p.autor_nome || '-',
       'Data Criação': formatarData(p.created_at),
     }));
 
     const wsDados = XLSX.utils.json_to_sheet(dadosExport);
-    
+
     // Larguras das colunas
     wsDados['!cols'] = [
       { wch: 12 }, // Origem
@@ -183,13 +180,13 @@ export async function exportarPesquisasExcel(
 
     return {
       success: true,
-      message: `Arquivo Excel exportado com sucesso: ${filename}`
+      message: `Arquivo Excel exportado com sucesso: ${filename}`,
     };
   } catch (error) {
     console.error('Erro ao exportar Excel:', error);
     return {
       success: false,
-      error: 'Erro ao gerar arquivo Excel'
+      error: 'Erro ao gerar arquivo Excel',
     };
   }
 }
@@ -204,7 +201,7 @@ export async function exportarPesquisasPDF(
   try {
     // Buscar empresas para fazer de-para
     const empresasMap = await buscarEmpresasParaDePara();
-    
+
     const doc = new jsPDF('portrait', 'mm', 'a4');
     const corAzulSonda = '#2563eb';
     let yPos = 20;
@@ -212,41 +209,46 @@ export async function exportarPesquisasPDF(
     // Cabeçalho
     doc.setFillColor(corAzulSonda);
     doc.rect(0, 0, 210, 30, 'F');
-    
+
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
     doc.text('Pesquisas de Satisfação', 105, 15, { align: 'center' });
-    
+
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Gerado em: ${format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`, 105, 22, { align: 'center' });
+    doc.text(
+      `Gerado em: ${format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`,
+      105,
+      22,
+      { align: 'center' }
+    );
 
     yPos = 40;
 
     // Card de Resumo Estatístico (estilo similar ao da imagem)
     const cardResumoHeight = 35;
-    
+
     // Borda azul do card de resumo
     doc.setDrawColor(37, 99, 235); // Azul Sonda
     doc.setLineWidth(1.5);
     doc.rect(15, yPos, 180, cardResumoHeight);
-    
+
     // Fundo cinza claro
     doc.setFillColor(240, 248, 255); // Azul muito claro
     doc.rect(15.5, yPos + 0.5, 179, cardResumoHeight - 1, 'F');
-    
+
     // Título do resumo
     doc.setTextColor(0, 0, 0);
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
     doc.text('RESUMO ESTATÍSTICO - PESQUISAS DE SATISFAÇÃO', 20, yPos + 8);
-    
+
     // Estatísticas em linhas
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(80, 80, 80);
-    
+
     let resumoY = yPos + 14;
     doc.text(`Total de pesquisas: ${estatisticas.total}`, 20, resumoY);
     resumoY += 4;
@@ -257,13 +259,13 @@ export async function exportarPesquisasPDF(
     doc.text(`Origem SQL Server: ${estatisticas.sql_server}`, 20, resumoY);
     resumoY += 4;
     doc.text(`Origem Manual: ${estatisticas.manuais}`, 20, resumoY);
-    
+
     // Valor total destacado em azul (canto direito)
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(37, 99, 235); // Azul Sonda
     doc.text(`TOTAL: ${estatisticas.total}`, 185, yPos + 25, { align: 'right' });
-    
+
     yPos += cardResumoHeight + 10;
 
     // Título da seção de pesquisas
@@ -271,7 +273,7 @@ export async function exportarPesquisasPDF(
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
     doc.text('PESQUISAS DE SATISFAÇÃO', 20, yPos);
-    
+
     yPos += 10;
 
     // Renderizar cada pesquisa como card
@@ -284,15 +286,15 @@ export async function exportarPesquisasPDF(
 
       // Card da pesquisa (estilo similar ao da imagem)
       const cardHeight = 50;
-      
+
       // Borda lateral azul (mais larga)
       doc.setFillColor(37, 99, 235); // Azul Sonda
       doc.rect(15, yPos, 6, cardHeight, 'F');
-      
+
       // Fundo cinza claro do card
       doc.setFillColor(248, 250, 252);
       doc.rect(21, yPos, 174, cardHeight, 'F');
-      
+
       // Borda sutil do card
       doc.setDrawColor(220, 220, 220);
       doc.setLineWidth(0.5);
@@ -305,14 +307,17 @@ export async function exportarPesquisasPDF(
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(0, 0, 0);
       // Se for manual e não tiver nro_caso, exibir "-" em vez do ID
-      const idPesquisa = pesquisa.nro_caso || (pesquisa.origem === 'manual' ? '-' : `PS-${pesquisa.id.substring(0, 8)}`);
+      const idPesquisa =
+        pesquisa.nro_caso ||
+        (pesquisa.origem === 'manual' ? '-' : `PS-${pesquisa.id.substring(0, 8)}`);
       doc.text(idPesquisa, 25, cardY);
-      
+
       // Tipo no canto direito (estilo "Banco de Horas")
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(37, 99, 235); // Azul Sonda
-      const tipoPesquisa = pesquisa.origem === 'sql_server' ? 'Pesquisa Automática' : 'Pesquisa Manual';
+      const tipoPesquisa =
+        pesquisa.origem === 'sql_server' ? 'Pesquisa Automática' : 'Pesquisa Manual';
       doc.text(tipoPesquisa, 185, cardY, { align: 'right' });
 
       cardY += 6;
@@ -322,7 +327,7 @@ export async function exportarPesquisasPDF(
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(100, 100, 100);
       doc.text(`Cliente: ${pesquisa.cliente}`, 25, cardY);
-      
+
       if (pesquisa.resposta) {
         doc.text(`Resposta: ${pesquisa.resposta}`, 120, cardY);
       }
@@ -347,9 +352,10 @@ export async function exportarPesquisasPDF(
       // Linha 5: Comentário (truncado)
       if (pesquisa.comentario_pesquisa) {
         // Truncar comentário para caber no card (máximo 80 caracteres para evitar sobreposição)
-        const comentario = pesquisa.comentario_pesquisa.length > 80 
-          ? pesquisa.comentario_pesquisa.substring(0, 80) + '...'
-          : pesquisa.comentario_pesquisa;
+        const comentario =
+          pesquisa.comentario_pesquisa.length > 80
+            ? pesquisa.comentario_pesquisa.substring(0, 80) + '...'
+            : pesquisa.comentario_pesquisa;
         doc.setFontSize(8);
         doc.setTextColor(80, 80, 80);
         // Usar splitTextToSize para quebrar linha se necessário
@@ -385,12 +391,7 @@ export async function exportarPesquisasPDF(
       doc.setPage(i);
       doc.setFontSize(8);
       doc.setTextColor(150, 150, 150);
-      doc.text(
-        `Página ${i} de ${totalPages}`,
-        105,
-        290,
-        { align: 'center' }
-      );
+      doc.text(`Página ${i} de ${totalPages}`, 105, 290, { align: 'center' });
     }
 
     // Salvar
@@ -400,13 +401,13 @@ export async function exportarPesquisasPDF(
 
     return {
       success: true,
-      message: `Arquivo PDF exportado com sucesso: ${filename}`
+      message: `Arquivo PDF exportado com sucesso: ${filename}`,
     };
   } catch (error) {
     console.error('Erro ao exportar PDF:', error);
     return {
       success: false,
-      error: 'Erro ao gerar arquivo PDF'
+      error: 'Erro ao gerar arquivo PDF',
     };
   }
 }
