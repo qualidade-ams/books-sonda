@@ -42,6 +42,7 @@ const CADASTRO: CadastroEmpresa = {
   vigenciaFim: null,
   tipoCobranca: 'banco_horas',
   taxaGallery: false,
+  taxaFiscal: false,
   tipoBook: 'nao_tem_book',
   templatePadrao: null,
   linkSharepoint: null,
@@ -92,6 +93,7 @@ const ALFA = empresa(
     vigenciaFim: '2027-12-31',
     tipoCobranca: 'ticket',
     taxaGallery: true,
+    taxaFiscal: true,
     tipoBook: 'qualidade',
     templatePadrao: 'portugues',
     linkSharepoint: 'https://exemplo.sharepoint.com/alfa',
@@ -141,6 +143,7 @@ describe('exportacaoEmpresas', () => {
       'empresasCadastro.exportar.colunas.ams',
       'empresasCadastro.exportar.colunas.projeto',
       'empresasCadastro.exportar.colunas.taxaGallery',
+      'empresasCadastro.exportar.colunas.taxaFiscal',
       'empresasCadastro.exportar.colunas.cs',
       'empresasCadastro.exportar.colunas.comercial',
       'empresasCadastro.exportar.colunas.tm',
@@ -168,6 +171,7 @@ describe('exportacaoEmpresas', () => {
       'COMEX, FISCAIS',
       'COMEX',
       'FISCAIS: Implantação',
+      SIM,
       SIM,
       'cs.alfa@sonda.com',
       'comercial@sonda.com',
@@ -279,6 +283,7 @@ describe('conferirEmpresas', () => {
         cs: 'sem-arroba',
         vigenciaInicio: '31/02/2026',
         taxaGallery: 'talvez',
+        taxaFiscal: 'talvez',
         tipoCobranca: 'Mensal',
         template: 'Espanhol',
         sharepoint: 'pasta/cliente',
@@ -297,6 +302,7 @@ describe('conferirEmpresas', () => {
       e('email', { coluna: 'empresasCadastro.exportar.colunas.cs' }),
       e('data', { coluna: 'empresasCadastro.exportar.colunas.vigenciaInicio' }),
       e('simNao', { coluna: 'empresasCadastro.exportar.colunas.taxaGallery' }),
+      e('simNao', { coluna: 'empresasCadastro.exportar.colunas.taxaFiscal' }),
       e('opcao', { coluna: 'empresasCadastro.book.tipoCobranca', valor: 'Mensal' }),
       e('opcao', { coluna: 'empresasCadastro.book.templatePadrao', valor: 'Espanhol' }),
       e('link'),
@@ -309,7 +315,7 @@ describe('conferirEmpresas', () => {
   });
 
   it('soluções: cancelar só pela tela; AMS e projeto só de solução da linha', () => {
-    const [cancela, foraDaLista, semJustificativa, gallery] = conferir(
+    const [cancela, foraDaLista, semJustificativa, gallery, fiscal, semTaxa] = conferir(
       linha({ id: 'alfa', abreviado: 'ALFA', completo: 'ALFA LTDA', solucoes: 'COMEX' }),
       linha({ id: 'beta', abreviado: 'BETA', completo: 'BETA LTDA', ams: 'FISCAIS' }, 3),
       linha(
@@ -325,7 +331,12 @@ describe('conferirEmpresas', () => {
           taxaGallery: 'Sim',
         },
         5
-      )
+      ),
+      linha(
+        { abreviado: 'N3', completo: 'N3 SA', cs: 'a@b.com', solucoes: 'COMEX', taxaFiscal: 'Sim' },
+        6
+      ),
+      linha({ abreviado: 'N4', completo: 'N4 SA', cs: 'a@b.com', solucoes: 'FISCAIS' }, 7)
     );
     const e = (chave: string, valores?: Record<string, unknown>) =>
       t(`empresasCadastro.importar.erros.${chave}`, valores);
@@ -333,6 +344,8 @@ describe('conferirEmpresas', () => {
     expect(foraDaLista.erros).toEqual([e('foraDasSolucoes', { codigo: 'FISCAIS' })]);
     expect(semJustificativa.erros).toEqual([e('projetoSemJustificativa', { codigo: 'COMEX' })]);
     expect(gallery.erros).toEqual([e('gallerySemFiscais')]);
+    expect(fiscal.erros).toEqual([e('fiscalSemFiscais')]);
+    expect(semTaxa.erros).toEqual([e('fiscaisSemTaxa')]);
   });
 
   it('Book com tipo precisa de template e link quando a linha mexe no Book', () => {
@@ -358,6 +371,7 @@ describe('empresasImportadas', () => {
         ams: 'COMEX',
         projeto: 'FISCAIS: Migração · COMEX: Upgrade',
         taxaGallery: 'sim',
+        taxaFiscal: 'não',
         cs: 'CS.BETA@sonda.com',
         tm: 'tm@sonda.com',
         vigenciaInicio: '2026-03-01',

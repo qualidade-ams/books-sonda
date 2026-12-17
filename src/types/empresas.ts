@@ -90,6 +90,8 @@ export interface CadastroEmpresa {
   vigenciaFim: string | null;
   tipoCobranca: TipoCobranca;
   taxaGallery: boolean;
+  /** Solução FISCAIS com taxa FISCAL (e-docs): produto FISCAL */
+  taxaFiscal: boolean;
   tipoBook: BookEmpresa['tipoBook'];
   templatePadrao: string | null;
   linkSharepoint: string | null;
@@ -199,6 +201,8 @@ export interface EmpresaDetalhe extends Autoria {
   idAranda: string | null;
   tipoCobranca: TipoCobranca;
   taxaGallery: boolean;
+  /** Solução FISCAIS com taxa FISCAL (e-docs): produto FISCAL */
+  taxaFiscal: boolean;
   /** Justificativa do status (inativação) */
   descricaoStatus: string | null;
   /** Soluções contratadas hoje (período aberto) */
@@ -240,8 +244,10 @@ export interface DadosEmpresaInput {
   vigenciaFim?: string | null;
   observacao?: string | null;
   tipoCobranca?: TipoCobranca;
-  /** Solução FISCAIS com taxa GALLERY (produto GALLERY no cadastro atual, até a Fase 7) */
+  /** Solução FISCAIS com taxa GALLERY (produto GALLERY) */
   taxaGallery?: boolean;
+  /** Solução FISCAIS com taxa FISCAL (e-docs, produto FISCAL); a FISCAIS precisa de uma das duas */
+  taxaFiscal?: boolean;
   tipoBook?: BookEmpresa['tipoBook'];
   templatePadrao?: string | null;
   linkSharepoint?: string | null;

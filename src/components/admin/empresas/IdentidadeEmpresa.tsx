@@ -124,6 +124,11 @@ export function IdentidadeEmpresa({
                       ) : (
                         <span className="text-xs text-ds-fg-muted">{r('semAms')}</span>
                       )}
+                      {s.codigo === 'FISCAIS' && empresa.taxaFiscal && (
+                        <span className="rounded-full border border-ds-border px-1.5 text-[11px] text-ds-fg-secondary">
+                          {r('taxaFiscal')}
+                        </span>
+                      )}
                       {s.codigo === 'FISCAIS' && empresa.taxaGallery && (
                         <span className="rounded-full border border-ds-border px-1.5 text-[11px] text-ds-fg-secondary">
                           {r('taxaGallery')}
