@@ -47,8 +47,13 @@ export type AnexoTemporario = {
   updated_at: string;
 };
 
-export type AnexoTemporarioInsert = Omit<AnexoTemporario, 'id' | 'created_at' | 'updated_at' | 'data_upload' | 'data_expiracao'>;
-export type AnexoTemporarioUpdate = Partial<Omit<AnexoTemporario, 'id' | 'created_at' | 'updated_at'>>;
+export type AnexoTemporarioInsert = Omit<
+  AnexoTemporario,
+  'id' | 'created_at' | 'updated_at' | 'data_upload' | 'data_expiracao'
+>;
+export type AnexoTemporarioUpdate = Partial<
+  Omit<AnexoTemporario, 'id' | 'created_at' | 'updated_at'>
+>;
 
 // Enums
 export type StatusEmpresa = 'ativo' | 'inativo' | 'suspenso';
@@ -84,7 +89,7 @@ export interface EmpresaFormData {
   bookPersonalizado?: boolean;
   anexo?: boolean;
   observacao?: string;
-  
+
   // NOVO: Parâmetros de Banco de Horas
   tipo_contrato?: 'horas' | 'tickets' | 'ambos';
   periodo_apuracao?: number;
@@ -216,49 +221,48 @@ export interface SelectOption {
 export const PRODUTOS_OPTIONS: SelectOption[] = [
   { value: 'COMEX', label: 'Comex' },
   { value: 'FISCAL', label: 'Fiscal' },
-  { value: 'GALLERY', label: 'Gallery' }
+  { value: 'GALLERY', label: 'Gallery' },
 ];
 
 export const STATUS_EMPRESA_OPTIONS: SelectOption[] = [
   { value: 'ativo', label: 'Ativo' },
   { value: 'inativo', label: 'Inativo' },
-  { value: 'suspenso', label: 'Suspenso' }
 ];
 
 export const STATUS_CLIENTE_OPTIONS: SelectOption[] = [
   { value: 'ativo', label: 'Ativo' },
-  { value: 'inativo', label: 'Inativo' }
+  { value: 'inativo', label: 'Inativo' },
 ];
 
 export const TEMPLATE_PADRAO_OPTIONS: SelectOption[] = [
   { value: 'portugues', label: 'Português' },
-  { value: 'ingles', label: 'Inglês' }
+  { value: 'ingles', label: 'Inglês' },
 ];
 
 export const STATUS_DISPARO_OPTIONS: SelectOption[] = [
   { value: 'enviado', label: 'Enviado' },
   { value: 'falhou', label: 'Falhou' },
   { value: 'agendado', label: 'Agendado' },
-  { value: 'cancelado', label: 'Cancelado' }
+  { value: 'cancelado', label: 'Cancelado' },
 ];
 
 export const STATUS_CONTROLE_MENSAL_OPTIONS: SelectOption[] = [
   { value: 'pendente', label: 'Pendente' },
   { value: 'enviado', label: 'Enviado' },
   { value: 'falhou', label: 'Falhou' },
-  { value: 'agendado', label: 'Agendado' }
+  { value: 'agendado', label: 'Agendado' },
 ];
 
 export const TIPO_BOOK_OPTIONS: SelectOption[] = [
   { value: 'nao_tem_book', label: 'Não tem Book' },
   { value: 'outros', label: 'Outros' },
-  { value: 'qualidade', label: 'Qualidade' }
+  { value: 'qualidade', label: 'Qualidade' },
 ];
 
 export const TIPO_COBRANCA_OPTIONS: SelectOption[] = [
   { value: 'banco_horas', label: 'Banco de Horas' },
   { value: 'ticket', label: 'Ticket' },
-  { value: 'outros', label: 'Outros' }
+  { value: 'outros', label: 'Outros' },
 ];
 
 // Interfaces para sistema de disparos

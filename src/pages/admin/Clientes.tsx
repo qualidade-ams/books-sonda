@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { Plus, Users, AlertCircle, ChevronLeft, ChevronRight, UserCheck, UserX, Star } from 'lucide-react';
+import {
+  Plus,
+  Users,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  UserCheck,
+  UserX,
+  Star,
+} from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import AdminLayout from '@/components/admin/LayoutAdmin';
 import { Button } from '@/components/ui/button';
@@ -27,14 +36,20 @@ import { useClientes } from '@/hooks/useClientes';
 import { useEmpresas } from '@/hooks/useEmpresas';
 import ProtectedAction from '@/components/auth/ProtectedAction';
 import { useVirtualPagination } from '@/utils/requerimentosPerformance';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { 
-  ClienteCompleto, 
-  ClienteFormData, 
-  ClienteFiltros, 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import type {
+  ClienteCompleto,
+  ClienteFormData,
+  ClienteFiltros,
   ClienteStatus,
   FinalidadeEnvio,
-  EmpresaClienteCompleta 
+  EmpresaClienteCompleta,
 } from '@/types/clientBooksTypes';
 
 const Clientes: React.FC = () => {
@@ -43,7 +58,7 @@ const Clientes: React.FC = () => {
   const [modalVisualizacao, setModalVisualizacao] = useState(false);
   const [clienteEditando, setClienteEditando] = useState<ClienteCompleto | null>(null);
   const [clienteExcluindo, setClienteExcluindo] = useState<ClienteCompleto | null>(null);
-  
+
   // Estados de paginação
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(25);
@@ -63,14 +78,14 @@ const Clientes: React.FC = () => {
     isDeletando,
   } = useClientes();
 
-  const { empresas, isLoading: isLoadingEmpresas } = useEmpresas({ status: ['ativo', 'inativo', 'suspenso'] });
+  const { empresas, isLoading: isLoadingEmpresas } = useEmpresas({ status: ['ativo', 'inativo'] });
   const { toast } = useToast();
 
   // Garantir que empresas é sempre um array válido e converter para o tipo correto
-  const empresasArray = Array.isArray(empresas) 
-    ? empresas as unknown as EmpresaClienteCompleta[]
+  const empresasArray = Array.isArray(empresas)
+    ? (empresas as unknown as EmpresaClienteCompleta[])
     : [];
-  
+
   // Paginação
   const paginatedData = useVirtualPagination(clientes, itemsPerPage, currentPage);
 
@@ -107,11 +122,12 @@ const Clientes: React.FC = () => {
     } catch (error: any) {
       console.error('Erro ao excluir cliente:', error);
       const mensagem = error?.message || 'Erro desconhecido ao excluir cliente';
-      
+
       // Mapear mensagens de erro para mensagens amigáveis
       let descricao = mensagem;
       if (mensagem.includes('histórico de disparos')) {
-        descricao = 'Este cliente possui histórico de envios de e-mail e não pode ser excluído. Considere inativá-lo em vez de excluir.';
+        descricao =
+          'Este cliente possui histórico de envios de e-mail e não pode ser excluído. Considere inativá-lo em vez de excluir.';
       }
 
       toast({
@@ -145,7 +161,7 @@ const Clientes: React.FC = () => {
   const handleImportClientes = async (clientes: ClienteFormData[]) => {
     const resultados = [];
     const erros = [];
-    
+
     for (const cliente of clientes) {
       try {
         const resultado = await criarCliente(cliente);
@@ -154,16 +170,16 @@ const Clientes: React.FC = () => {
         console.error('Erro ao importar cliente:', cliente.nomeCompleto, error);
         erros.push({
           cliente: cliente.nomeCompleto,
-          erro: error instanceof Error ? error.message : 'Erro desconhecido'
+          erro: error instanceof Error ? error.message : 'Erro desconhecido',
         });
       }
     }
-    
+
     // Se houver erros, incluir na resposta mas não interromper o processo
     if (erros.length > 0) {
       console.warn('Erros na importação de clientes:', erros);
     }
-    
+
     return resultados;
   };
 
@@ -180,23 +196,23 @@ const Clientes: React.FC = () => {
   // Calcular estatísticas dos clientes
   const stats = {
     total: clientes.length,
-    ativos: clientes.filter(c => c.status === 'ativo').length,
-    inativos: clientes.filter(c => c.status === 'inativo').length,
-    principais: clientes.filter(c => c.principal_contato).length,
+    ativos: clientes.filter((c) => c.status === 'ativo').length,
+    inativos: clientes.filter((c) => c.status === 'inativo').length,
+    principais: clientes.filter((c) => c.principal_contato).length,
   };
 
   // Preparar dados iniciais do formulário
   const dadosIniciais = clienteEditando
     ? {
-      nomeCompleto: clienteEditando.nome_completo || '',
-      email: clienteEditando.email || '',
-      funcao: clienteEditando.funcao || '',
-      empresaId: clienteEditando.empresa_id || '',
-      status: (clienteEditando.status as ClienteStatus) || 'ativo',
-      descricaoStatus: clienteEditando.descricao_status || '',
-      principalContato: clienteEditando.principal_contato || false,
-      finalidadeEnvio: (clienteEditando.finalidade_envio as FinalidadeEnvio) || 'book',
-    }
+        nomeCompleto: clienteEditando.nome_completo || '',
+        email: clienteEditando.email || '',
+        funcao: clienteEditando.funcao || '',
+        empresaId: clienteEditando.empresa_id || '',
+        status: (clienteEditando.status as ClienteStatus) || 'ativo',
+        descricaoStatus: clienteEditando.descricao_status || '',
+        principalContato: clienteEditando.principal_contato || false,
+        finalidadeEnvio: (clienteEditando.finalidade_envio as FinalidadeEnvio) || 'book',
+      }
     : undefined;
 
   if (error) {
@@ -213,9 +229,7 @@ const Clientes: React.FC = () => {
                 <p className="text-gray-600 mb-4">
                   Ocorreu um erro ao carregar os dados. Tente novamente.
                 </p>
-                <Button onClick={() => window.location.reload()}>
-                  Tentar Novamente
-                </Button>
+                <Button onClick={() => window.location.reload()}>Tentar Novamente</Button>
               </div>
             </CardContent>
           </Card>
@@ -234,16 +248,16 @@ const Clientes: React.FC = () => {
               Gerenciamento de Clientes
             </h1>
             <p className="text-gray-600 dark:text-gray-400">
-                Cadastre e gerencie clientes relacionados a empresas
+              Cadastre e gerencie clientes relacionados a empresas
             </p>
           </div>
           <div className="flex gap-2">
-            <ClientImportExportButtons 
+            <ClientImportExportButtons
               empresas={empresasArray}
               clientes={clientes}
               onImportClientes={handleImportClientes}
               showClientes={true}
-            />         
+            />
             <ProtectedAction screenKey="clientes" requiredLevel="edit">
               <Button
                 onClick={handleNovoCliente}
@@ -270,7 +284,7 @@ const Clientes: React.FC = () => {
               <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.total}</p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-2 mb-2">
@@ -280,7 +294,7 @@ const Clientes: React.FC = () => {
               <p className="text-2xl font-bold text-blue-600">{stats.ativos}</p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-2 mb-2">
@@ -290,7 +304,7 @@ const Clientes: React.FC = () => {
               <p className="text-2xl font-bold text-gray-600">{stats.inativos}</p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-2 mb-2">
@@ -345,7 +359,7 @@ const Clientes: React.FC = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                      onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                       disabled={!paginatedData.hasPrevPage}
                       aria-label="Página anterior"
                     >
@@ -357,7 +371,9 @@ const Clientes: React.FC = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setCurrentPage(prev => Math.min(paginatedData.totalPages, prev + 1))}
+                      onClick={() =>
+                        setCurrentPage((prev) => Math.min(paginatedData.totalPages, prev + 1))
+                      }
                       disabled={!paginatedData.hasNextPage}
                       aria-label="Próxima página"
                     >
@@ -368,7 +384,8 @@ const Clientes: React.FC = () => {
 
                 {/* Contador de registros */}
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  {paginatedData.startIndex}-{paginatedData.endIndex} de {paginatedData.totalItems} clientes
+                  {paginatedData.startIndex}-{paginatedData.endIndex} de {paginatedData.totalItems}{' '}
+                  clientes
                 </div>
               </div>
             ) : undefined
@@ -379,9 +396,7 @@ const Clientes: React.FC = () => {
         <Dialog open={modalAberto} onOpenChange={setModalAberto}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>
-                {clienteEditando ? 'Editar Cliente' : 'Novo Cliente'}
-              </DialogTitle>
+              <DialogTitle>{clienteEditando ? 'Editar Cliente' : 'Novo Cliente'}</DialogTitle>
               <DialogDescription>
                 {clienteEditando
                   ? 'Atualize as informações do cliente'
@@ -405,9 +420,7 @@ const Clientes: React.FC = () => {
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Visualizar Cliente</DialogTitle>
-              <DialogDescription>
-                Informações detalhadas do cliente
-              </DialogDescription>
+              <DialogDescription>Informações detalhadas do cliente</DialogDescription>
             </DialogHeader>
 
             {clienteEditando && (
@@ -427,10 +440,7 @@ const Clientes: React.FC = () => {
         </Dialog>
 
         {/* Dialog de Confirmação de Exclusão */}
-        <AlertDialog
-          open={!!clienteExcluindo}
-          onOpenChange={() => setClienteExcluindo(null)}
-        >
+        <AlertDialog open={!!clienteExcluindo} onOpenChange={() => setClienteExcluindo(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Confirmar Exclusão</AlertDialogTitle>
@@ -439,18 +449,15 @@ const Clientes: React.FC = () => {
                 <strong>{clienteExcluindo?.nome_completo}</strong>?
                 <br />
                 <br />
-                Esta ação não pode ser desfeita. O cliente será removido permanentemente
-                do sistema.
+                Esta ação não pode ser desfeita. O cliente será removido permanentemente do sistema.
                 <br />
                 <br />
-                <strong>Nota:</strong> Clientes com histórico de disparos de e-mail não
-                podem ser excluídos.
+                <strong>Nota:</strong> Clientes com histórico de disparos de e-mail não podem ser
+                excluídos.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={isDeletando}>
-                Cancelar
-              </AlertDialogCancel>
+              <AlertDialogCancel disabled={isDeletando}>Cancelar</AlertDialogCancel>
               <AlertDialogAction
                 onClick={handleConfirmarExclusao}
                 disabled={isDeletando}

@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  History, 
-  Filter, 
-  Download, 
-  Calendar, 
-  Search, 
+import {
+  History,
+  Filter,
+  Download,
+  Calendar,
+  Search,
   BarChart3,
   TrendingUp,
   Users,
@@ -19,7 +19,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Copy
+  Copy,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import AdminLayout from '@/components/admin/LayoutAdmin';
@@ -33,17 +33,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
@@ -70,7 +61,7 @@ import type {
   RelatorioDetalhado,
   ExportacaoConfig,
   StatusDisparo,
-  EmpresaClienteCompleta
+  EmpresaClienteCompleta,
 } from '@/types/clientBooks';
 
 const HistoricoBooks = () => {
@@ -79,27 +70,37 @@ const HistoricoBooks = () => {
 
   // Nomes dos meses via i18n
   const monthKeys = [
-    'january', 'february', 'march', 'april', 'may', 'june',
-    'july', 'august', 'september', 'october', 'november', 'december'
+    'january',
+    'february',
+    'march',
+    'april',
+    'may',
+    'june',
+    'july',
+    'august',
+    'september',
+    'october',
+    'november',
+    'december',
   ];
   const getMonthName = (monthIndex: number) => t(`monthPicker.months.${monthKeys[monthIndex]}`);
-  
+
   // Estados para filtros
   const currentDate = new Date();
   const mesAtual = currentDate.getMonth() + 1; // 1-12
   const anoAtual = currentDate.getFullYear();
-  
+
   const [filtros, setFiltros] = useState<FiltrosAvancados>({
     mes: mesAtual, // ✅ Mês atual por padrão
     ano: anoAtual, // ✅ Ano atual por padrão
     incluirInativos: true,
     apenasComFalhas: false,
-    apenasComSucesso: false
+    apenasComSucesso: false,
   });
-  
+
   // Estado para rastrear se o período foi alterado pelo usuário
   const [periodoAlterado, setPeriodoAlterado] = useState(false);
-  
+
   // Estados para modais
   const [showDetalhesModal, setShowDetalhesModal] = useState(false);
   const [itemSelecionado, setItemSelecionado] = useState<HistoricoDisparoCompleto | null>(null);
@@ -108,7 +109,7 @@ const HistoricoBooks = () => {
   const [termoBusca, setTermoBusca] = useState('');
   const [abaSelecionada, setAbaSelecionada] = useState('historico');
   const [filtrosExpandidos, setFiltrosExpandidos] = useState(false);
-  
+
   // Estados para paginação
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(25);
@@ -124,22 +125,25 @@ const HistoricoBooks = () => {
     isExportando,
     buscarHistorico,
     gerarRelatorio,
-    refetch
+    refetch,
   } = useHistorico(filtros);
 
-  const { empresas } = useEmpresas({ status: ['ativo', 'inativo', 'suspenso'] }) as { empresas: EmpresaClienteCompleta[] };
+  const { empresas } = useEmpresas({ status: ['ativo', 'inativo'] }) as {
+    empresas: EmpresaClienteCompleta[];
+  };
   const { clientes } = useClientes({});
 
   // Dados filtrados para busca
   const historicoFiltrado = useMemo(() => {
     if (!termoBusca) return historico;
-    
+
     const termo = termoBusca.toLowerCase();
-    return historico.filter(item => 
-      item.empresas_clientes?.nome_completo?.toLowerCase().includes(termo) ||
-      item.clientes?.nome_completo?.toLowerCase().includes(termo) ||
-      item.clientes?.email?.toLowerCase().includes(termo) ||
-      item.assunto?.toLowerCase().includes(termo)
+    return historico.filter(
+      (item) =>
+        item.empresas_clientes?.nome_completo?.toLowerCase().includes(termo) ||
+        item.clientes?.nome_completo?.toLowerCase().includes(termo) ||
+        item.clientes?.email?.toLowerCase().includes(termo) ||
+        item.assunto?.toLowerCase().includes(termo)
     );
   }, [historico, termoBusca]);
 
@@ -154,33 +158,33 @@ const HistoricoBooks = () => {
   // Função auxiliar para extrair número de clientes do e-mail consolidado
   const extrairNumeroClientesConsolidado = (erroDetalhes: string | null): number => {
     if (!erroDetalhes) return 0;
-    
+
     // Padrão: "E-mail consolidado enviado para X clientes"
     const match = erroDetalhes.match(/E-mail consolidado (?:enviado para|para) (\d+) clientes/i);
     if (match && match[1]) {
       return parseInt(match[1], 10);
     }
-    
+
     return 0;
   };
 
   // Estatísticas do histórico atual
   const statsHistorico = useMemo(() => {
     const total = historicoFiltrado.length;
-    const enviados = historicoFiltrado.filter(h => h.status === 'enviado').length;
-    const falhas = historicoFiltrado.filter(h => h.status === 'falhou').length;
-    const agendados = historicoFiltrado.filter(h => h.status === 'agendado').length;
-    const cancelados = historicoFiltrado.filter(h => h.status === 'cancelado').length;
-    
+    const enviados = historicoFiltrado.filter((h) => h.status === 'enviado').length;
+    const falhas = historicoFiltrado.filter((h) => h.status === 'falhou').length;
+    const agendados = historicoFiltrado.filter((h) => h.status === 'agendado').length;
+    const cancelados = historicoFiltrado.filter((h) => h.status === 'cancelado').length;
+
     // Contar empresas únicas e total de clientes (considerando e-mails consolidados)
     const empresasUnicasSet = new Set<string>();
     let totalClientes = 0;
-    
-    historicoFiltrado.forEach(item => {
+
+    historicoFiltrado.forEach((item) => {
       if (item.empresa_id) {
         empresasUnicasSet.add(item.empresa_id);
       }
-      
+
       // Verificar se é e-mail consolidado e extrair número de clientes
       const numClientesConsolidado = extrairNumeroClientesConsolidado(item.erro_detalhes);
       if (numClientesConsolidado > 0) {
@@ -191,7 +195,7 @@ const HistoricoBooks = () => {
         totalClientes += 1;
       }
     });
-    
+
     return {
       total,
       enviados,
@@ -200,7 +204,7 @@ const HistoricoBooks = () => {
       cancelados,
       empresasUnicas: empresasUnicasSet.size, // Empresas únicas do histórico
       clientesUnicos: totalClientes, // Total de clientes (considerando consolidados)
-      taxaSucesso: total > 0 ? Math.round((enviados / total) * 100) : 0
+      taxaSucesso: total > 0 ? Math.round((enviados / total) * 100) : 0,
     };
   }, [historicoFiltrado]);
 
@@ -210,7 +214,7 @@ const HistoricoBooks = () => {
     if (campo === 'mes' || campo === 'ano') {
       const mesAlterado = campo === 'mes' ? valor : filtros.mes;
       const anoAlterado = campo === 'ano' ? valor : filtros.ano;
-      
+
       // Marcar como alterado se for diferente do período atual
       if (mesAlterado !== mesAtual || anoAlterado !== anoAtual) {
         setPeriodoAlterado(true);
@@ -218,15 +222,15 @@ const HistoricoBooks = () => {
         setPeriodoAlterado(false);
       }
     }
-    
-    setFiltros(prev => ({
+
+    setFiltros((prev) => ({
       ...prev,
-      [campo]: valor
+      [campo]: valor,
     }));
     // Aplicar filtros automaticamente ao mudar
     buscarHistorico({
       ...filtros,
-      [campo]: valor
+      [campo]: valor,
     });
   };
 
@@ -236,7 +240,7 @@ const HistoricoBooks = () => {
       ano: anoAtual, // ✅ Voltar para ano atual
       incluirInativos: true,
       apenasComFalhas: false,
-      apenasComSucesso: false
+      apenasComSucesso: false,
     };
     setFiltros(filtrosLimpos);
     setTermoBusca(''); // Limpar busca também
@@ -244,13 +248,11 @@ const HistoricoBooks = () => {
     buscarHistorico(filtrosLimpos);
   };
 
-
   // Handlers para visualização
   const handleVerDetalhes = (item: HistoricoDisparoCompleto) => {
     setItemSelecionado(item);
     setShowDetalhesModal(true);
   };
-
 
   // Função para obter ícone do status
   const getStatusIcon = (status: StatusDisparo) => {
@@ -293,16 +295,11 @@ const HistoricoBooks = () => {
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
               {t('historico.title')}
             </h1>
-            <p className="text-gray-600 dark:text-gray-400">
-              {t('historico.subtitle')}
-            </p>
+            <p className="text-gray-600 dark:text-gray-400">{t('historico.subtitle')}</p>
           </div>
           <div className="flex gap-2">
             <ProtectedAction screenKey="historico_books" requiredLevel="view">
-              <HistoricoExportButtons 
-                historico={historicoFiltrado}
-                disabled={isLoading}
-              />
+              <HistoricoExportButtons historico={historicoFiltrado} disabled={isLoading} />
             </ProtectedAction>
           </div>
         </div>
@@ -313,15 +310,18 @@ const HistoricoBooks = () => {
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-2">
                 <Mail className="h-4 w-4 text-gray-500" />
-                <p className="text-xs font-medium text-gray-500">{t('historico.totalDispatches')}</p>
+                <p className="text-xs font-medium text-gray-500">
+                  {t('historico.totalDispatches')}
+                </p>
               </div>
               <p className="text-2xl font-bold text-gray-900">{statsHistorico.total}</p>
               <p className="text-xs text-gray-500 mt-1">
-                {statsHistorico.empresasUnicas} {t('historico.companies')} • {statsHistorico.clientesUnicos} {t('disparos.clients')}
+                {statsHistorico.empresasUnicas} {t('historico.companies')} •{' '}
+                {statsHistorico.clientesUnicos} {t('disparos.clients')}
               </p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-2">
@@ -334,7 +334,7 @@ const HistoricoBooks = () => {
               </p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-2">
@@ -344,7 +344,7 @@ const HistoricoBooks = () => {
               <p className="text-2xl font-bold text-red-600">{statsHistorico.falhas}</p>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-2">
@@ -366,18 +366,18 @@ const HistoricoBooks = () => {
                 onClick={() => {
                   const mesAtual = filtros.mes || currentDate.getMonth() + 1;
                   const anoAtual = filtros.ano || currentDate.getFullYear();
-                  
+
                   let novoMes = mesAtual - 1;
                   let novoAno = anoAtual;
-                  
+
                   if (novoMes < 1) {
                     novoMes = 12;
                     novoAno = anoAtual - 1;
                   }
-                  
-                  setFiltros(prev => ({ ...prev, mes: novoMes, ano: novoAno }));
+
+                  setFiltros((prev) => ({ ...prev, mes: novoMes, ano: novoAno }));
                   setCurrentPage(1); // Reset página ao mudar período
-                  
+
                   // Detectar se foi alterado
                   const mesOriginal = currentDate.getMonth() + 1;
                   const anoOriginal = currentDate.getFullYear();
@@ -386,7 +386,7 @@ const HistoricoBooks = () => {
                   } else {
                     setPeriodoAlterado(false);
                   }
-                  
+
                   buscarHistorico({ ...filtros, mes: novoMes, ano: novoAno });
                 }}
                 className="flex items-center gap-1"
@@ -400,7 +400,8 @@ const HistoricoBooks = () => {
                   {getMonthName((filtros.mes || mesAtual) - 1)} {filtros.ano || anoAtual}
                 </h2>
                 <p className="text-sm text-gray-500">
-                  {historicoFiltrado.length} {historicoFiltrado.length === 1 ? t('historico.record') : t('historico.records')}
+                  {historicoFiltrado.length}{' '}
+                  {historicoFiltrado.length === 1 ? t('historico.record') : t('historico.records')}
                 </p>
               </div>
 
@@ -410,18 +411,18 @@ const HistoricoBooks = () => {
                 onClick={() => {
                   const mesAtualFiltro = filtros.mes || currentDate.getMonth() + 1;
                   const anoAtualFiltro = filtros.ano || currentDate.getFullYear();
-                  
+
                   let novoMes = mesAtualFiltro + 1;
                   let novoAno = anoAtualFiltro;
-                  
+
                   if (novoMes > 12) {
                     novoMes = 1;
                     novoAno = anoAtualFiltro + 1;
                   }
-                  
-                  setFiltros(prev => ({ ...prev, mes: novoMes, ano: novoAno }));
+
+                  setFiltros((prev) => ({ ...prev, mes: novoMes, ano: novoAno }));
                   setCurrentPage(1); // Reset página ao mudar período
-                  
+
                   // Detectar se foi alterado
                   const mesOriginal = currentDate.getMonth() + 1;
                   const anoOriginal = currentDate.getFullYear();
@@ -430,7 +431,7 @@ const HistoricoBooks = () => {
                   } else {
                     setPeriodoAlterado(false);
                   }
-                  
+
                   buscarHistorico({ ...filtros, mes: novoMes, ano: novoAno });
                 }}
                 className="flex items-center gap-1"
@@ -471,7 +472,7 @@ const HistoricoBooks = () => {
                       <Filter className="h-4 w-4" />
                       <span>{t('common.filter')}</span>
                     </Button>
-                    
+
                     {/* Botão Limpar Filtro - só aparece se há filtros ativos */}
                     {(periodoAlterado || filtros.status?.length || termoBusca) && (
                       <Button
@@ -509,8 +510,12 @@ const HistoricoBooks = () => {
                       <div>
                         <div className="text-sm font-medium mb-2">{t('common.status')}</div>
                         <Select
-                          value={filtros.status && filtros.status.length > 0 ? filtros.status[0] : 'all'}
-                          onValueChange={(value) => handleFiltroChange('status', value === 'all' ? [] : [value])}
+                          value={
+                            filtros.status && filtros.status.length > 0 ? filtros.status[0] : 'all'
+                          }
+                          onValueChange={(value) =>
+                            handleFiltroChange('status', value === 'all' ? [] : [value])
+                          }
                         >
                           <SelectTrigger className="focus:ring-sonda-blue focus:border-sonda-blue">
                             <SelectValue placeholder={t('historico.allStatuses')} />
@@ -520,7 +525,9 @@ const HistoricoBooks = () => {
                             <SelectItem value="enviado">{t('disparos.badgeSent')}</SelectItem>
                             <SelectItem value="falhou">{t('disparos.badgeFailed')}</SelectItem>
                             <SelectItem value="agendado">{t('disparos.badgeScheduled')}</SelectItem>
-                            <SelectItem value="cancelado">{t('disparos.badgeCancelled')}</SelectItem>
+                            <SelectItem value="cancelado">
+                              {t('disparos.badgeCancelled')}
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -545,13 +552,17 @@ const HistoricoBooks = () => {
                           <PopoverContent className="w-80 p-4" align="start">
                             <div className="space-y-4">
                               <div>
-                                <h4 className="font-medium text-sm mb-3">{t('historico.selectMonthYear')}</h4>
+                                <h4 className="font-medium text-sm mb-3">
+                                  {t('historico.selectMonthYear')}
+                                </h4>
                               </div>
-                              
+
                               <div className="grid grid-cols-2 gap-3">
                                 {/* Select Mês */}
                                 <div className="space-y-2">
-                                  <Label className="text-xs text-gray-600">{t('historico.month')}</Label>
+                                  <Label className="text-xs text-gray-600">
+                                    {t('historico.month')}
+                                  </Label>
                                   <Select
                                     value={filtros.mes?.toString() || 'all'}
                                     onValueChange={(value) => {
@@ -575,10 +586,12 @@ const HistoricoBooks = () => {
                                     </SelectContent>
                                   </Select>
                                 </div>
-                                
+
                                 {/* Select Ano */}
                                 <div className="space-y-2">
-                                  <Label className="text-xs text-gray-600">{t('historico.year')}</Label>
+                                  <Label className="text-xs text-gray-600">
+                                    {t('historico.year')}
+                                  </Label>
                                   <Select
                                     value={filtros.ano?.toString() || 'all'}
                                     onValueChange={(value) => {
@@ -596,7 +609,7 @@ const HistoricoBooks = () => {
                                       <SelectItem value="all">{t('common.all')}</SelectItem>
                                       {/* Gerar anos de 2025 até ano atual + 1 */}
                                       {Array.from(
-                                        { length: currentDate.getFullYear() + 1 - 2025 + 1 }, 
+                                        { length: currentDate.getFullYear() + 1 - 2025 + 1 },
                                         (_, i) => currentDate.getFullYear() + 1 - i
                                       ).map((ano) => (
                                         <SelectItem key={ano} value={ano.toString()}>
@@ -645,12 +658,11 @@ const HistoricoBooks = () => {
                         {paginatedData.map((item) => (
                           <TableRow key={item.id}>
                             <TableCell>
-                              {item.data_disparo 
+                              {item.data_disparo
                                 ? formatDateTime(item.data_disparo)
                                 : item.data_agendamento
-                                ? `${t('historico.scheduledLabel')}: ${formatDateTime(item.data_agendamento)}`
-                                : '-'
-                              }
+                                  ? `${t('historico.scheduledLabel')}: ${formatDateTime(item.data_agendamento)}`
+                                  : '-'}
                             </TableCell>
                             <TableCell>
                               <div>
@@ -664,9 +676,7 @@ const HistoricoBooks = () => {
                             </TableCell>
                             <TableCell>
                               <div>
-                                <div className="font-medium">
-                                  {item.clientes?.nome_completo}
-                                </div>
+                                <div className="font-medium">{item.clientes?.nome_completo}</div>
                                 <div className="text-sm text-gray-600 dark:text-gray-400">
                                   {item.clientes?.email}
                                 </div>
@@ -684,9 +694,7 @@ const HistoricoBooks = () => {
                               </div>
                             </TableCell>
                             <TableCell>
-                              <div className="max-w-xs truncate">
-                                {item.assunto || '-'}
-                              </div>
+                              <div className="max-w-xs truncate">{item.assunto || '-'}</div>
                             </TableCell>
                             <TableCell>
                               <Button
@@ -704,13 +712,15 @@ const HistoricoBooks = () => {
                     </Table>
                   </div>
                 )}
-                
+
                 {/* Paginação no Rodapé */}
                 {!isLoading && historicoFiltrado.length > 0 && (
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 pt-4 border-t">
                     {/* Select de itens por página */}
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">{t('historico.show')}</span>
+                      <span className="text-sm text-gray-600 dark:text-gray-400">
+                        {t('historico.show')}
+                      </span>
                       <Select
                         value={itemsPerPage.toString()}
                         onValueChange={(value) => {
@@ -736,7 +746,7 @@ const HistoricoBooks = () => {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                          onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                           disabled={!hasPrevPage}
                           aria-label="Página anterior"
                         >
@@ -748,7 +758,7 @@ const HistoricoBooks = () => {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                          onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
                           disabled={!hasNextPage}
                           aria-label="Próxima página"
                         >
@@ -759,7 +769,11 @@ const HistoricoBooks = () => {
 
                     {/* Contador de registros */}
                     <div className="text-sm text-gray-600 dark:text-gray-400">
-                      {startIndex + 1}-{Math.min(endIndex, historicoFiltrado.length)} de {historicoFiltrado.length} {historicoFiltrado.length === 1 ? t('historico.recordSingular') : t('historico.recordPlural')}
+                      {startIndex + 1}-{Math.min(endIndex, historicoFiltrado.length)} de{' '}
+                      {historicoFiltrado.length}{' '}
+                      {historicoFiltrado.length === 1
+                        ? t('historico.recordSingular')
+                        : t('historico.recordPlural')}
                     </div>
                   </div>
                 )}
@@ -782,43 +796,51 @@ const HistoricoBooks = () => {
                         <CardContent className="p-4">
                           <div className="flex items-center gap-2 mb-2">
                             <Users className="h-4 w-4 text-gray-500" />
-                            <p className="text-xs font-medium text-gray-500">{t('historico.activeCompanies')}</p>
+                            <p className="text-xs font-medium text-gray-500">
+                              {t('historico.activeCompanies')}
+                            </p>
                           </div>
                           <p className="text-2xl font-bold text-gray-900">
                             {relatorioMensal.metricas.empresasAtivas}
                           </p>
                         </CardContent>
                       </Card>
-                      
+
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-2 mb-2">
                             <Mail className="h-4 w-4 text-green-500" />
-                            <p className="text-xs font-medium text-green-500">{t('historico.emailsSent')}</p>
+                            <p className="text-xs font-medium text-green-500">
+                              {t('historico.emailsSent')}
+                            </p>
                           </div>
                           <p className="text-2xl font-bold text-green-600">
                             {relatorioMensal.metricas.emailsEnviadosMes}
                           </p>
                         </CardContent>
                       </Card>
-                      
+
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-2 mb-2">
                             <XCircle className="h-4 w-4 text-red-500" />
-                            <p className="text-xs font-medium text-red-500">{t('historico.emailsFailed')}</p>
+                            <p className="text-xs font-medium text-red-500">
+                              {t('historico.emailsFailed')}
+                            </p>
                           </div>
                           <p className="text-2xl font-bold text-red-600">
                             {relatorioMensal.metricas.emailsFalharamMes}
                           </p>
                         </CardContent>
                       </Card>
-                      
+
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-2 mb-2">
                             <TrendingUp className="h-4 w-4 text-blue-500" />
-                            <p className="text-xs font-medium text-blue-500">{t('historico.successRateLabel')}</p>
+                            <p className="text-xs font-medium text-blue-500">
+                              {t('historico.successRateLabel')}
+                            </p>
                           </div>
                           <p className="text-2xl font-bold text-blue-600">
                             {relatorioMensal.metricas.taxaSucessoMes}%
@@ -828,36 +850,41 @@ const HistoricoBooks = () => {
                     </div>
 
                     {/* Empresas com Books */}
-                    {relatorioMensal.metricas.empresasComBooks && relatorioMensal.metricas.empresasComBooks.length > 0 && (
-                      <Card>
-                        <CardHeader>
-                          <CardTitle className="text-green-600 flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5" />
-                            {t('historico.companiesWithBooks')} ({relatorioMensal.metricas.empresasComBooks.length})
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="space-y-2 max-h-64 overflow-y-auto">
-                            {relatorioMensal.metricas.empresasComBooks.map((empresa) => (
-                              <div
-                                key={empresa.id}
-                                className="flex items-center justify-between p-3 border rounded-lg"
-                              >
-                                <div>
-                                  <div className="font-medium">{empresa.nome_completo}</div>
-                                  <div className="text-sm text-gray-600 dark:text-gray-400">
-                                    {empresa.nome_abreviado} • Status: {empresa.status}
+                    {relatorioMensal.metricas.empresasComBooks &&
+                      relatorioMensal.metricas.empresasComBooks.length > 0 && (
+                        <Card>
+                          <CardHeader>
+                            <CardTitle className="text-green-600 flex items-center gap-2">
+                              <CheckCircle className="h-5 w-5" />
+                              {t('historico.companiesWithBooks')} (
+                              {relatorioMensal.metricas.empresasComBooks.length})
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="space-y-2 max-h-64 overflow-y-auto">
+                              {relatorioMensal.metricas.empresasComBooks.map((empresa) => (
+                                <div
+                                  key={empresa.id}
+                                  className="flex items-center justify-between p-3 border rounded-lg"
+                                >
+                                  <div>
+                                    <div className="font-medium">{empresa.nome_completo}</div>
+                                    <div className="text-sm text-gray-600 dark:text-gray-400">
+                                      {empresa.nome_abreviado} • Status: {empresa.status}
+                                    </div>
                                   </div>
+                                  <Badge
+                                    variant="default"
+                                    className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                                  >
+                                    {t('historico.booksSent')}
+                                  </Badge>
                                 </div>
-                                <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                                  {t('historico.booksSent')}
-                                </Badge>
-                              </div>
-                            ))}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    )}
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
 
                     {/* Empresas sem Books */}
                     {relatorioMensal.metricas.empresasSemBooks.length > 0 && (
@@ -865,7 +892,8 @@ const HistoricoBooks = () => {
                         <CardHeader>
                           <CardTitle className="text-red-600 flex items-center gap-2">
                             <AlertTriangle className="h-5 w-5" />
-                            {t('historico.companiesWithoutBooks')} ({relatorioMensal.metricas.empresasSemBooks.length})
+                            {t('historico.companiesWithoutBooks')} (
+                            {relatorioMensal.metricas.empresasSemBooks.length})
                           </CardTitle>
                         </CardHeader>
                         <CardContent>
@@ -881,9 +909,7 @@ const HistoricoBooks = () => {
                                     {empresa.nome_abreviado} • Status: {empresa.status}
                                   </div>
                                 </div>
-                                <Badge variant="destructive">
-                                  {t('historico.noBooks')}
-                                </Badge>
+                                <Badge variant="destructive">{t('historico.noBooks')}</Badge>
                               </div>
                             ))}
                           </div>
@@ -906,53 +932,51 @@ const HistoricoBooks = () => {
           {/* Aba Problemas */}
           <TabsContent value="problemas" className="space-y-4">
             {/* Clientes com Falhas */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-orange-600 flex items-center gap-2">
-                    <Users className="h-5 w-5" />
-                    {t('historico.clientsWithFailures')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {clientesComFalhas && clientesComFalhas.length > 0 ? (
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
-                      {clientesComFalhas.map((item) => (
-                        <div
-                          key={item.cliente.id}
-                          className="flex items-center justify-between p-3 border rounded-lg"
-                        >
-                          <div>
-                            <div className="font-medium">{item.cliente.nome_completo}</div>
-                            <div className="text-sm text-gray-600 dark:text-gray-400">
-                              {item.cliente.email} • {item.empresa.nome_completo}
-                            </div>
-                            {item.ultimaFalha && (
-                              <div className="text-xs text-gray-500">
-                                {t('historico.lastFailure')}: {formatDateTime(item.ultimaFalha.toISOString())}
-                              </div>
-                            )}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-orange-600 flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  {t('historico.clientsWithFailures')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {clientesComFalhas && clientesComFalhas.length > 0 ? (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {clientesComFalhas.map((item) => (
+                      <div
+                        key={item.cliente.id}
+                        className="flex items-center justify-between p-3 border rounded-lg"
+                      >
+                        <div>
+                          <div className="font-medium">{item.cliente.nome_completo}</div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400">
+                            {item.cliente.email} • {item.empresa.nome_completo}
                           </div>
-                          <Badge variant="destructive">
-                            {t('historico.failuresCount', { count: item.totalFalhas })}
-                          </Badge>
+                          {item.ultimaFalha && (
+                            <div className="text-xs text-gray-500">
+                              {t('historico.lastFailure')}:{' '}
+                              {formatDateTime(item.ultimaFalha.toISOString())}
+                            </div>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-4">
-                      <CheckCircle className="h-6 w-6 mx-auto text-green-600" />
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-                        {t('historico.noClientsWithFailures')}
-                      </p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                        <Badge variant="destructive">
+                          {t('historico.failuresCount', { count: item.totalFalhas })}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-4">
+                    <CheckCircle className="h-6 w-6 mx-auto text-green-600" />
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                      {t('historico.noClientsWithFailures')}
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
-
-
-
 
         {/* Modal de Detalhes */}
         <Dialog open={showDetalhesModal} onOpenChange={setShowDetalhesModal}>
@@ -980,20 +1004,24 @@ const HistoricoBooks = () => {
                       </p>
                     </div>
                   </div>
-                  
+
                   {/* Cliente(s) */}
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                       {t('historico.clients')}
                     </label>
                     <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                      {itemSelecionado.erro_detalhes && itemSelecionado.erro_detalhes.includes('E-mail consolidado enviado para') ? (
+                      {itemSelecionado.erro_detalhes &&
+                      itemSelecionado.erro_detalhes.includes('E-mail consolidado enviado para') ? (
                         <div className="space-y-1">
                           <p className="font-semibold text-blue-600 dark:text-blue-400">
                             {t('historico.consolidatedEmail')}
                           </p>
                           <p className="text-sm text-gray-600 dark:text-gray-400">
-                            {itemSelecionado.erro_detalhes.match(/enviado para (\d+) clientes?:/)?.[1] || t('historico.multipleClients')} {t('historico.clientsCount', { count: '' }).replace('  ', ' ')}
+                            {itemSelecionado.erro_detalhes.match(
+                              /enviado para (\d+) clientes?:/
+                            )?.[1] || t('historico.multipleClients')}{' '}
+                            {t('historico.clientsCount', { count: '' }).replace('  ', ' ')}
                           </p>
                         </div>
                       ) : (
@@ -1008,7 +1036,7 @@ const HistoricoBooks = () => {
                       )}
                     </div>
                   </div>
-                  
+
                   {/* Status */}
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -1026,7 +1054,7 @@ const HistoricoBooks = () => {
                       </div>
                     </div>
                   </div>
-                  
+
                   {/* Data/Hora */}
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -1034,12 +1062,11 @@ const HistoricoBooks = () => {
                     </label>
                     <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
                       <p className="font-medium text-gray-900 dark:text-white">
-                        {itemSelecionado.data_disparo 
+                        {itemSelecionado.data_disparo
                           ? formatDateTime(itemSelecionado.data_disparo)
                           : itemSelecionado.data_agendamento
-                          ? `${t('historico.scheduledLabel')}: ${formatDateTime(itemSelecionado.data_agendamento)}`
-                          : '-'
-                        }
+                            ? `${t('historico.scheduledLabel')}: ${formatDateTime(itemSelecionado.data_agendamento)}`
+                            : '-'}
                       </p>
                     </div>
                   </div>
@@ -1064,52 +1091,66 @@ const HistoricoBooks = () => {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                        {itemSelecionado.erro_detalhes.includes('E-mail consolidado enviado para') ? t('historico.sendDetails') : t('historico.errorDetails')}
+                        {itemSelecionado.erro_detalhes.includes('E-mail consolidado enviado para')
+                          ? t('historico.sendDetails')
+                          : t('historico.errorDetails')}
                       </label>
                       {/* Botão Copiar - só aparece para e-mails consolidados */}
-                      {itemSelecionado.erro_detalhes.includes('E-mail consolidado enviado para') && (() => {
-                        const emailsText = itemSelecionado.erro_detalhes.split(':')[1]?.trim() || '';
-                        const emails = emailsText.split(',').map(e => e.trim()).filter(e => e);
-                        
-                        return (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              const emailsFormatted = emails.join('; ');
-                              navigator.clipboard.writeText(emailsFormatted);
-                              toast({
-                                title: t('historico.emailsCopied'),
-                                description: t('historico.emailsCopiedDesc', { count: emails.length }),
-                              });
-                            }}
-                            className="flex items-center gap-2"
-                          >
-                            <Copy className="h-4 w-4" />
-                            {t('historico.copyEmails')}
-                          </Button>
-                        );
-                      })()}
+                      {itemSelecionado.erro_detalhes.includes('E-mail consolidado enviado para') &&
+                        (() => {
+                          const emailsText =
+                            itemSelecionado.erro_detalhes.split(':')[1]?.trim() || '';
+                          const emails = emailsText
+                            .split(',')
+                            .map((e) => e.trim())
+                            .filter((e) => e);
+
+                          return (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                const emailsFormatted = emails.join('; ');
+                                navigator.clipboard.writeText(emailsFormatted);
+                                toast({
+                                  title: t('historico.emailsCopied'),
+                                  description: t('historico.emailsCopiedDesc', {
+                                    count: emails.length,
+                                  }),
+                                });
+                              }}
+                              className="flex items-center gap-2"
+                            >
+                              <Copy className="h-4 w-4" />
+                              {t('historico.copyEmails')}
+                            </Button>
+                          );
+                        })()}
                     </div>
-                    <div className={`p-4 rounded-lg border ${
-                      itemSelecionado.erro_detalhes.includes('E-mail consolidado enviado para')
-                        ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
-                        : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'
-                    }`}>
+                    <div
+                      className={`p-4 rounded-lg border ${
+                        itemSelecionado.erro_detalhes.includes('E-mail consolidado enviado para')
+                          ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
+                          : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'
+                      }`}
+                    >
                       {/* Extrair e-mails do texto de detalhes */}
                       {(() => {
                         const detalhes = itemSelecionado.erro_detalhes;
                         const isConsolidado = detalhes.includes('E-mail consolidado enviado para');
-                        
+
                         if (isConsolidado) {
                           // Extrair número de clientes e lista de e-mails
                           const numClientesMatch = detalhes.match(/enviado para (\d+) clientes?:/);
                           const numClientes = numClientesMatch ? numClientesMatch[1] : 'Múltiplos';
-                          
+
                           // Extrair e-mails (tudo após os dois pontos)
                           const emailsText = detalhes.split(':')[1]?.trim() || '';
-                          const emails = emailsText.split(',').map(e => e.trim()).filter(e => e);
-                          
+                          const emails = emailsText
+                            .split(',')
+                            .map((e) => e.trim())
+                            .filter((e) => e);
+
                           return (
                             <div className="space-y-3">
                               <p className="font-semibold text-blue-800 dark:text-blue-200">
@@ -1129,9 +1170,7 @@ const HistoricoBooks = () => {
                           );
                         } else {
                           return (
-                            <p className="text-sm text-red-800 dark:text-red-200">
-                              {detalhes}
-                            </p>
+                            <p className="text-sm text-red-800 dark:text-red-200">{detalhes}</p>
                           );
                         }
                       })()}
@@ -1155,7 +1194,9 @@ const HistoricoBooks = () => {
                           navigator.clipboard.writeText(emailsFormatted);
                           toast({
                             title: t('historico.emailsCopied'),
-                            description: t('historico.emailsCopiedDesc', { count: itemSelecionado.emails_cc.length }),
+                            description: t('historico.emailsCopiedDesc', {
+                              count: itemSelecionado.emails_cc.length,
+                            }),
                           });
                         }}
                         className="flex items-center gap-2"
@@ -1181,10 +1222,7 @@ const HistoricoBooks = () => {
 
                 {/* Botão Fechar */}
                 <div className="flex justify-end pt-4 border-t">
-                  <Button
-                    variant="outline"
-                    onClick={() => setShowDetalhesModal(false)}
-                  >
+                  <Button variant="outline" onClick={() => setShowDetalhesModal(false)}>
                     {t('common.close')}
                   </Button>
                 </div>

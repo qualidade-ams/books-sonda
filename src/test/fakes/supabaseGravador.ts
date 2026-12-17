@@ -16,6 +16,8 @@ interface Resposta {
 export interface ConsultaGravada {
   tabela: string;
   select: string | null;
+  /** Demais métodos chamados na cadeia (filtros, ordem), na ordem em que vieram */
+  chamadas: Array<[string, unknown[]]>;
 }
 
 export interface SupabaseGravador {
@@ -35,7 +37,7 @@ export function criarSupabaseGravador(respostas: Record<string, any> = {}): Supa
     consultas: [],
     respostas,
     from(tabela: string) {
-      const consulta: ConsultaGravada = { tabela, select: null };
+      const consulta: ConsultaGravada = { tabela, select: null, chamadas: [] };
       gravador.consultas.push(consulta);
       let unico: 'single' | 'maybe' | null = null;
       const resolver = (): Resposta => {
@@ -62,6 +64,8 @@ export function criarSupabaseGravador(respostas: Record<string, any> = {}): Supa
             return (...args: unknown[]) => {
               if (metodo === 'select' && consulta.select === null) {
                 consulta.select = typeof args[0] === 'string' ? args[0] : '*';
+              } else {
+                consulta.chamadas.push([metodo, args]);
               }
               if (metodo === 'single') unico = 'single';
               if (metodo === 'maybeSingle') unico = 'maybe';
