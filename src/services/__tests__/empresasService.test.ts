@@ -217,7 +217,6 @@ function cenario(rpcs: Record<string, (args: any) => any> = {}) {
           empresas_informacoes_contrato: [contratoCompleto],
           empresas_organizacoes_aranda: [{ ativo: true }, { ativo: false }],
           bancos_horas: [{ ativo: true }, { ativo: true }, { ativo: false }],
-          empresa_grupos: [{ grupos_responsaveis: { id: 'g1', nome: 'Gestão AMS' } }],
         },
       ],
       empresas_solucoes: [
@@ -353,6 +352,31 @@ describe('EmpresasService.listar', () => {
       nomeCs: null,
       pendencias: ['ramo'],
     });
+  });
+
+  it('não embute empresa_grupos na consulta de empresas: a chave dela aponta para empresas_clientes', async () => {
+    const fake = cenario();
+    const from = fake.from.bind(fake);
+    let colunas = '';
+    fake.from = (tabela: string) => {
+      const consulta: any = from(tabela);
+      if (tabela === 'empresas') {
+        const select = consulta.select.bind(consulta);
+        consulta.select = (c: string, ...resto: unknown[]) => {
+          colunas = c;
+          return select(c, ...resto);
+        };
+      }
+      return consulta;
+    };
+    await new EmpresasService(fake as any).listar();
+    expect(colunas).toContain('nome_abreviado');
+    expect(colunas).not.toContain('empresa_grupos');
+  });
+
+  it('falha ao ler os grupos responsáveis vira erro de carregar as empresas', async () => {
+    const fake = comErro(cenario(), 'empresa_grupos', 'select', { message: 'falhou' });
+    await expect(new EmpresasService(fake as any).listar()).rejects.toThrow();
   });
 
   it('campos do cadastro ausentes vêm com o padrão (planilha)', async () => {
