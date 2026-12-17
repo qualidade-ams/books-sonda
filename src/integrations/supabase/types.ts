@@ -3371,6 +3371,7 @@ export type Database = {
           sincronizado_em: string | null
           status: string
           taxa_gallery: boolean
+          taxa_fiscal: boolean
           tem_ams: boolean
           template_padrao: string | null
           tipo_book: string
@@ -3408,6 +3409,7 @@ export type Database = {
           sincronizado_em?: string | null
           status?: string
           taxa_gallery?: boolean
+          taxa_fiscal?: boolean
           tem_ams?: boolean
           template_padrao?: string | null
           tipo_book?: string
@@ -3445,6 +3447,7 @@ export type Database = {
           sincronizado_em?: string | null
           status?: string
           taxa_gallery?: boolean
+          taxa_fiscal?: boolean
           tem_ams?: boolean
           template_padrao?: string | null
           tipo_book?: string

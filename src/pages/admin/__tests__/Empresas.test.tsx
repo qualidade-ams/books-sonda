@@ -49,6 +49,7 @@ const lista = (id: string, extra: Partial<EmpresaLista> = {}): EmpresaLista => (
     vigenciaFim: null,
     tipoCobranca: 'banco_horas',
     taxaGallery: false,
+    taxaFiscal: false,
     tipoBook: 'nao_tem_book',
     templatePadrao: null,
     linkSharepoint: null,

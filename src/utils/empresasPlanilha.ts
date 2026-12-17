@@ -43,6 +43,7 @@ const ROTULOS = {
   ams: 'empresasCadastro.exportar.colunas.ams',
   projeto: 'empresasCadastro.exportar.colunas.projeto',
   taxaGallery: 'empresasCadastro.exportar.colunas.taxaGallery',
+  taxaFiscal: 'empresasCadastro.exportar.colunas.taxaFiscal',
   cs: 'empresasCadastro.exportar.colunas.cs',
   comercial: 'empresasCadastro.exportar.colunas.comercial',
   tm: 'empresasCadastro.exportar.colunas.tm',
@@ -132,6 +133,7 @@ export function exportacaoEmpresas(
         .map((s) => `${s.codigo}: ${s.justificativaProjeto ?? ''}`)
         .join(' · '),
     taxaGallery: (e) => simNao(e.cadastro.taxaGallery, t),
+    taxaFiscal: (e) => simNao(e.cadastro.taxaFiscal, t),
     cs: (e) => e.emailCs,
     comercial: (e) => e.emailComercial,
     tm: (e) => e.cadastro.emailTm,
@@ -177,6 +179,7 @@ const PADRAO: CadastroEmpresa = {
   vigenciaFim: null,
   tipoCobranca: 'banco_horas',
   taxaGallery: false,
+  taxaFiscal: false,
   tipoBook: 'nao_tem_book',
   templatePadrao: null,
   linkSharepoint: null,
@@ -376,6 +379,18 @@ function analisar(l: LinhaPlanilha, ctx: ContextoPlanilha, t: Traduzir): Analise
     if (gallery && !resultado.includes('FISCAIS')) erro('gallerySemFiscais');
     mudar('taxaGallery', gallery, gallery === base.taxaGallery);
   }
+  const fiscal = booleano('taxaFiscal');
+  if (fiscal !== null) {
+    if (fiscal && !resultado.includes('FISCAIS')) erro('fiscalSemFiscais');
+    mudar('taxaFiscal', fiscal, fiscal === base.taxaFiscal);
+  }
+  // A FISCAIS precisa da taxa FISCAL (e-docs), da GALLERY ou das duas
+  if (
+    resultado.includes('FISCAIS') &&
+    !(fiscal ?? base.taxaFiscal) &&
+    !(gallery ?? base.taxaGallery)
+  )
+    erro('fiscaisSemTaxa');
   const cobranca = opcao('tipoCobranca', COBRANCAS, (o) =>
     t(`empresasCadastro.book.cobranca.${o}`)
   );

@@ -93,6 +93,7 @@ export function EdicaoIdentidade({
     emailTm: empresa?.emailTm ?? '',
     observacao: empresa?.observacao ?? '',
     taxaGallery: empresa?.taxaGallery ?? false,
+    taxaFiscal: empresa?.taxaFiscal ?? false,
   });
   const [solucoes, setSolucoes] = useState<SolucaoForm[]>(() =>
     catalogo.map((s) => {
@@ -112,6 +113,7 @@ export function EdicaoIdentidade({
   const emailInvalido = (v: string) =>
     v.trim() && !EMAIL.test(v.trim()) ? e('emailInvalido') : null;
 
+  const fiscaisContratada = solucoes.some((s) => s.codigo === FISCAIS && s.contratada);
   const erros = {
     nomeCompleto: !f.nomeCompleto.trim() ? t('erros.empresas.nomeCompletoVazio') : null,
     nomeAbreviado: !f.nomeAbreviado.trim() ? t('erros.empresas.nomeAbreviadoVazio') : null,
@@ -123,11 +125,12 @@ export function EdicaoIdentidade({
         ? e('fimAntesInicio')
         : null,
     solucoes: nova && !solucoes.some((s) => s.contratada) ? e('semSolucao') : null,
+    // A FISCAIS precisa da taxa FISCAL (e-docs), da GALLERY ou das duas
+    taxas: fiscaisContratada && !f.taxaFiscal && !f.taxaGallery ? e('fiscaisSemTaxa') : null,
   };
   const valido = Object.values(erros).every((x) => !x);
   const erro = (k: keyof typeof erros) => (tentou ? erros[k] : null);
   const renomeou = !nova && f.nomeCompleto.trim() !== empresa.nomeCompleto;
-  const fiscaisContratada = solucoes.some((s) => s.codigo === FISCAIS && s.contratada);
   const gruposLivres = gruposDisponiveis.filter((g) => !grupos.some((x) => x.id === g.id));
   const anexosSalvos = (empresa?.anexos ?? []).filter((a) => !removidos.includes(a.id));
   const podeAnexar = anexosSalvos.length + anexosPendentes.length < LIMITE_ANEXOS;
@@ -155,6 +158,7 @@ export function EdicaoIdentidade({
       vigenciaFim: f.vigenciaFim || null,
       observacao: opcional(f.observacao),
       taxaGallery: fiscaisContratada && f.taxaGallery,
+      taxaFiscal: fiscaisContratada && f.taxaFiscal,
     };
     // Só o que mudou: a solução já contratada e mantida não precisa ir
     const mudancas: SolucaoContratoInput[] = solucoes
@@ -251,14 +255,24 @@ export function EdicaoIdentidade({
               <li key={s.codigo} className="flex min-h-12 flex-wrap items-center gap-3 px-3 py-2">
                 <span className="flex-1 text-sm font-medium">{s.codigo}</span>
                 {s.codigo === FISCAIS && s.contratada && (
-                  <span className="flex items-center gap-2 text-sm text-ds-fg-secondary">
-                    {e('taxaGallery')}
-                    <ChaveCompacta
-                      ligado={f.taxaGallery}
-                      rotulo={e('taxaGalleryDe')}
-                      onClick={() => mudar('taxaGallery')(!f.taxaGallery)}
-                    />
-                  </span>
+                  <>
+                    <span className="flex items-center gap-2 text-sm text-ds-fg-secondary">
+                      {e('taxaFiscal')}
+                      <ChaveCompacta
+                        ligado={f.taxaFiscal}
+                        rotulo={e('taxaFiscalDe')}
+                        onClick={() => mudar('taxaFiscal')(!f.taxaFiscal)}
+                      />
+                    </span>
+                    <span className="flex items-center gap-2 text-sm text-ds-fg-secondary">
+                      {e('taxaGallery')}
+                      <ChaveCompacta
+                        ligado={f.taxaGallery}
+                        rotulo={e('taxaGalleryDe')}
+                        onClick={() => mudar('taxaGallery')(!f.taxaGallery)}
+                      />
+                    </span>
+                  </>
                 )}
                 <span className="flex items-center gap-2 text-sm text-ds-fg-secondary">
                   {e('contratada')}
@@ -279,6 +293,7 @@ export function EdicaoIdentidade({
           {erro('solucoes') && (
             <p className="mt-1.5 text-xs text-ds-danger-fg">{erro('solucoes')}</p>
           )}
+          {erro('taxas') && <p className="mt-1.5 text-xs text-ds-danger-fg">{erro('taxas')}</p>}
           <Ajuda>{e('amsNaTela')}</Ajuda>
         </div>
       </Secao>

@@ -54,6 +54,7 @@ const EMPRESA = {
     { id: 'a1', nome: 'contrato.pdf', tamanhoBytes: 1000, storagePath: 'empresas/e1/contrato.pdf' },
   ],
   taxaGallery: true,
+  taxaFiscal: true,
   grupos: [
     { id: 'g1', nome: 'Diretoria', descricao: null },
     { id: 'g2', nome: 'Financeiro', descricao: null },
@@ -96,6 +97,7 @@ describe('IdentidadeEmpresa', () => {
       )
     ).toBeInTheDocument();
     expect(solucoes.getByText('empresasCadastro.identidade.taxaGallery')).toBeInTheDocument();
+    expect(solucoes.getByText('empresasCadastro.identidade.taxaFiscal')).toBeInTheDocument();
     expect(screen.getByText('Diretoria, Financeiro')).toBeInTheDocument();
     expect(screen.getByText('Cliente estratégico')).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);

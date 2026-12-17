@@ -43,6 +43,7 @@ const EMPRESA = {
   emailTm: null,
   observacao: null,
   taxaGallery: false,
+  taxaFiscal: false,
   solucoes: [
     {
       id: 'es1',
@@ -107,6 +108,7 @@ describe('EdicaoIdentidade', () => {
     });
     fireEvent.click(contratada('FISCAIS'));
     fireEvent.click(chave('empresasCadastro.edicao.taxaGalleryDe'));
+    fireEvent.click(chave('empresasCadastro.edicao.taxaFiscalDe'));
     await userEvent.click(
       screen.getByRole('combobox', { name: 'empresasCadastro.edicao.adicionarGrupo' })
     );
@@ -127,6 +129,7 @@ describe('EdicaoIdentidade', () => {
             vigenciaFim: null,
             observacao: null,
             taxaGallery: true,
+            taxaFiscal: true,
           },
           solucoes: [{ codigo: 'FISCAIS', contratada: true }],
           grupos: ['g2'],
@@ -177,6 +180,7 @@ describe('EdicaoIdentidade', () => {
       screen.getByText('empresasCadastro.edicao.cancelaHoje {"motivo":"Fim do contrato"}')
     ).toBeInTheDocument();
     fireEvent.click(contratada('FISCAIS'));
+    fireEvent.click(chave('empresasCadastro.edicao.taxaFiscalDe'));
 
     salvar();
     await waitFor(() =>
@@ -193,11 +197,32 @@ describe('EdicaoIdentidade', () => {
     );
   });
 
-  it('renomear avisa sobre o Book; tirar FISCAIS desliga a taxa GALLERY', async () => {
+  it('FISCAIS contratada pede a taxa FISCAL (e-docs), a GALLERY ou as duas', async () => {
+    const { onSalvar } = renderizar();
+    fireEvent.click(contratada('FISCAIS'));
+    salvar();
+    expect(screen.getByText('empresasCadastro.edicao.fiscaisSemTaxa')).toBeInTheDocument();
+    expect(onSalvar).not.toHaveBeenCalled();
+
+    fireEvent.click(chave('empresasCadastro.edicao.taxaFiscalDe'));
+    expect(screen.queryByText('empresasCadastro.edicao.fiscaisSemTaxa')).not.toBeInTheDocument();
+    salvar();
+    await waitFor(() =>
+      expect(onSalvar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dados: expect.objectContaining({ taxaFiscal: true, taxaGallery: false }),
+        }),
+        []
+      )
+    );
+  });
+
+  it('renomear avisa sobre o Book; tirar FISCAIS desliga as taxas FISCAL e GALLERY', async () => {
     const { onSalvar } = renderizar({
       empresa: {
         ...EMPRESA,
         taxaGallery: true,
+        taxaFiscal: true,
         solucoes: [{ ...EMPRESA.solucoes[0], id: 'es2', solucaoId: 's2', codigo: 'FISCAIS' }],
       },
     });
@@ -218,11 +243,18 @@ describe('EdicaoIdentidade', () => {
     expect(
       screen.queryByRole('switch', { name: 'empresasCadastro.edicao.taxaGalleryDe' })
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('switch', { name: 'empresasCadastro.edicao.taxaFiscalDe' })
+    ).not.toBeInTheDocument();
     salvar();
     await waitFor(() =>
       expect(onSalvar).toHaveBeenCalledWith(
         expect.objectContaining({
-          dados: expect.objectContaining({ nomeCompleto: 'ALFA S.A.', taxaGallery: false }),
+          dados: expect.objectContaining({
+            nomeCompleto: 'ALFA S.A.',
+            taxaGallery: false,
+            taxaFiscal: false,
+          }),
         }),
         []
       )
