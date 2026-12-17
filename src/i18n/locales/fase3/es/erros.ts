@@ -42,6 +42,15 @@ const erros = {
     motivoCancelamentoLongo: 'El motivo de la cancelación supera los {{limite}} caracteres.',
     organizacaoDeOutra: 'La organización {{organizacao}} ya pertenece a {{empresa}}.',
     organizacaoDeOutraEmpresa: 'La organización {{organizacao}} ya pertenece a otra empresa.',
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: 'Informe el nombre completo de la empresa.',
+    nomeAbreviadoVazio: 'Informe el nombre abreviado de la empresa.',
+    emailCsVazio: 'Informe el e-mail de Customer Success.',
+    observacaoLonga: 'La observación supera los {{limite}} caracteres.',
+    motivoCancelamentoVazio: 'Informe el motivo de la cancelación de {{solucao}}.',
+    justificativaInativacao: 'Informe la justificación de la inactivación.',
+    nomeCompletoRepetido: 'Ya existe una empresa con el nombre completo "{{nome}}".',
+    nomeAbreviadoRepetido: 'Ya existe una empresa con el nombre abreviado "{{nome}}".',
   },
   controle: {
     reajusteVazio: 'Informe las horas o los tickets del reajuste.',
@@ -163,6 +172,10 @@ const erros = {
     gravarOConsumoDoBook: 'No fue posible guardar el consumo del Book: {{detalhe}}',
     liberarAEmpresa: 'No fue posible liberar la empresa: {{detalhe}}',
     voltarAEmpresaParaOLegado: 'No fue posible volver la empresa al legado: {{detalhe}}',
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: 'No fue posible guardar la empresa: {{detalhe}}',
+    alterarOStatusDaEmpresa: 'No fue posible cambiar el estado de la empresa: {{detalhe}}',
+    conferirASincronizacao: 'No fue posible verificar la sincronización: {{detalhe}}',
   },
 };
 

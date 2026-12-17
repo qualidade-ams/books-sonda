@@ -53,6 +53,11 @@ const EMPRESA = {
   anexos: [
     { id: 'a1', nome: 'contrato.pdf', tamanhoBytes: 1000, storagePath: 'empresas/e1/contrato.pdf' },
   ],
+  taxaGallery: true,
+  grupos: [
+    { id: 'g1', nome: 'Diretoria', descricao: null },
+    { id: 'g2', nome: 'Financeiro', descricao: null },
+  ],
   atualizadoEm: '2026-10-22T12:00:00Z',
   atualizadoPor: null,
 } as unknown as EmpresaDetalhe;
@@ -90,18 +95,25 @@ describe('IdentidadeEmpresa', () => {
         'empresasCadastro.identidade.emProjetoDe {"justificativa":"Implantação"}'
       )
     ).toBeInTheDocument();
+    expect(solucoes.getByText('empresasCadastro.identidade.taxaGallery')).toBeInTheDocument();
+    expect(screen.getByText('Diretoria, Financeiro')).toBeInTheDocument();
     expect(screen.getByText('Cliente estratégico')).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /amsEProjetos/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'empresasCadastro.identidade.editar' })
+    ).not.toBeInTheDocument();
   });
 
-  it('anexo baixa pelo clique; quem edita tem AMS e projetos e o atalho para a tela atual', () => {
+  it('anexo baixa pelo clique; quem edita tem Editar e AMS e projetos, sem atalho para a tela atual', () => {
     const onBaixarAnexo = vi.fn();
     const onEditarAms = vi.fn();
+    const onEditar = vi.fn();
     renderizar(
       <IdentidadeEmpresa
         empresa={EMPRESA}
         podeEditar
+        onEditar={onEditar}
         onEditarAms={onEditarAms}
         onBaixarAnexo={onBaixarAnexo}
       />
@@ -116,9 +128,9 @@ describe('IdentidadeEmpresa', () => {
       screen.getByRole('button', { name: 'empresasCadastro.identidade.amsEProjetos' })
     );
     expect(onEditarAms).toHaveBeenCalled();
-    expect(
-      screen.getByRole('link', { name: 'empresasCadastro.editarNaTelaAtual' })
-    ).toHaveAttribute('href', `/admin/empresas-clientes?editar=${EMPRESA.id}`);
+    fireEvent.click(screen.getByRole('button', { name: 'empresasCadastro.identidade.editar' }));
+    expect(onEditar).toHaveBeenCalled();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('histórico das soluções abre para quem só visualiza', () => {

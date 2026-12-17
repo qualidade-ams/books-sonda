@@ -29,7 +29,7 @@ class VigenciaService {
   async executarInativacaoAutomatica(): Promise<number> {
     try {
       const { data, error } = await supabase.rpc('inativar_empresas_vencidas');
-      
+
       if (error) {
         console.error('Erro ao executar inativação automática:', error);
         throw error;
@@ -50,12 +50,14 @@ class VigenciaService {
     try {
       const { data, error } = await supabase
         .from('empresas_clientes')
-        .select(`
+        .select(
+          `
           id,
           nome_completo,
           vigencia_final,
           status
-        `)
+        `
+        )
         .not('vigencia_final', 'is', null)
         .order('vigencia_final', { ascending: true });
 
@@ -64,10 +66,10 @@ class VigenciaService {
       const hoje = new Date();
       hoje.setHours(0, 0, 0, 0);
 
-      return (data || []).map(empresa => {
+      return (data || []).map((empresa) => {
         const vigenciaFinal = new Date(empresa.vigencia_final);
         vigenciaFinal.setHours(0, 0, 0, 0);
-        
+
         const diffTime = vigenciaFinal.getTime() - hoje.getTime();
         const diasRestantes = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
@@ -83,7 +85,7 @@ class VigenciaService {
         return {
           ...empresa,
           dias_restantes: diasRestantes,
-          status_vigencia: statusVigencia
+          status_vigencia: statusVigencia,
         };
       });
     } catch (error) {
@@ -105,7 +107,7 @@ class VigenciaService {
 
       const hoje = new Date();
       hoje.setHours(0, 0, 0, 0);
-      
+
       const em30Dias = new Date(hoje);
       em30Dias.setDate(em30Dias.getDate() + 30);
 
@@ -114,10 +116,10 @@ class VigenciaService {
         empresas_ativas: 0,
         vigencias_vencidas: 0,
         vigencias_vencendo_30_dias: 0,
-        empresas_inativadas_hoje: 0
+        empresas_inativadas_hoje: 0,
       };
 
-      empresas?.forEach(empresa => {
+      empresas?.forEach((empresa) => {
         if (empresa.status === 'ativo') {
           stats.empresas_ativas++;
         }
@@ -137,7 +139,7 @@ class VigenciaService {
         if (empresa.status === 'inativo' && empresa.updated_at) {
           const updatedAt = new Date(empresa.updated_at);
           updatedAt.setHours(0, 0, 0, 0);
-          
+
           if (updatedAt.getTime() === hoje.getTime()) {
             stats.empresas_inativadas_hoje++;
           }
@@ -159,13 +161,15 @@ class VigenciaService {
     try {
       console.log('🔍 Executando verificação manual de vigências...');
       const empresasInativadas = await this.executarInativacaoAutomatica();
-      
+
       if (empresasInativadas > 0) {
-        console.log(`✅ Verificação manual concluída: ${empresasInativadas} empresa(s) inativada(s)`);
+        console.log(
+          `✅ Verificação manual concluída: ${empresasInativadas} empresa(s) inativada(s)`
+        );
       } else {
         console.log('ℹ️ Verificação manual concluída: nenhuma empresa precisou ser inativada');
       }
-      
+
       return empresasInativadas;
     } catch (error) {
       console.error('❌ Erro na verificação manual:', error);
@@ -174,49 +178,36 @@ class VigenciaService {
   }
 
   /**
-   * Força a verificação e inativação de uma empresa específica
+   * Verifica uma empresa e, com a vigência vencida, inativa pela função do banco. Desde a
+   * Fase 6 o cadastro atual é só leitura: a função grava em empresas e o atual acompanha.
    */
   async verificarEmpresaEspecifica(empresaId: string): Promise<boolean> {
     try {
       const { data: empresa, error } = await supabase
-        .from('empresas_clientes')
-        .select('id, nome_completo, vigencia_final, status')
+        .from('empresas')
+        .select('id, vigencia_fim, status')
         .eq('id', empresaId)
         .single();
 
       if (error) throw error;
 
-      if (!empresa.vigencia_final) {
+      if (!empresa.vigencia_fim) {
         return false; // Empresa sem vigência definida
       }
 
       const hoje = new Date();
       hoje.setHours(0, 0, 0, 0);
-      
-      const vigenciaFinal = new Date(empresa.vigencia_final);
-      vigenciaFinal.setHours(0, 0, 0, 0);
+
+      const vigenciaFinal = new Date(`${empresa.vigencia_fim}T00:00:00`);
 
       if (vigenciaFinal < hoje && empresa.status === 'ativo') {
-        // Inativar empresa
-        const { error: updateError } = await supabase
-          .from('empresas_clientes')
-          .update({
-            status: 'inativo',
-            data_status: new Date().toISOString(),
-            descricao_status: `Inativado automaticamente por vigência vencida em ${empresa.vigencia_final}`,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', empresaId);
-
-        if (updateError) throw updateError;
-
-        console.log(`Empresa ${empresa.nome_completo} inativada por vigência vencida`);
+        await this.executarInativacaoAutomatica();
         return true;
       }
 
       return false;
     } catch (error) {
-      console.error('Erro ao verificar empresa específica:', error);
+      console.error('Erro ao verificar empresa específica:', (error as Error).message);
       throw error;
     }
   }
@@ -229,7 +220,11 @@ class VigenciaService {
       const { data, error } = await supabase
         .from('logs_sistema')
         .select('*')
-        .in('operacao', ['inativacao_automatica_vigencia', 'erro_inativacao_vigencia', 'vigencia_passado_definida'])
+        .in('operacao', [
+          'inativacao_automatica_vigencia',
+          'erro_inativacao_vigencia',
+          'vigencia_passado_definida',
+        ])
         .order('data_operacao', { ascending: false })
         .limit(limite);
 
@@ -249,10 +244,10 @@ class VigenciaService {
     try {
       // Esta função seria chamada por um cron job ou scheduler
       const empresasInativadas = await this.executarInativacaoAutomatica();
-      
+
       if (empresasInativadas > 0) {
         console.log(`Verificação automática concluída: ${empresasInativadas} empresas inativadas`);
-        
+
         // Aqui você poderia enviar notificações para administradores
         // await this.notificarAdministradores(empresasInativadas);
       }
@@ -265,7 +260,10 @@ class VigenciaService {
   /**
    * Valida se as datas de vigência são consistentes
    */
-  validarVigencias(vigenciaInicial?: string, vigenciaFinal?: string): { valido: boolean; erro?: string } {
+  validarVigencias(
+    vigenciaInicial?: string,
+    vigenciaFinal?: string
+  ): { valido: boolean; erro?: string } {
     if (!vigenciaInicial || !vigenciaFinal) {
       return { valido: true }; // Campos opcionais
     }
@@ -276,7 +274,7 @@ class VigenciaService {
     if (dataInicial > dataFinal) {
       return {
         valido: false,
-        erro: 'A vigência inicial não pode ser posterior à vigência final'
+        erro: 'A vigência inicial não pode ser posterior à vigência final',
       };
     }
 
@@ -290,14 +288,14 @@ class VigenciaService {
   calcularDiasRestantes(vigenciaFinal: string): number {
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);
-    
+
     // Garantir que a data final seja interpretada corretamente (sem problemas de fuso horário)
     const dataFinal = new Date(vigenciaFinal + 'T00:00:00');
     dataFinal.setHours(0, 0, 0, 0);
-    
+
     const diffTime = dataFinal.getTime() - hoje.getTime();
     const diasRestantes = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
+
     // Ajustar para considerar vencido apenas no dia seguinte
     // Se hoje é o dia do vencimento, ainda não está vencido (diasRestantes = 0)
     // Só considera vencido quando diasRestantes < 0 (dia seguinte)

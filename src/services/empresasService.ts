@@ -9,16 +9,22 @@ import { supabase } from '@/integrations/supabase/client';
 import { ErroTraduzivel, falhaDoBanco } from '@/errors/erroTraduzivel';
 import type {
   BancoCobrindoSolucao,
+  CadastroEmpresa,
   ContratoFiscal,
+  DadosEmpresaInput,
+  DivergenciaSincronizacao,
   EmpresaDetalhe,
+  EmpresaImportada,
   EmpresaLista,
   InformacoesContrato,
   ModeloEmpresa,
   Pendencia,
   PeriodoSolucao,
   PeriodoSolucaoInput,
+  SalvarEmpresaInput,
   SalvarInformacoesInput,
   SolucaoAmsInput,
+  SolucaoContratoInput,
   SolucaoDaEmpresa,
   TotaisEmpresas,
 } from '@/types/empresas';
@@ -241,12 +247,153 @@ function validarInformacoes(i: InformacoesContrato) {
 // Service
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Edição do cadastro (Fase 6): salvar_empresa e alterar_status_empresa
+// ---------------------------------------------------------------------------
+
+const LIMITE_OBSERVACAO = 500;
+
+const COLUNAS_DADOS: Record<keyof DadosEmpresaInput, string> = {
+  nomeCompleto: 'nome_completo',
+  nomeAbreviado: 'nome_abreviado',
+  grupoEmpresarial: 'grupo_empresarial',
+  emailCs: 'email_gestor',
+  emailComercial: 'email_comercial',
+  emailTm: 'email_tm',
+  vigenciaInicio: 'vigencia_inicio',
+  vigenciaFim: 'vigencia_fim',
+  observacao: 'observacao',
+  tipoCobranca: 'tipo_cobranca',
+  taxaGallery: 'taxa_gallery',
+  tipoBook: 'tipo_book',
+  templatePadrao: 'template_padrao',
+  linkSharepoint: 'link_sharepoint',
+  bookPersonalizado: 'book_personalizado',
+  bookAnexo: 'book_anexo',
+  consolidadoraId: 'empresa_consolidadora_id',
+  metaSlaPercentual: 'meta_sla_percentual',
+  quantidadeMinimaChamadosSla: 'quantidade_minima_chamados_sla',
+};
+
+const vazio = (valor: unknown) => typeof valor === 'string' && valor.trim() === '';
+
+/** Só os campos presentes; texto vazio vai como nulo (limpa o campo opcional) */
+const dadosParaBanco = (dados: DadosEmpresaInput) =>
+  Object.fromEntries(
+    Object.entries(dados)
+      .filter(([campo, valor]) => valor !== undefined && campo in COLUNAS_DADOS)
+      .map(([campo, valor]) => [
+        COLUNAS_DADOS[campo as keyof DadosEmpresaInput],
+        vazio(valor) ? null : valor,
+      ])
+  );
+
+const solucaoParaBanco = (s: SolucaoContratoInput) => {
+  const linha: Linha = { codigo: s.codigo, contratada: s.contratada };
+  if (s.temAms !== undefined) linha.tem_ams = s.temAms;
+  if (s.emProjeto !== undefined) linha.em_projeto = s.emProjeto;
+  if (s.justificativaProjeto !== undefined) linha.justificativa_projeto = s.justificativaProjeto;
+  if (s.motivoCancelamento !== undefined) linha.motivo_cancelamento = s.motivoCancelamento;
+  return linha;
+};
+
+const OBRIGATORIOS: [keyof DadosEmpresaInput, string, string][] = [
+  ['nomeCompleto', 'erros.empresas.nomeCompletoVazio', 'Informe o nome completo da empresa.'],
+  ['nomeAbreviado', 'erros.empresas.nomeAbreviadoVazio', 'Informe o nome abreviado da empresa.'],
+  ['emailCs', 'erros.empresas.emailCsVazio', 'Informe o e-mail do Customer Success.'],
+];
+
+function validarEmpresa(criando: boolean, { dados, solucoes = [] }: SalvarEmpresaInput) {
+  for (const [campo, chave, mensagem] of OBRIGATORIOS) {
+    const valor = dados[campo];
+    if ((criando || valor !== undefined) && (valor == null || vazio(valor)))
+      throw new ErroTraduzivel(chave, {}, mensagem);
+  }
+  if ((dados.observacao?.length ?? 0) > LIMITE_OBSERVACAO) {
+    throw new ErroTraduzivel(
+      'erros.empresas.observacaoLonga',
+      { limite: LIMITE_OBSERVACAO },
+      `A observação passa de ${LIMITE_OBSERVACAO} caracteres.`
+    );
+  }
+  for (const s of solucoes) {
+    if (!s.contratada) {
+      const motivo = s.motivoCancelamento?.trim() ?? '';
+      if (!motivo)
+        throw new ErroTraduzivel(
+          'erros.empresas.motivoCancelamentoVazio',
+          { solucao: s.codigo },
+          `Informe o motivo do cancelamento de ${s.codigo}.`
+        );
+      if (motivo.length > LIMITE_JUSTIFICATIVA)
+        throw new ErroTraduzivel(
+          'erros.empresas.motivoCancelamentoLongo',
+          { limite: LIMITE_JUSTIFICATIVA },
+          `O motivo do cancelamento passa de ${LIMITE_JUSTIFICATIVA} caracteres.`
+        );
+    } else if (s.emProjeto) {
+      const justificativa = s.justificativaProjeto?.trim() ?? '';
+      if (!justificativa)
+        throw new ErroTraduzivel(
+          'erros.empresas.justificativaVazia',
+          {},
+          'Explique brevemente o projeto.'
+        );
+      if (justificativa.length > LIMITE_JUSTIFICATIVA)
+        throw new ErroTraduzivel(
+          'erros.empresas.justificativaLonga',
+          { limite: LIMITE_JUSTIFICATIVA },
+          `A justificativa do projeto passa de ${LIMITE_JUSTIFICATIVA} caracteres.`
+        );
+    }
+  }
+}
+
+/** Nome repetido (índice único) com o nome; o resto vai como falha com o detalhe do banco */
+function erroAoSalvar(erro: { message: string; code?: string }): Error {
+  const repetido = erro.code === '23505' && /nome (completo|abreviado) "(.*)"/.exec(erro.message);
+  if (repetido) {
+    const chave =
+      repetido[1] === 'completo'
+        ? 'erros.empresas.nomeCompletoRepetido'
+        : 'erros.empresas.nomeAbreviadoRepetido';
+    return new ErroTraduzivel(chave, { nome: repetido[2] }, erro.message);
+  }
+  return falha('salvar a empresa', erro);
+}
+
 const COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo, email_gestor,
   email_comercial, observacao, em_projeto,
+  grupo_empresarial, email_tm, vigencia_inicio, vigencia_fim, tipo_cobranca, taxa_gallery,
+  tipo_book, template_padrao, link_sharepoint, book_personalizado, book_anexo,
+  empresa_consolidadora_id, meta_sla_percentual, quantidade_minima_chamados_sla,
   empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
   empresas_informacoes_contrato(*),
   empresas_organizacoes_aranda(ativo),
-  bancos_horas(ativo)`;
+  bancos_horas(ativo),
+  empresa_grupos(grupos_responsaveis(id, nome))`;
+
+/** O resto do cadastro, para a planilha; ausente fica com o padrão do banco */
+const cadastroDaLinha = (e: Linha): CadastroEmpresa => ({
+  grupoEmpresarial: e.grupo_empresarial ?? null,
+  emailTm: e.email_tm ?? null,
+  vigenciaInicio: e.vigencia_inicio ?? null,
+  vigenciaFim: e.vigencia_fim ?? null,
+  tipoCobranca: e.tipo_cobranca ?? 'banco_horas',
+  taxaGallery: !!e.taxa_gallery,
+  tipoBook: e.tipo_book ?? 'nao_tem_book',
+  templatePadrao: e.template_padrao ?? null,
+  linkSharepoint: e.link_sharepoint ?? null,
+  bookPersonalizado: !!e.book_personalizado,
+  bookAnexo: !!e.book_anexo,
+  consolidadoraId: e.empresa_consolidadora_id ?? null,
+  metaSlaPercentual: numeroOuNulo(e.meta_sla_percentual),
+  quantidadeMinimaChamadosSla: numeroOuNulo(e.quantidade_minima_chamados_sla),
+  grupos: ((e.empresa_grupos ?? []) as Linha[])
+    .map((g) => umOuNulo<Linha>(g.grupos_responsaveis))
+    .filter(Boolean)
+    .map((g) => ({ id: g.id, nome: g.nome })),
+});
 
 const COLUNAS_SOLUCAO = `id, solucao_id, tem_ams, em_projeto, justificativa_projeto,
   data_inicio, data_cancelamento, motivo_cancelamento, solucoes(codigo, nome, ordem)`;
@@ -309,6 +456,7 @@ export class EmpresasService {
         nomeCs: nomeDe(e.email_gestor),
         nomeComercial: nomeDe(e.email_comercial),
         observacao: e.observacao,
+        cadastro: cadastroDaLinha(e),
       };
     });
   }
@@ -386,6 +534,9 @@ export class EmpresasService {
       observacao: e.observacao ?? null,
       emProjeto: e.em_projeto,
       idAranda: e.id_aranda ?? null,
+      tipoCobranca: e.tipo_cobranca ?? 'banco_horas',
+      taxaGallery: !!e.taxa_gallery,
+      descricaoStatus: e.descricao_status ?? null,
       solucoes: listaSolucoes,
       periodosSolucoes: periodosDaLinha(solucoes.data as Linha[]),
       informacoes,
@@ -427,6 +578,74 @@ export class EmpresasService {
       atualizadoEm: e.updated_at,
       atualizadoPor: e.updated_by,
     };
+  }
+
+  /**
+   * Cria (empresaId nulo) ou edita a empresa numa transação só: identidade, Book, soluções e
+   * grupos. O cadastro atual acompanha pela sincronização invertida. Devolve o id.
+   */
+  async salvarEmpresa(empresaId: string | null, input: SalvarEmpresaInput): Promise<string> {
+    validarEmpresa(empresaId === null, input);
+    const { data, error } = await this.cliente.rpc('salvar_empresa', {
+      p_empresa_id: empresaId,
+      p_dados: dadosParaBanco(input.dados),
+      p_solucoes: input.solucoes ? input.solucoes.map(solucaoParaBanco) : null,
+      p_grupos: input.grupos ?? null,
+    });
+    if (error) throw erroAoSalvar(error);
+    return data as string;
+  }
+
+  /**
+   * Importação da planilha: uma chamada do salvar_empresa por empresa, na ordem. Para no
+   * primeiro erro, dizendo de qual empresa; as anteriores ficam gravadas.
+   */
+  async importar(itens: EmpresaImportada[]): Promise<void> {
+    for (const item of itens) {
+      try {
+        await this.salvarEmpresa(item.empresaId, item.input);
+      } catch (erro) {
+        throw new ErroTraduzivel(
+          'erros.daLinha',
+          { linha: item.nome, erro },
+          `${item.nome}: ${(erro as Error).message}`
+        );
+      }
+    }
+  }
+
+  /** Inativar exige justificativa e inativa os contatos e encerra as taxas (no banco) */
+  async alterarStatus(
+    empresaId: string,
+    status: 'ativo' | 'inativo',
+    justificativa: string | null
+  ): Promise<void> {
+    const texto = justificativa?.trim() || null;
+    if (status === 'inativo' && !texto)
+      throw new ErroTraduzivel(
+        'erros.empresas.justificativaInativacao',
+        {},
+        'Informe a justificativa da inativação.'
+      );
+    const { error } = await this.cliente.rpc('alterar_status_empresa', {
+      p_empresa_id: empresaId,
+      p_status: status,
+      p_justificativa: texto,
+    });
+    if (error) throw falha('alterar o status da empresa', error);
+  }
+
+  /** Diferenças entre o cadastro novo e o atual, para o aviso da tela */
+  async conferirSincronizacao(): Promise<DivergenciaSincronizacao[]> {
+    const { data, error } = await this.cliente.rpc('conferir_sincronizacao_empresas');
+    if (error) throw falha('conferir a sincronização', error);
+    return ((data as Linha[]) ?? []).map((d) => ({
+      empresaId: d.empresa_id,
+      nomeAbreviado: d.nome_abreviado,
+      campo: d.campo,
+      valorNovo: d.valor_novo ?? null,
+      valorAtual: d.valor_atual ?? null,
+    }));
   }
 
   /** AMS e projeto por solução; quais soluções a empresa contrata vem da tela atual */

@@ -196,6 +196,9 @@ function cenario(rpcs: Record<string, (args: any) => any> = {}) {
           observacao: 'Janela trimestral',
           em_projeto: false,
           id_aranda: '123',
+          tipo_cobranca: 'ticket',
+          taxa_gallery: true,
+          descricao_status: 'Reativada em 2026',
           tipo_book: 'qualidade',
           template_padrao: 'portugues',
           link_sharepoint: 'https://exemplo.sharepoint.com/alfa',
@@ -214,6 +217,7 @@ function cenario(rpcs: Record<string, (args: any) => any> = {}) {
           empresas_informacoes_contrato: [contratoCompleto],
           empresas_organizacoes_aranda: [{ ativo: true }, { ativo: false }],
           bancos_horas: [{ ativo: true }, { ativo: true }, { ativo: false }],
+          empresa_grupos: [{ grupos_responsaveis: { id: 'g1', nome: 'Gestão AMS' } }],
         },
       ],
       empresas_solucoes: [
@@ -325,12 +329,50 @@ describe('EmpresasService.listar', () => {
       nomeCs: 'Pessoa CS',
       nomeComercial: null,
       observacao: 'Janela trimestral',
+      cadastro: {
+        grupoEmpresarial: 'GRUPO ÔMEGA',
+        emailTm: null,
+        vigenciaInicio: '2026-01-01',
+        vigenciaFim: null,
+        tipoCobranca: 'ticket',
+        taxaGallery: true,
+        tipoBook: 'qualidade',
+        templatePadrao: 'portugues',
+        linkSharepoint: 'https://exemplo.sharepoint.com/alfa',
+        bookPersonalizado: false,
+        bookAnexo: true,
+        consolidadoraId: 'e2',
+        metaSlaPercentual: 95,
+        quantidadeMinimaChamadosSla: 10,
+        grupos: [{ id: 'g1', nome: 'Gestão AMS' }],
+      },
     });
     expect(lista[1]).toMatchObject({
       modelo: 'legado',
       temAms: false,
       nomeCs: null,
       pendencias: ['ramo'],
+    });
+  });
+
+  it('campos do cadastro ausentes vêm com o padrão (planilha)', async () => {
+    const lista = await new EmpresasService(cenario() as any).listar();
+    expect(lista[1].cadastro).toEqual({
+      grupoEmpresarial: null,
+      emailTm: null,
+      vigenciaInicio: null,
+      vigenciaFim: null,
+      tipoCobranca: 'banco_horas',
+      taxaGallery: false,
+      tipoBook: 'nao_tem_book',
+      templatePadrao: null,
+      linkSharepoint: null,
+      bookPersonalizado: false,
+      bookAnexo: false,
+      consolidadoraId: null,
+      metaSlaPercentual: null,
+      quantidadeMinimaChamadosSla: null,
+      grupos: [],
     });
   });
 
@@ -378,6 +420,9 @@ describe('EmpresasService.carregar', () => {
       vigenciaFim: null,
       emailCs: 'CS.Alfa@sonda.com',
       idAranda: '123',
+      tipoCobranca: 'ticket',
+      taxaGallery: true,
+      descricaoStatus: 'Reativada em 2026',
       organizacoes: [{ id: 'o1', nome: 'EMPRESA ALFA S.A.' }],
       contatos: [
         {

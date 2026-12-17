@@ -2,11 +2,14 @@
 const empresasCadastro = {
   titulo: 'Companies',
   subtitulo: 'Clients, Aranda organizations and hour banks.',
-  novaNaTelaAtual: 'New company in the current screen',
-  editarNaTelaAtual: 'Edit in the current screen',
-  abrirNaTelaAtual: 'Open in the current screen',
-  telaAtualDica:
-    'Until the switchover, this data is kept in the current screen and synced to this one.',
+  novaEmpresa: 'New company',
+  conferencia: {
+    titulo: 'Current register differs from the new one in {{n}} field(s)',
+    descricao:
+      'The sync to the current register did not reach these fields. Save the company again on this screen; if the difference remains, contact support.',
+    item: '{{empresa}}: {{campo}} (here: {{novo}}; current: {{atual}})',
+    mais: 'and {{n}} more.',
+  },
   indicadores: {
     total: 'Companies',
     ativas: 'Active',
@@ -72,9 +75,23 @@ const empresasCadastro = {
       liberada: 'Multiple banks',
     },
     abas: 'Company sections',
+    inativar: 'Inactivate',
+    reativar: 'Reactivate',
+    inativarTitulo: 'Inactivate {{nome}}?',
+    inativarContatos: '{{n}} active contact(s) will be inactivated with the same justification.',
+    inativarTaxas: 'The current rates will have their term ended today.',
+    inativarBooks: 'The company leaves Book Generation, Sendings and Partial Balance.',
+    inativarConfirmar: 'Inactivate company',
+    justificativa: 'Justification',
+    justificativaPlaceholder: 'E.g.: contract ended',
+    reativarTitulo: 'Reactivate {{nome}}?',
+    reativarContatos:
+      'Inactivated contacts and rates do not come back by themselves: reactivate them on their screens.',
+    reativarConfirmar: 'Reactivate company',
   },
   identidade: {
     titulo: 'Identity',
+    editar: 'Edit',
     amsEProjetos: 'AMS and projects',
     grupoEmpresa: 'Company',
     grupoContrato: 'Contract',
@@ -95,9 +112,65 @@ const empresasCadastro = {
     emailCs: 'Customer Success e-mail',
     emailComercial: 'Sales e-mail',
     emailTm: 'T&M e-mail',
+    gruposResponsaveis: 'Owner groups',
+    taxaGallery: 'GALLERY rate',
     observacao: 'Note',
     anexos: 'Attachments',
     baixar: 'Download {{nome}}',
+  },
+  edicao: {
+    novaTitulo: 'New company',
+    editarTitulo: 'Edit identity',
+    criar: 'Create company',
+    novaAviso:
+      'The company is created in the multiple banks model. After creating it, register the bank in the Hour Banks tab and the Aranda organizations in the Information tab.',
+    vigenciaInicio: 'Term start',
+    vigenciaFim: 'Term end',
+    renomeouAviso:
+      'The Book sections other than usage use this name to find the tickets in Aranda. Check the Aranda organizations in the Information tab.',
+    contratada: 'Contracted',
+    contratadaDe: '{{solucao}} contracted',
+    taxaGallery: 'GALLERY rate',
+    taxaGalleryDe: 'Uses the GALLERY rate',
+    cancelaHoje: 'Cancelled from today: {{motivo}}',
+    amsNaTela: 'The AMS and In project of each solution are in "AMS and projects".',
+    gruposResponsaveis: 'Owner groups',
+    adicionarGrupo: 'Add group…',
+    gruposAjuda: 'The group e-mails are copied when the Book is sent.',
+    adicionarArquivo: 'Add file',
+    remover: 'Remove',
+    removerAnexo: 'Remove {{nome}}',
+    anexosAjuda:
+      'Up to 5 files of 10 MB. They are uploaded on save and go with the Book when "Attachment" is on in the Book tab.',
+    cancelarTitulo: 'Cancel {{solucao}}?',
+    cancelarDescricao:
+      'The solution is no longer contracted from today and the period stays in the history.',
+    cancelarSolucao: 'Cancel solution',
+    motivoCancelamento: 'Cancellation reason',
+    motivoPlaceholder: 'E.g.: end of contract',
+    emailInvalido: 'Invalid e-mail.',
+    fimAntesInicio: 'The end cannot be before the start.',
+    semSolucao: 'Contract at least one solution.',
+  },
+  edicaoBook: {
+    titulo: 'Edit Book',
+    semAms:
+      'Without AMS in any solution, the company has no Book nor billing type. Turn AMS on in "AMS and projects".',
+    secaoCobranca: 'Billing',
+    cobrancaAjuda:
+      'Used in Requests ("Others" does not create hour bank requests) and in the Partial Balance.',
+    escolha: 'Choose…',
+    templateVazio: 'Choose the template.',
+    sharepointInvalido: 'Enter a link starting with http:// or https://.',
+    metaInvalida: 'Between 0 and 100.',
+    personalizadoDescricao: 'Leaves the Sendings and goes to Custom Sendings.',
+    anexoDescricao: 'The company attachments go with the Book.',
+    nenhuma: 'None',
+    consolidadoraAjuda:
+      'The consolidated company leaves the Sendings: its Book goes with the consolidating one.',
+    secaoSla: 'SLA',
+    metaSla: 'SLA target (%)',
+    minimoSla: 'Minimum tickets for the SLA',
   },
   historicoSolucoes: {
     titulo: 'Solution history',
@@ -113,21 +186,19 @@ const empresasCadastro = {
     editarTitulo: 'Fix the {{solucao}} period',
     editarDescricao: 'The cancellation date is the first day without the solution.',
     cancelarNaTelaAtual:
-      'To cancel the solution, uncheck the product on the current companies screen. Only the start date is fixed here.',
+      'To cancel the solution, turn "Contracted" off in Edit, in the identity. Only the start date is fixed here.',
     motivoPlaceholder: 'E.g. termination signed in June',
   },
   ams: {
     titulo: 'AMS and projects',
-    subtitulo:
-      'The contracted solutions come from the current screen; here you adjust the AMS and projects of each one.',
+    subtitulo: 'The AMS and projects of each contracted solution.',
     secao: 'Contract',
     amsEm: 'AMS in {{solucao}}',
     projetoDe: '{{solucao}} in project',
     editarJustificativa: 'Edit the project justification of {{solucao}}',
     semAmsAviso: 'Without AMS in any solution, the company no longer has a Book.',
-    incluirSolucao:
-      'To add or remove a solution, edit the company in the current screen. FINANCEIRAS joins the contract after the switchover.',
-    nenhumaSolucao: 'No solution contracted in the current screen.',
+    incluirSolucao: 'To contract or cancel a solution, use Edit, in the identity.',
+    nenhumaSolucao: 'No solution contracted.',
     projetoTitulo: '{{solucao}} in project',
     projetoDescricao:
       'Briefly explain the project. The justification shows in the project icon tip, in the company list.',
@@ -378,9 +449,17 @@ const empresasCadastro = {
     colunaSituacao: 'Status',
     principal: 'Main',
     nenhum: 'No contact registered.',
+    editarEmClientes: 'Edit in Client Register',
   },
   book: {
     titulo: 'Book',
+    editar: 'Edit',
+    tipoCobranca: 'Billing type',
+    cobranca: {
+      banco_horas: 'Hour bank',
+      ticket: 'Ticket',
+      outros: 'Others',
+    },
     tipoBook: 'Book type',
     tipo: {
       nao_tem_book: 'No Book',
@@ -401,6 +480,10 @@ const empresasCadastro = {
     nao: 'No',
   },
   dicas: {
+    tipoCobranca:
+      'How the company is billed. Requests and Partial Balance use this field; "Others" does not create hour bank requests.',
+    gruposResponsaveis:
+      'Groups whose e-mails are copied when the Book is sent. The groups are kept in Owner Groups.',
     tipoBook:
       'Only the Quality type generates and sends the Book. "No Book" erases the template and the SharePoint link.',
     templatePadrao:
@@ -498,6 +581,56 @@ const empresasCadastro = {
       cs: 'Customer Success e-mail',
       comercial: 'Sales e-mail',
       observacao: 'Note',
+      id: 'ID',
+      grupoEmpresarial: 'Business group',
+      taxaGallery: 'GALLERY rate',
+      tm: 'T&M e-mail',
+      vigenciaInicio: 'Contract start',
+      vigenciaFim: 'Contract end',
+      anexoBook: 'Attachment in the Book',
+      grupos: 'Owner groups',
+    },
+  },
+  importar: {
+    titulo: 'Import companies',
+    modelo: 'companies-template',
+    regras: {
+      chave:
+        'The company is found by ID; without an ID, by full name and then by short name. If none matches, it is a new company (it needs the Customer Success e-mail and one solution).',
+      vazia:
+        'An empty cell keeps the current value. Solutions, AMS and In project use the codes (e.g. COMEX, FISCAIS); owner groups are separated by ";".',
+      solucoes:
+        'A solution missing from the sheet is not cancelled: cancelling asks for the reason and is done on the company screen.',
+      foraDaPlanilha:
+        'Status, hour banks and bank parameters are not imported; they stay on the company screen.',
+    },
+    erros: {
+      abreviadoVazio: 'Enter the short name.',
+      completoVazio: 'Enter the full name.',
+      idNaoExiste: 'No company with ID {{id}}.',
+      nomeDeOutra: 'The name {{nome}} already belongs to {{empresa}}.',
+      repetida: 'The same company is already on row {{linha}}.',
+      csVazio: 'A new company needs the Customer Success e-mail.',
+      semSolucao: 'A new company needs at least one solution.',
+      solucaoNaoExiste: 'Solution {{codigo}} does not exist.',
+      cancelamento: 'To cancel {{codigo}}, use the company screen (it asks for the reason).',
+      foraDasSolucoes: "{{codigo}} is not one of the company's solutions.",
+      projetoSemJustificativa:
+        'Explain the {{codigo}} project (e.g. "{{codigo}}: Implementation").',
+      email: '{{coluna}}: invalid e-mail.',
+      data: '{{coluna}}: use dd/mm/yyyy.',
+      fimAntesDoInicio: 'The contract end is before the start.',
+      simNao: '{{coluna}}: use Yes or No.',
+      gallerySemFiscais: 'The GALLERY rate only applies with the FISCAIS solution.',
+      opcao: '{{coluna}}: "{{valor}}" is not an option.',
+      link: 'SharePoint link: enter an address starting with http:// or https://.',
+      bookSemTemplate: 'With a Book, enter the default template.',
+      metaSla: 'SLA target: from 0 to 100.',
+      minimoSla: 'Minimum tickets: a whole number from 0.',
+      consolidadoraNaoExiste: 'Consolidating company {{nome}} does not exist.',
+      consolidadoraPropria: 'A company cannot consolidate itself.',
+      grupoNaoExiste: 'Owner group {{nome}} does not exist.',
+      observacaoLonga: 'The note is longer than {{limite}} characters.',
     },
   },
 };

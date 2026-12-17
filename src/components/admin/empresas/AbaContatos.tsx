@@ -1,19 +1,19 @@
-// Aba Contatos do detalhe da empresa. Na transição (Fases 3 a 5) os contatos são mantidos na
-// tela atual e chegam aqui só para leitura.
+// Aba Contatos do detalhe da empresa, só leitura: os contatos continuam sendo mantidos na tela
+// Cadastro de Clientes (Fase 6, P5), para onde o atalho leva.
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Star } from 'lucide-react';
+import { ExternalLink, Star } from 'lucide-react';
 import { Card } from '@/components/ds/Card';
 import { DataTable, type ColunaTabela } from '@/components/ds/DataTable';
 import { StatusBadge } from '@/components/ds/StatusBadge';
 import type { Contato } from '@/types/empresas';
-import { EditarNaTelaAtual } from './IdentidadeEmpresa';
+
+const CADASTRO_DE_CLIENTES = '/admin/clientes';
 
 export function AbaContatos({
-  empresaId,
   contatos,
   podeEditar,
 }: {
-  empresaId: string;
   contatos: Contato[];
   podeEditar: boolean;
 }) {
@@ -55,7 +55,16 @@ export function AbaContatos({
     <Card
       semPadding
       titulo={c('titulo')}
-      acoes={podeEditar ? <EditarNaTelaAtual empresaId={empresaId} /> : undefined}
+      acoes={
+        podeEditar ? (
+          <Link
+            to={CADASTRO_DE_CLIENTES}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-ds-fg-accent transition hover:bg-ds-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+          >
+            <ExternalLink className="h-3.5 w-3.5" /> {c('editarEmClientes')}
+          </Link>
+        ) : undefined
+      }
     >
       <DataTable
         rotulo={c('titulo')}

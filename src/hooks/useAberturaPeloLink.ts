@@ -1,39 +1,18 @@
-import { useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 /**
- * Tela atual de Empresas aberta pela tela nova, na transição: ?editar=<id> abre a edição da
- * empresa (depois de a lista carregar) e ?nova=1 abre o cadastro. O parâmetro sai do endereço
- * em seguida, para voltar ou recarregar não abrir de novo.
+ * Links antigos da tela atual de Empresas (?editar=<id> e ?nova=1). Desde a virada (Fase 6,
+ * B6) a tela atual é só consulta: a empresa abre na tela nova, que também cria. O link antigo
+ * é substituído no histórico, para voltar não abrir de novo.
  */
-export function useAberturaPeloLink<T extends { id: string }>(
-  empresas: T[],
-  carregando: boolean,
-  acoes: { editar: (empresa: T) => void; nova: () => void }
-) {
-  const [parametros, setParametros] = useSearchParams();
-  const ultimasAcoes = useRef(acoes);
-  ultimasAcoes.current = acoes;
+export function useAberturaPeloLink() {
+  const [parametros] = useSearchParams();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const id = parametros.get('editar');
-    const nova = parametros.get('nova');
-    if (!id && !nova) return;
-    if (id && carregando) return;
-
-    if (id) {
-      const empresa = empresas.find((e) => e.id === id);
-      if (empresa) ultimasAcoes.current.editar(empresa);
-    } else {
-      ultimasAcoes.current.nova();
-    }
-    setParametros(
-      (atuais) => {
-        atuais.delete('editar');
-        atuais.delete('nova');
-        return atuais;
-      },
-      { replace: true }
-    );
-  }, [parametros, carregando, empresas, setParametros]);
+    if (id) navigate(`/admin/empresas/${encodeURIComponent(id)}`, { replace: true });
+    else if (parametros.get('nova')) navigate('/admin/empresas', { replace: true });
+  }, [parametros, navigate]);
 }

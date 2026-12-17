@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useEmpresaCadastro, useEmpresasCadastro } from '../useEmpresasCadastro';
+import {
+  useConferenciaSincronizacao,
+  useCriarEmpresa,
+  useEmpresaCadastro,
+  useEmpresasCadastro,
+  useImportarEmpresas,
+} from '../useEmpresasCadastro';
 import { empresasService } from '@/services/empresasService';
 
 const toast = vi.fn();
@@ -23,6 +29,10 @@ vi.mock('@/services/empresasService', async (original) => ({
     salvarSolucoes: vi.fn(),
     salvarInformacoes: vi.fn(),
     salvarPeriodoSolucao: vi.fn(),
+    salvarEmpresa: vi.fn(),
+    alterarStatus: vi.fn(),
+    conferirSincronizacao: vi.fn(),
+    importar: vi.fn(),
   },
 }));
 
@@ -83,6 +93,16 @@ describe('useEmpresaCadastro', () => {
 
     await waitFor(() => expect(result.current.empresa?.nomeAbreviado).toBe('EMPRESA ALFA'));
     expect(service.carregar).toHaveBeenCalledWith('e1');
+  });
+
+  it('recarregar atualiza empresa e lista (ex.: depois de enviar anexos)', async () => {
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useEmpresaCadastro('e1'), { wrapper });
+
+    await act(() => result.current.recarregar());
+
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
   });
 
   it('salvar AMS e projetos recarrega empresa e lista, e avisa', async () => {
@@ -168,5 +188,174 @@ describe('useEmpresaCadastro', () => {
       description: 'A organização EMPRESA BETA LTDA já pertence à EMPRESA BETA.',
       variant: 'destructive',
     });
+  });
+
+  it('salvar a empresa grava pela empresa aberta, recarrega e avisa', async () => {
+    service.salvarEmpresa.mockResolvedValue('e1');
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useEmpresaCadastro('e1'), { wrapper });
+    const input = { dados: { observacao: 'x' } };
+
+    await act(() => result.current.salvarEmpresa(input));
+
+    expect(service.salvarEmpresa).toHaveBeenCalledWith('e1', input);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.empresas.empresaSalva' });
+  });
+
+  it('erro ao salvar a empresa avisa com a mensagem', async () => {
+    service.salvarEmpresa.mockRejectedValue(
+      new Error('Já existe uma empresa com o nome abreviado "ALFA".')
+    );
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useEmpresaCadastro('e1'), { wrapper });
+
+    await act(() => result.current.salvarEmpresa({ dados: {} }).catch(() => undefined));
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.empresas.erroSalvarEmpresa',
+      description: 'Já existe uma empresa com o nome abreviado "ALFA".',
+      variant: 'destructive',
+    });
+  });
+
+  it.each([
+    ['inativo', 'Contrato encerrado', 'avisos.empresas.empresaInativada'],
+    ['ativo', null, 'avisos.empresas.empresaReativada'],
+  ] as const)(
+    'mudar o status para %s grava, recarrega e avisa',
+    async (status, justificativa, aviso) => {
+      service.alterarStatus.mockResolvedValue(undefined);
+      const { wrapper, client } = criarWrapper();
+      const invalidar = vi.spyOn(client, 'invalidateQueries');
+      const { result } = renderHook(() => useEmpresaCadastro('e1'), { wrapper });
+
+      await act(() => result.current.alterarStatus({ status, justificativa }));
+
+      expect(service.alterarStatus).toHaveBeenCalledWith('e1', status, justificativa);
+      expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+      expect(toast).toHaveBeenCalledWith({ title: aviso });
+    }
+  );
+
+  it('erro ao mudar o status avisa', async () => {
+    service.alterarStatus.mockRejectedValue(new Error('Informe a justificativa da inativação.'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useEmpresaCadastro('e1'), { wrapper });
+
+    await act(() =>
+      result.current.alterarStatus({ status: 'inativo', justificativa: '' }).catch(() => undefined)
+    );
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.empresas.erroStatus',
+      description: 'Informe a justificativa da inativação.',
+      variant: 'destructive',
+    });
+  });
+});
+
+describe('useCriarEmpresa', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('cria, devolve o id, recarrega a lista e avisa', async () => {
+    service.salvarEmpresa.mockResolvedValue('nova');
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useCriarEmpresa(), { wrapper });
+    const input = {
+      dados: { nomeCompleto: 'NOVA LTDA', nomeAbreviado: 'NOVA', emailCs: 'cs@x.com' },
+    };
+
+    let id: string | undefined;
+    await act(async () => {
+      id = await result.current.criar(input);
+    });
+
+    expect(id).toBe('nova');
+    expect(service.salvarEmpresa).toHaveBeenCalledWith(null, input);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.empresas.empresaCriada' });
+  });
+
+  it('erro ao criar avisa', async () => {
+    service.salvarEmpresa.mockRejectedValue(new Error('Informe o e-mail do Customer Success.'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useCriarEmpresa(), { wrapper });
+
+    await act(() => result.current.criar({ dados: {} }).catch(() => undefined));
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.empresas.erroCriarEmpresa',
+      description: 'Informe o e-mail do Customer Success.',
+      variant: 'destructive',
+    });
+  });
+});
+
+describe('useImportarEmpresas', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const itens = [
+    { empresaId: 'e1', nome: 'ALFA', input: { dados: { observacao: 'x' } } },
+    { empresaId: null, nome: 'NOVA', input: { dados: { nomeAbreviado: 'NOVA' } } },
+  ];
+
+  it('grava as linhas, recarrega e dá um aviso só', async () => {
+    service.importar.mockResolvedValue(undefined);
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useImportarEmpresas(), { wrapper });
+
+    await act(() => result.current.importar(itens));
+
+    expect(service.importar).toHaveBeenCalledWith(itens);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.empresas.importadas.varios {"n":2}' });
+  });
+
+  it('erro avisa e recarrega (as anteriores ficam gravadas)', async () => {
+    service.importar.mockRejectedValue(new Error('NOVA: sem permissão'));
+    const { wrapper, client } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useImportarEmpresas(), { wrapper });
+
+    await act(() => result.current.importar(itens).catch(() => undefined));
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.empresas.erroImportar',
+      description: 'NOVA: sem permissão',
+      variant: 'destructive',
+    });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+  });
+});
+
+describe('useConferenciaSincronizacao', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('traz as divergências entre o cadastro novo e o atual', async () => {
+    const divergencias = [
+      {
+        empresaId: 'e1',
+        nomeAbreviado: 'ALFA',
+        campo: 'email_gestor',
+        valorNovo: 'a',
+        valorAtual: 'b',
+      },
+    ];
+    service.conferirSincronizacao.mockResolvedValue(divergencias);
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useConferenciaSincronizacao(), { wrapper });
+
+    await waitFor(() => expect(result.current.divergencias).toEqual(divergencias));
+  });
+
+  it('sem resposta ainda, a lista fica vazia', () => {
+    service.conferirSincronizacao.mockReturnValue(new Promise(() => undefined));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useConferenciaSincronizacao(), { wrapper });
+    expect(result.current.divergencias).toEqual([]);
   });
 });

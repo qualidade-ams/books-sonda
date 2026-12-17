@@ -1,13 +1,22 @@
-// Detalhe da empresa na tela nova de Empresas. Na transição (Fases 3 a 5) a identidade vem da
-// tela atual só para leitura; aqui se editam AMS e projetos (e, nas abas, o contrato e os bancos).
+// Detalhe da empresa na tela nova de Empresas. Desde a virada (Fase 6) toda a empresa é editada
+// aqui: identidade, soluções, grupos, anexos, Book, status, contrato e bancos.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ArrowLeft, CheckCircle2, ExternalLink, Eye, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  Power,
+  RotateCcw,
+  XCircle,
+} from 'lucide-react';
 import AdminLayout from '@/components/admin/LayoutAdmin';
 import { DsPage } from '@/components/ds/DsPage';
 import { FaixaPagina } from '@/components/ds/FaixaPagina';
 import { Callout } from '@/components/ds/Callout';
+import { ConfirmDialog } from '@/components/ds/ConfirmDialog';
 import { EmptyState } from '@/components/ds/EmptyState';
 import { DicasContext } from '@/components/ds/Dicas';
 import { atraso } from '@/components/ds/Visual';
@@ -20,9 +29,12 @@ import { AbaBancos } from '@/components/admin/empresas/AbaBancos';
 import { EdicaoBanco } from '@/components/admin/empresas/EdicaoBanco';
 import { AbaContatos } from '@/components/admin/empresas/AbaContatos';
 import { AbaBook } from '@/components/admin/empresas/AbaBook';
+import { EdicaoIdentidade } from '@/components/admin/empresas/EdicaoIdentidade';
+import { EdicaoBook } from '@/components/admin/empresas/EdicaoBook';
 import { SegmentedTabs } from '@/components/ds/SegmentedTabs';
-import { useEmpresaCadastro } from '@/hooks/useEmpresasCadastro';
+import { useEmpresaCadastro, useEmpresasCadastro } from '@/hooks/useEmpresasCadastro';
 import { useEmpresaAnexos } from '@/hooks/useEmpresaAnexos';
+import { useGruposResponsaveis } from '@/hooks/useGruposResponsaveis';
 import { useRamosAtividade } from '@/hooks/useRamosAtividade';
 import { useBancosHorasCadastro } from '@/hooks/useBancosHorasCadastro';
 import { useCatalogo } from '@/hooks/useCatalogo';
@@ -30,14 +42,18 @@ import { useBookTemplates } from '@/hooks/useBookTemplates';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAtualizarAoAbrir } from '@/hooks/useAtualizarAoAbrir';
 import { cn } from '@/lib/utils';
-import { telaAtualDaEmpresa } from '@/utils/empresasTela';
-import type { Anexo, ModeloEmpresa } from '@/types/empresas';
+import type { Anexo, ModeloEmpresa, SalvarEmpresaInput } from '@/types/empresas';
 import type { BancoCadastro } from '@/types/bancosHorasCadastro';
 import type { Catalogo } from '@/types/catalogo';
 import type { EmpresaAnexo } from '@/services/empresaAnexosService';
 
 type Edicao =
-  { tipo: 'ams' } | { tipo: 'historico' } | { tipo: 'banco'; banco: BancoCadastro | null } | null;
+  | { tipo: 'identidade' }
+  | { tipo: 'book' }
+  | { tipo: 'ams' }
+  | { tipo: 'historico' }
+  | { tipo: 'banco'; banco: BancoCadastro | null }
+  | null;
 
 /** Rótulo do campo (traduzido) → chave do texto do "i" */
 const DICAS: [string, string][] = [
@@ -49,6 +65,8 @@ const DICAS: [string, string][] = [
   ['empresasCadastro.identidade.emailCs', 'emailCs'],
   ['empresasCadastro.identidade.emailComercial', 'emailComercial'],
   ['empresasCadastro.identidade.emailTm', 'emailTm'],
+  ['empresasCadastro.identidade.gruposResponsaveis', 'gruposResponsaveis'],
+  ['empresasCadastro.book.tipoCobranca', 'tipoCobranca'],
   ['empresasCadastro.identidade.observacao', 'observacao'],
   ['empresasCadastro.identidade.anexos', 'anexos'],
   ['empresasCadastro.informacoes.idAranda', 'idAranda'],
@@ -147,8 +165,17 @@ export default function EmpresaDetalhe() {
   const podeEditarEmpresa = hasPermission('empresas', 'edit');
   const podeEditarBancos = hasPermission('bancos_horas_parametros', 'edit');
   const soLeitura = !podeEditarEmpresa && !podeEditarBancos;
-  const { empresa, isLoading, error, salvarSolucoes, salvarInformacoes, salvarPeriodoSolucao } =
-    useEmpresaCadastro(empresaId);
+  const {
+    empresa,
+    isLoading,
+    error,
+    salvarSolucoes,
+    salvarInformacoes,
+    salvarPeriodoSolucao,
+    salvarEmpresa,
+    alterarStatus,
+    recarregar,
+  } = useEmpresaCadastro(empresaId);
   const { ramos } = useRamosAtividade();
   const bancosHook = useBancosHorasCadastro(empresaId);
   const { solucoes, produtos, modulos } = useCatalogo();
@@ -156,11 +183,15 @@ export default function EmpresaDetalhe() {
     () => ({ solucoes, produtos, modulos }),
     [solucoes, produtos, modulos]
   );
-  // Só o download: sem id, o hook não busca a lista de anexos
-  const { downloadAnexo } = useEmpresaAnexos();
-  const { getTemplateById } = useBookTemplates();
+  // Sem id, o hook não busca a lista: os anexos salvos vêm com a empresa; aqui só o download e
+  // os arquivos escolhidos na edição, que sobem depois de salvar
+  const anexos = useEmpresaAnexos();
+  const { grupos } = useGruposResponsaveis();
+  const { empresas } = useEmpresasCadastro();
+  const { bookTemplateOptions, getTemplateById } = useBookTemplates();
   const [editando, setEditando] = useState<Edicao>(null);
   const [aba, setAba] = useState('informacoes');
+  const [status, setStatus] = useState<'inativar' | 'reativar' | null>(null);
 
   const dicas = useMemo(
     () =>
@@ -170,7 +201,31 @@ export default function EmpresaDetalhe() {
     [t]
   );
   const baixar = (a: Anexo) =>
-    downloadAnexo({ storage_path: a.storagePath, nome_original: a.nome } as EmpresaAnexo);
+    anexos.downloadAnexo({ storage_path: a.storagePath, nome_original: a.nome } as EmpresaAnexo);
+
+  const fecharIdentidade = () => {
+    anexos.limparPendentes();
+    setEditando(null);
+  };
+  /** Grava a empresa; só então mexe nos anexos (o erro da gravação mantém a edição aberta) */
+  const salvarIdentidade = async (input: SalvarEmpresaInput, removidos: string[]) => {
+    await salvarEmpresa(input);
+    try {
+      for (const id of removidos) await anexos.excluirAnexoSalvo(id);
+      await anexos.uploadTodosPendentes(empresaId!);
+    } finally {
+      await recarregar();
+      setEditando(null);
+    }
+  };
+  const mudarStatus = async (novo: 'ativo' | 'inativo', justificativa: string | null) => {
+    setStatus(null);
+    try {
+      await alterarStatus({ status: novo, justificativa });
+    } catch {
+      // O hook já avisou
+    }
+  };
 
   const voltar = (
     <Link to="/admin/empresas" className={cn(botaoVidro, 'h-9 md:h-8')}>
@@ -212,6 +267,40 @@ export default function EmpresaDetalhe() {
       );
 
     // Um nível a mais: a edição ocupa a tela; "voltar" retorna para a empresa
+    if (editando?.tipo === 'identidade')
+      return (
+        <EdicaoIdentidade
+          empresa={empresa}
+          solucoes={solucoes.filter((s) => s.ativo)}
+          gruposDisponiveis={grupos.map((g) => ({
+            id: g.id,
+            nome: g.nome,
+            descricao: g.descricao ?? null,
+          }))}
+          anexosPendentes={anexos.anexosPendentes.map((a) => ({
+            id: a.id,
+            nome: a.arquivo.name,
+            tamanhoBytes: a.arquivo.size,
+          }))}
+          onAdicionarArquivos={anexos.adicionarArquivos}
+          onRemoverPendente={anexos.removerAnexoPendente}
+          onFechar={fecharIdentidade}
+          onSalvar={salvarIdentidade}
+        />
+      );
+    if (editando?.tipo === 'book')
+      return (
+        <EdicaoBook
+          empresa={empresa}
+          templates={bookTemplateOptions.map((o) => ({ valor: o.value, rotulo: o.label }))}
+          consolidadoras={empresas.filter((e) => e.status === 'ativo')}
+          onFechar={() => setEditando(null)}
+          onSalvar={async (dados) => {
+            await salvarEmpresa({ dados });
+            setEditando(null);
+          }}
+        />
+      );
     if (editando?.tipo === 'ams')
       return (
         <EdicaoAmsProjetos
@@ -260,10 +349,22 @@ export default function EmpresaDetalhe() {
         <FaixaPagina>
           <div className="pb-24 pt-1 md:pb-28">
             {voltar}
-            <div className="ds-surgir mt-4 max-w-3xl">
-              <h1 className="font-ds-title text-[26px] font-semibold leading-8 tracking-tight md:text-[34px] md:leading-[42px]">
+            <div className="ds-surgir mt-4 flex flex-wrap items-end justify-between gap-3">
+              <h1 className="max-w-3xl font-ds-title text-[26px] font-semibold leading-8 tracking-tight md:text-[34px] md:leading-[42px]">
                 {empresa.nomeAbreviado}
               </h1>
+              {podeEditarEmpresa && (
+                <button
+                  type="button"
+                  className={botaoVidro}
+                  onClick={() => setStatus(ativa ? 'inativar' : 'reativar')}
+                >
+                  {ativa ? <Power className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
+                  {ativa
+                    ? t('empresasCadastro.detalhe.inativar')
+                    : t('empresasCadastro.detalhe.reativar')}
+                </button>
+              )}
             </div>
             <div className="ds-surgir mt-3 flex flex-wrap gap-2" style={atraso(100)}>
               <SeloTopo tom={ativa ? 'success' : 'danger'}>
@@ -285,15 +386,6 @@ export default function EmpresaDetalhe() {
                   {t('empresasCadastro.detalhe.somenteVisualizacao')}
                 </SeloTopo>
               )}
-              {podeEditarEmpresa && (
-                <Link
-                  to={telaAtualDaEmpresa(empresa.id)}
-                  title={t('empresasCadastro.telaAtualDica')}
-                  className={cn(botaoVidro, 'h-7 rounded-full px-2.5 text-xs md:h-7')}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" /> {t('empresasCadastro.abrirNaTelaAtual')}
-                </Link>
-              )}
             </div>
           </div>
         </FaixaPagina>
@@ -301,9 +393,44 @@ export default function EmpresaDetalhe() {
         <IdentidadeEmpresa
           empresa={empresa}
           podeEditar={podeEditarEmpresa}
+          onEditar={() => setEditando({ tipo: 'identidade' })}
           onEditarAms={() => setEditando({ tipo: 'ams' })}
           onVerHistorico={() => setEditando({ tipo: 'historico' })}
           onBaixarAnexo={baixar}
+        />
+
+        {!ativa && empresa.descricaoStatus && (
+          <Callout tom="warning" className="mt-4" titulo={t('empresasCadastro.situacao.inativa')}>
+            {empresa.descricaoStatus}
+          </Callout>
+        )}
+
+        <ConfirmDialog
+          aberto={status === 'inativar'}
+          onOpenChange={(v) => !v && setStatus(null)}
+          titulo={t('empresasCadastro.detalhe.inativarTitulo', { nome: empresa.nomeAbreviado })}
+          consequencias={[
+            t('empresasCadastro.detalhe.inativarContatos', {
+              n: empresa.contatos.filter((c) => c.ativo).length,
+            }),
+            t('empresasCadastro.detalhe.inativarTaxas'),
+            t('empresasCadastro.detalhe.inativarBooks'),
+          ]}
+          rotuloConfirmar={t('empresasCadastro.detalhe.inativarConfirmar')}
+          tom="perigo"
+          justificativa={{
+            rotulo: t('empresasCadastro.detalhe.justificativa'),
+            placeholder: t('empresasCadastro.detalhe.justificativaPlaceholder'),
+          }}
+          onConfirmar={(j) => mudarStatus('inativo', j?.trim() || null)}
+        />
+        <ConfirmDialog
+          aberto={status === 'reativar'}
+          onOpenChange={(v) => !v && setStatus(null)}
+          titulo={t('empresasCadastro.detalhe.reativarTitulo', { nome: empresa.nomeAbreviado })}
+          consequencias={[t('empresasCadastro.detalhe.reativarContatos')]}
+          rotuloConfirmar={t('empresasCadastro.detalhe.reativarConfirmar')}
+          onConfirmar={() => mudarStatus('ativo', null)}
         />
 
         <div className="mt-6 space-y-4">
@@ -344,15 +471,12 @@ export default function EmpresaDetalhe() {
                 onTentarNovamente={bancosHook.recarregar}
               />
             ) : aba === 'contatos' ? (
-              <AbaContatos
-                empresaId={empresa.id}
-                contatos={empresa.contatos}
-                podeEditar={podeEditarEmpresa}
-              />
+              <AbaContatos contatos={empresa.contatos} podeEditar={podeEditarEmpresa} />
             ) : aba === 'book' ? (
               <AbaBook
-                empresaId={empresa.id}
                 book={empresa.book}
+                tipoCobranca={empresa.tipoCobranca}
+                onEditar={() => setEditando({ tipo: 'book' })}
                 temAms={empresa.solucoes.some((s) => s.temAms)}
                 nomeTemplate={
                   empresa.book.templatePadrao

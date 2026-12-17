@@ -1,15 +1,13 @@
-// Identidade da empresa no detalhe. Na transição (Fases 3 a 5) vem da tela atual só para
-// leitura; aqui só AMS e projetos por solução são editados.
+// Identidade da empresa no detalhe. Desde a virada (Fase 6) é editada aqui: "Editar" abre a
+// identidade, as soluções, os grupos e os anexos; "AMS e projetos", o AMS de cada solução.
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, FolderKanban, History, Paperclip, Pencil } from 'lucide-react';
+import { FolderKanban, History, Paperclip, Pencil } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ds/Button';
 import { useDicas } from '@/components/ds/Dicas';
 import { InfoDica, ValorCopiavel } from '@/components/ds/Formulario';
 import { formatarDia } from '@/hooks/useUltimaAlteracao';
-import { telaAtualDaEmpresa } from '@/utils/empresasTela';
 import type { Anexo, EmpresaDetalhe } from '@/types/empresas';
 
 const Vazio = () => <span className="text-ds-fg-muted">—</span>;
@@ -39,29 +37,18 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-/** Atalho para a tela atual, já na empresa, onde a identidade é mantida até a virada */
-export function EditarNaTelaAtual({ empresaId }: { empresaId: string }) {
-  const { t } = useTranslation();
-  return (
-    <Link
-      to={telaAtualDaEmpresa(empresaId)}
-      title={t('empresasCadastro.telaAtualDica')}
-      className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-ds-fg-accent transition hover:bg-ds-accent-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
-    >
-      <ExternalLink className="h-3.5 w-3.5" /> {t('empresasCadastro.editarNaTelaAtual')}
-    </Link>
-  );
-}
-
 export function IdentidadeEmpresa({
   empresa,
   podeEditar,
+  onEditar,
   onEditarAms,
   onVerHistorico,
   onBaixarAnexo,
 }: {
   empresa: EmpresaDetalhe;
   podeEditar: boolean;
+  /** Abre a edição da identidade (só para quem edita) */
+  onEditar?: () => void;
   onEditarAms: () => void;
   /** Períodos das soluções, inclusive as canceladas (aberto a quem só visualiza) */
   onVerHistorico?: () => void;
@@ -89,7 +76,11 @@ export function IdentidadeEmpresa({
             <Button tamanho="sm" variante="fantasma" onClick={onEditarAms}>
               <Pencil /> {r('amsEProjetos')}
             </Button>
-            <EditarNaTelaAtual empresaId={empresa.id} />
+            {onEditar && (
+              <Button tamanho="sm" variante="fantasma" onClick={onEditar}>
+                <Pencil /> {r('editar')}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -132,6 +123,11 @@ export function IdentidadeEmpresa({
                         </span>
                       ) : (
                         <span className="text-xs text-ds-fg-muted">{r('semAms')}</span>
+                      )}
+                      {s.codigo === 'FISCAIS' && empresa.taxaGallery && (
+                        <span className="rounded-full border border-ds-border px-1.5 text-[11px] text-ds-fg-secondary">
+                          {r('taxaGallery')}
+                        </span>
                       )}
                       {s.emProjeto && (
                         // A justificativa aparece ao passar o mouse (ou focar) no selo
@@ -180,6 +176,9 @@ export function IdentidadeEmpresa({
             {copiavel(empresa.emailComercial, r('emailComercial'))}
           </Item>
           <Item rotulo={r('emailTm')}>{copiavel(empresa.emailTm, r('emailTm'))}</Item>
+          <Item rotulo={r('gruposResponsaveis')}>
+            {empresa.grupos?.length ? empresa.grupos.map((g) => g.nome).join(', ') : <Vazio />}
+          </Item>
         </Grupo>
 
         <Grupo titulo={r('grupoObservacao')}>

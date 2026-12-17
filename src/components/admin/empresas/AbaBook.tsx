@@ -1,12 +1,13 @@
-// Aba Book do detalhe da empresa. Na transição (Fases 3 a 5) o Book é mantido na tela atual e
-// chega aqui só para leitura; a edição nesta tela entra na virada (Fase 6).
+// Aba Book do detalhe da empresa: Book e tipo de cobrança. Desde a virada (Fase 6) são
+// editados aqui, pelo "Editar" do cartão.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Pencil } from 'lucide-react';
+import { Button } from '@/components/ds/Button';
 import { Card } from '@/components/ds/Card';
 import { useDicas } from '@/components/ds/Dicas';
 import { InfoDica } from '@/components/ds/Formulario';
-import type { BookEmpresa } from '@/types/empresas';
-import { EditarNaTelaAtual } from './IdentidadeEmpresa';
+import type { BookEmpresa, TipoCobranca } from '@/types/empresas';
 
 function Item({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   const dica = useDicas()[rotulo];
@@ -22,18 +23,20 @@ function Item({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 }
 
 export function AbaBook({
-  empresaId,
   book,
+  tipoCobranca,
   temAms,
   nomeTemplate,
   podeEditar,
+  onEditar,
 }: {
-  empresaId: string;
   book: BookEmpresa;
+  tipoCobranca: TipoCobranca;
   temAms: boolean;
   /** Nome do template padrão (resolvido pela tela); sem nome, mostra "Template personalizado" */
   nomeTemplate?: string;
   podeEditar: boolean;
+  onEditar: () => void;
 }) {
   const { t } = useTranslation();
   const b = (chave: string) => t(`empresasCadastro.book.${chave}`);
@@ -45,9 +48,18 @@ export function AbaBook({
   return (
     <Card
       titulo={b('titulo')}
-      acoes={podeEditar ? <EditarNaTelaAtual empresaId={empresaId} /> : undefined}
+      acoes={
+        podeEditar ? (
+          <Button tamanho="sm" variante="fantasma" onClick={onEditar}>
+            <Pencil /> {b('editar')}
+          </Button>
+        ) : undefined
+      }
     >
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        <Item rotulo={b('tipoCobranca')}>
+          {temAms ? b(`cobranca.${tipoCobranca}`) : b('semAms')}
+        </Item>
         <Item rotulo={b('tipoBook')}>{temAms ? b(`tipo.${book.tipoBook}`) : b('semAms')}</Item>
         {temBook && (
           <>

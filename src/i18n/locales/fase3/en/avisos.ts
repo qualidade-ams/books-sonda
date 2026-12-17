@@ -91,6 +91,18 @@ const avisos = {
     erroPeriodo: 'Could not save the solution period',
     informacoesSalvas: 'Information saved',
     erroInformacoes: 'Could not save the information',
+    empresaSalva: 'Company saved',
+    erroSalvarEmpresa: 'Could not save the company',
+    empresaCriada: 'Company created',
+    erroCriarEmpresa: 'Could not create the company',
+    importadas: {
+      um: '{{n}} company imported',
+      varios: '{{n}} companies imported',
+    },
+    erroImportar: 'Could not import the companies',
+    empresaInativada: 'Company deactivated',
+    empresaReativada: 'Company reactivated',
+    erroStatus: "Could not change the company's status",
   },
   menu: {
     salvo: 'Menu saved',

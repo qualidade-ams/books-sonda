@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -49,33 +49,36 @@ const renderizar = (ui: React.ReactElement) =>
   );
 
 describe('AbaContatos', () => {
-  it('lista os contatos, com o principal e a situação; o atalho só para quem edita', () => {
-    const { unmount } = renderizar(<AbaContatos empresaId="e1" contatos={CONTATOS} podeEditar />);
+  it('lista os contatos, com o principal e a situação; o atalho para o Cadastro de Clientes só para quem edita', () => {
+    const { unmount } = renderizar(<AbaContatos contatos={CONTATOS} podeEditar />);
     const lista = within(screen.getByRole('list', { name: 'empresasCadastro.contatos.titulo' }));
     expect(lista.getByLabelText('empresasCadastro.contatos.principal')).toBeInTheDocument();
     expect(lista.getByText('b@cliente.com')).toBeInTheDocument();
     expect(lista.getByText('fase3Comum.inativo')).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'empresasCadastro.editarNaTelaAtual' })
-    ).toHaveAttribute('href', '/admin/empresas-clientes?editar=e1');
+      screen.getByRole('link', { name: 'empresasCadastro.contatos.editarEmClientes' })
+    ).toHaveAttribute('href', '/admin/clientes');
     unmount();
-    renderizar(<AbaContatos empresaId="e1" contatos={[]} podeEditar={false} />);
+    renderizar(<AbaContatos contatos={[]} podeEditar={false} />);
     expect(screen.getByText('empresasCadastro.contatos.nenhum')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });
 
 describe('AbaBook', () => {
-  it('Book de Qualidade: template pelo nome, SharePoint, opções e SLA', () => {
+  it('Book de Qualidade: cobrança, template pelo nome, SharePoint, opções e SLA', () => {
     renderizar(
       <AbaBook
-        empresaId="e1"
         book={BOOK}
+        tipoCobranca="ticket"
         temAms
         nomeTemplate="Template Samarco"
         podeEditar={false}
+        onEditar={vi.fn()}
       />
     );
+    expect(screen.getByText('empresasCadastro.book.cobranca.ticket')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('empresasCadastro.book.tipo.qualidade')).toBeInTheDocument();
     expect(screen.getByText('Template Samarco')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'https://sharepoint.com/alfa' })).toHaveAttribute(
@@ -87,20 +90,33 @@ describe('AbaBook', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   });
 
-  it('sem AMS, não há Book; sem Book, nem template nem opções', () => {
+  it('sem AMS, não há Book; sem Book, nem template nem opções; quem edita abre a edição', () => {
     const { unmount } = renderizar(
-      <AbaBook empresaId="e1" book={BOOK} temAms={false} podeEditar={false} />
+      <AbaBook
+        book={BOOK}
+        tipoCobranca="banco_horas"
+        temAms={false}
+        podeEditar={false}
+        onEditar={vi.fn()}
+      />
     );
-    expect(screen.getByText('empresasCadastro.book.semAms')).toBeInTheDocument();
+    expect(screen.getAllByText('empresasCadastro.book.semAms')).toHaveLength(2);
     expect(screen.queryByText('empresasCadastro.book.templatePadrao')).not.toBeInTheDocument();
     unmount();
+    const onEditar = vi.fn();
     renderizar(
-      <AbaBook empresaId="e1" book={{ ...BOOK, tipoBook: 'nao_tem_book' }} temAms podeEditar />
+      <AbaBook
+        book={{ ...BOOK, tipoBook: 'nao_tem_book' }}
+        tipoCobranca="banco_horas"
+        temAms
+        podeEditar
+        onEditar={onEditar}
+      />
     );
     expect(screen.queryByText('empresasCadastro.book.linkSharepoint')).not.toBeInTheDocument();
     expect(screen.queryByText('empresasCadastro.book.consolidadora')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'empresasCadastro.editarNaTelaAtual' })
-    ).toHaveAttribute('href', '/admin/empresas-clientes?editar=e1');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'empresasCadastro.book.editar' }));
+    expect(onEditar).toHaveBeenCalled();
   });
 });

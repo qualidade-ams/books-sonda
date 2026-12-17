@@ -2,10 +2,14 @@
 const empresasCadastro = {
   titulo: 'Empresas',
   subtitulo: 'Clientes, organizações do Aranda e bancos de horas.',
-  novaNaTelaAtual: 'Nova empresa na tela atual',
-  editarNaTelaAtual: 'Editar na tela atual',
-  abrirNaTelaAtual: 'Abrir na tela atual',
-  telaAtualDica: 'Até a virada, estes dados são mantidos na tela atual e sincronizados para esta.',
+  novaEmpresa: 'Nova empresa',
+  conferencia: {
+    titulo: 'Cadastro atual diferente do novo em {{n}} campo(s)',
+    descricao:
+      'A sincronização para o cadastro atual não chegou a estes campos. Salve a empresa de novo nesta tela; se a diferença continuar, avise o suporte.',
+    item: '{{empresa}}: {{campo}} (aqui: {{novo}}; no atual: {{atual}})',
+    mais: 'e mais {{n}}.',
+  },
   indicadores: {
     total: 'Empresas',
     ativas: 'Ativas',
@@ -71,9 +75,22 @@ const empresasCadastro = {
       liberada: 'Bancos múltiplos',
     },
     abas: 'Seções da empresa',
+    inativar: 'Inativar',
+    reativar: 'Reativar',
+    inativarTitulo: 'Inativar {{nome}}?',
+    inativarContatos: '{{n}} contato(s) ativo(s) serão inativados com a mesma justificativa.',
+    inativarTaxas: 'As taxas vigentes terão a vigência encerrada hoje.',
+    inativarBooks: 'A empresa sai da Geração de Books, dos Disparos e do Saldo Parcial.',
+    inativarConfirmar: 'Inativar empresa',
+    justificativa: 'Justificativa',
+    justificativaPlaceholder: 'Ex.: contrato encerrado',
+    reativarTitulo: 'Reativar {{nome}}?',
+    reativarContatos: 'Contatos e taxas inativados não voltam sozinhos: reative nas telas deles.',
+    reativarConfirmar: 'Reativar empresa',
   },
   identidade: {
     titulo: 'Identidade',
+    editar: 'Editar',
     amsEProjetos: 'AMS e projetos',
     grupoEmpresa: 'Empresa',
     grupoContrato: 'Contrato',
@@ -94,9 +111,65 @@ const empresasCadastro = {
     emailCs: 'E-mail do Customer Success',
     emailComercial: 'E-mail do Comercial',
     emailTm: 'E-mail do T&M',
+    gruposResponsaveis: 'Grupos de responsáveis',
+    taxaGallery: 'Taxa GALLERY',
     observacao: 'Observação',
     anexos: 'Anexos',
     baixar: 'Baixar {{nome}}',
+  },
+  edicao: {
+    novaTitulo: 'Nova empresa',
+    editarTitulo: 'Editar identidade',
+    criar: 'Criar empresa',
+    novaAviso:
+      'A empresa nasce no modelo de bancos múltiplos. Depois de criar, cadastre o banco na aba Bancos de Horas e as organizações do Aranda na aba Informações.',
+    vigenciaInicio: 'Início da vigência',
+    vigenciaFim: 'Fim da vigência',
+    renomeouAviso:
+      'As seções do Book além do consumo usam este nome para achar os chamados no Aranda. Confira as organizações do Aranda na aba Informações.',
+    contratada: 'Contratada',
+    contratadaDe: '{{solucao}} contratada',
+    taxaGallery: 'Taxa GALLERY',
+    taxaGalleryDe: 'Usa a taxa GALLERY',
+    cancelaHoje: 'Cancela a partir de hoje: {{motivo}}',
+    amsNaTela: 'O AMS e o Em projeto de cada solução ficam em "AMS e projetos".',
+    gruposResponsaveis: 'Grupos de responsáveis',
+    adicionarGrupo: 'Adicionar grupo…',
+    gruposAjuda: 'Os e-mails dos grupos vão em cópia no envio do Book.',
+    adicionarArquivo: 'Adicionar arquivo',
+    remover: 'Remover',
+    removerAnexo: 'Remover {{nome}}',
+    anexosAjuda:
+      'Até 5 arquivos de 10 MB. Sobem ao salvar e vão junto no envio do Book quando "Anexo" está ligado na aba Book.',
+    cancelarTitulo: 'Cancelar {{solucao}}?',
+    cancelarDescricao:
+      'A solução deixa de ser contratada a partir de hoje e o período fica no histórico.',
+    cancelarSolucao: 'Cancelar solução',
+    motivoCancelamento: 'Motivo do cancelamento',
+    motivoPlaceholder: 'Ex.: fim do contrato',
+    emailInvalido: 'E-mail inválido.',
+    fimAntesInicio: 'O fim não pode ser antes do início.',
+    semSolucao: 'Contrate pelo menos uma solução.',
+  },
+  edicaoBook: {
+    titulo: 'Editar Book',
+    semAms:
+      'Sem AMS em nenhuma solução, a empresa não tem Book nem tipo de cobrança. Ligue o AMS em "AMS e projetos".',
+    secaoCobranca: 'Cobrança',
+    cobrancaAjuda:
+      'Usado em Requerimentos ("Outros" não lança requerimento de banco de horas) e no Saldo Parcial.',
+    escolha: 'Escolha…',
+    templateVazio: 'Escolha o template.',
+    sharepointInvalido: 'Informe um link que comece com http:// ou https://.',
+    metaInvalida: 'Entre 0 e 100.',
+    personalizadoDescricao: 'Sai dos Disparos e vai para Disparos Personalizados.',
+    anexoDescricao: 'Os anexos da empresa vão junto com o Book.',
+    nenhuma: 'Nenhuma',
+    consolidadoraAjuda:
+      'A empresa consolidada sai dos Disparos: o Book dela vai junto com o da consolidadora.',
+    secaoSla: 'SLA',
+    metaSla: 'Meta de SLA (%)',
+    minimoSla: 'Mínimo de chamados para o SLA',
   },
   historicoSolucoes: {
     titulo: 'Histórico das soluções',
@@ -112,21 +185,19 @@ const empresasCadastro = {
     editarTitulo: 'Corrigir o período de {{solucao}}',
     editarDescricao: 'O cancelamento é o primeiro dia sem a solução.',
     cancelarNaTelaAtual:
-      'Para cancelar a solução, desmarque o produto na tela atual de empresas. Aqui se corrige só o início.',
+      'Para cancelar a solução, desligue "Contratada" em Editar, na identidade. Aqui se corrige só o início.',
     motivoPlaceholder: 'Ex.: distrato assinado em junho',
   },
   ams: {
     titulo: 'AMS e projetos',
-    subtitulo:
-      'As soluções contratadas vêm da tela atual; aqui se ajustam o AMS e os projetos de cada uma.',
+    subtitulo: 'O AMS e os projetos de cada solução contratada.',
     secao: 'Contrato',
     amsEm: 'AMS em {{solucao}}',
     projetoDe: '{{solucao}} em projeto',
     editarJustificativa: 'Editar justificativa do projeto de {{solucao}}',
     semAmsAviso: 'Sem AMS em nenhuma solução, a empresa deixa de ter Book.',
-    incluirSolucao:
-      'Para incluir ou tirar uma solução, edite a empresa na tela atual. FINANCEIRAS entra no contrato depois da virada do cadastro.',
-    nenhumaSolucao: 'Nenhuma solução contratada na tela atual.',
+    incluirSolucao: 'Para contratar ou cancelar uma solução, use Editar, na identidade.',
+    nenhumaSolucao: 'Nenhuma solução contratada.',
     projetoTitulo: '{{solucao}} em projeto',
     projetoDescricao:
       'Explique brevemente o projeto. A justificativa aparece na dica do ícone de projeto, na lista de empresas.',
@@ -377,9 +448,17 @@ const empresasCadastro = {
     colunaSituacao: 'Situação',
     principal: 'Principal',
     nenhum: 'Nenhum contato cadastrado.',
+    editarEmClientes: 'Editar em Cadastro de Clientes',
   },
   book: {
     titulo: 'Book',
+    editar: 'Editar',
+    tipoCobranca: 'Tipo de cobrança',
+    cobranca: {
+      banco_horas: 'Banco de horas',
+      ticket: 'Ticket',
+      outros: 'Outros',
+    },
     tipoBook: 'Tipo de Book',
     tipo: {
       nao_tem_book: 'Não tem Book',
@@ -400,6 +479,10 @@ const empresasCadastro = {
     nao: 'Não',
   },
   dicas: {
+    tipoCobranca:
+      'Como a empresa é cobrada. Requerimentos e Saldo Parcial usam este campo; "Outros" não lança requerimento de banco de horas.',
+    gruposResponsaveis:
+      'Grupos cujos e-mails vão em cópia no envio do Book. Os grupos são mantidos em Grupos Responsáveis.',
     tipoBook:
       'Só o tipo Qualidade gera e dispara o Book. "Não tem Book" apaga o template e o link do SharePoint.',
     templatePadrao:
@@ -500,6 +583,55 @@ const empresasCadastro = {
       cs: 'E-mail do Customer Success',
       comercial: 'E-mail do Comercial',
       observacao: 'Observação',
+      id: 'ID',
+      grupoEmpresarial: 'Grupo empresarial',
+      taxaGallery: 'Taxa GALLERY',
+      tm: 'E-mail do T&M',
+      vigenciaInicio: 'Início da vigência',
+      vigenciaFim: 'Fim da vigência',
+      anexoBook: 'Anexo no Book',
+      grupos: 'Grupos de responsáveis',
+    },
+  },
+  importar: {
+    titulo: 'Importar empresas',
+    modelo: 'modelo-empresas',
+    regras: {
+      chave:
+        'A empresa é achada pelo ID; sem ID, pelo nome completo e depois pelo abreviado. Sem nenhum deles, é uma empresa nova (precisa do e-mail do CS e de uma solução).',
+      vazia:
+        'Célula vazia não muda o valor atual. Soluções, AMS e Em projeto usam os códigos (ex.: COMEX, FISCAIS); grupos de responsáveis vão separados por ";".',
+      solucoes:
+        'Solução que falta na planilha não é cancelada: o cancelamento pede o motivo e é feito na tela da empresa.',
+      foraDaPlanilha:
+        'Status, bancos de horas e parâmetros de banco não são importados; ficam na tela da empresa.',
+    },
+    erros: {
+      abreviadoVazio: 'Informe o nome abreviado.',
+      completoVazio: 'Informe o nome completo.',
+      idNaoExiste: 'Nenhuma empresa com o ID {{id}}.',
+      nomeDeOutra: 'O nome {{nome}} já é da empresa {{empresa}}.',
+      repetida: 'A mesma empresa já está na linha {{linha}}.',
+      csVazio: 'Empresa nova precisa do e-mail do Customer Success.',
+      semSolucao: 'Empresa nova precisa de ao menos uma solução.',
+      solucaoNaoExiste: 'Solução {{codigo}} não existe.',
+      cancelamento: 'Para cancelar {{codigo}}, use a tela da empresa (pede o motivo).',
+      foraDasSolucoes: '{{codigo}} não está nas soluções da empresa.',
+      projetoSemJustificativa: 'Explique o projeto de {{codigo}} (ex.: "{{codigo}}: Implantação").',
+      email: '{{coluna}}: e-mail inválido.',
+      data: '{{coluna}}: use dd/mm/aaaa.',
+      fimAntesDoInicio: 'O fim da vigência é anterior ao início.',
+      simNao: '{{coluna}}: use Sim ou Não.',
+      gallerySemFiscais: 'Taxa GALLERY só vale com a solução FISCAIS.',
+      opcao: '{{coluna}}: "{{valor}}" não é uma opção.',
+      link: 'Link SharePoint: informe um endereço começando com http:// ou https://.',
+      bookSemTemplate: 'Com Book, informe o template padrão.',
+      metaSla: 'Meta de SLA: de 0 a 100.',
+      minimoSla: 'Mínimo de chamados: número inteiro a partir de 0.',
+      consolidadoraNaoExiste: 'Consolidadora {{nome}} não existe.',
+      consolidadoraPropria: 'A empresa não pode consolidar a si mesma.',
+      grupoNaoExiste: 'Grupo de responsáveis {{nome}} não existe.',
+      observacaoLonga: 'A observação passa de {{limite}} caracteres.',
     },
   },
 };

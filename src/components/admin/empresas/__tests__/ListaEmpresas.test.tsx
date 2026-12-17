@@ -1,5 +1,4 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -35,6 +34,8 @@ const empresa = (id: string, extra: Partial<EmpresaLista> = {}): EmpresaLista =>
   nomeCs: null,
   nomeComercial: null,
   observacao: null,
+  // A lista não mostra o resto do cadastro
+  cadastro: {} as EmpresaLista['cadastro'],
   ...extra,
 });
 const ALFA = empresa('alfa', {
@@ -69,7 +70,6 @@ const props = {
   empresas: [ALFA, empresa('beta', { status: 'inativo' })],
   carregando: false,
   erro: null,
-  podeEditar: true,
   filtro: SEM_FILTRO_EMPRESAS,
   onFiltro: vi.fn(),
   onAbrir: vi.fn(),
@@ -138,17 +138,10 @@ describe('ListaEmpresas', () => {
     expect(lista().queryByText('BETA LTDA')).not.toBeInTheDocument();
   });
 
-  it('quem edita tem o atalho para a tela atual; quem só vê, não', async () => {
-    const { unmount } = renderizar();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'fase3Comum.acoesDe {"nome":"ALFA"}' })
-    );
-    expect(
-      screen.getByRole('menuitem', { name: 'empresasCadastro.editarNaTelaAtual' })
-    ).toHaveAttribute('href', '/admin/empresas-clientes?editar=alfa');
-    unmount();
-    renderizar({ podeEditar: false });
+  it('sem atalho para a tela atual: a edição é feita no detalhe da empresa', () => {
+    renderizar();
     expect(screen.queryByRole('button', { name: /fase3Comum.acoesDe/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('erro ao carregar, com tentar novamente', () => {

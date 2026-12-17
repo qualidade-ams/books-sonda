@@ -12,47 +12,51 @@ const mockSupabase = {
   from: () => ({
     select: () => ({
       eq: () => ({
-        single: () => Promise.resolve({
-          data: {
-            id: '1',
-            nome_completo: 'EMPRESA TESTE LTDA',
-            vigencia_final: '2025-09-17', // Data no passado
-            status: 'ativo'
-          },
-          error: null
-        })
-      }),
-      not: () => ({
-        order: () => Promise.resolve({
-          data: [
-            {
+        single: () =>
+          Promise.resolve({
+            data: {
               id: '1',
               nome_completo: 'EMPRESA TESTE LTDA',
-              vigencia_final: '2025-09-17',
-              status: 'ativo'
+              vigencia_final: '2025-09-17', // Data no passado
+              status: 'ativo',
             },
-            {
-              id: '2',
-              nome_completo: 'EMPRESA TESTE 2 LTDA',
-              vigencia_final: '2025-10-15',
-              status: 'ativo'
-            }
-          ],
-          error: null
-        })
-      })
+            error: null,
+          }),
+      }),
+      not: () => ({
+        order: () =>
+          Promise.resolve({
+            data: [
+              {
+                id: '1',
+                nome_completo: 'EMPRESA TESTE LTDA',
+                vigencia_final: '2025-09-17',
+                status: 'ativo',
+              },
+              {
+                id: '2',
+                nome_completo: 'EMPRESA TESTE 2 LTDA',
+                vigencia_final: '2025-10-15',
+                status: 'ativo',
+              },
+            ],
+            error: null,
+          }),
+      }),
     }),
     update: () => ({
-      eq: () => Promise.resolve({
-        data: null,
-        error: null
-      })
-    })
+      eq: () =>
+        Promise.resolve({
+          data: null,
+          error: null,
+        }),
+    }),
   }),
-  rpc: () => Promise.resolve({
-    data: 1,
-    error: null
-  })
+  rpc: () =>
+    Promise.resolve({
+      data: 1,
+      error: null,
+    }),
 };
 
 describe('Vigência Automática', () => {
@@ -76,20 +80,25 @@ describe('Vigência Automática', () => {
       expect(validacao2.erro).toContain('vigência inicial não pode ser posterior');
     });
 
+    // Data local (aaaa-mm-dd): toISOString usa UTC e, das 21h à meia-noite em
+    // America/Sao_Paulo, já cai no dia seguinte.
+    const dataLocal = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
     it('deve calcular dias restantes corretamente', () => {
       const hoje = new Date();
       const amanha = new Date(hoje);
       amanha.setDate(amanha.getDate() + 1);
-      
-      const diasRestantes = vigenciaService.calcularDiasRestantes(amanha.toISOString().split('T')[0]);
+
+      const diasRestantes = vigenciaService.calcularDiasRestantes(dataLocal(amanha));
       expect(diasRestantes).toBe(1);
     });
 
     it('deve identificar vigência vencida', () => {
       const ontem = new Date();
       ontem.setDate(ontem.getDate() - 1);
-      
-      const diasRestantes = vigenciaService.calcularDiasRestantes(ontem.toISOString().split('T')[0]);
+
+      const diasRestantes = vigenciaService.calcularDiasRestantes(dataLocal(ontem));
       expect(diasRestantes).toBeLessThan(0);
     });
   });
@@ -98,8 +107,8 @@ describe('Vigência Automática', () => {
     it('deve registrar jobs padrão', () => {
       const jobs = jobSchedulerService.getJobs();
       expect(jobs.length).toBeGreaterThan(0);
-      
-      const vigenciaJob = jobs.find(job => job.id === 'vigencia-check');
+
+      const vigenciaJob = jobs.find((job) => job.id === 'vigencia-check');
       expect(vigenciaJob).toBeDefined();
       expect(vigenciaJob?.name).toBe('Verificação de Vigências');
     });
@@ -120,7 +129,7 @@ describe('Vigência Automática', () => {
     it('deve habilitar e desabilitar jobs', () => {
       const jobId = 'vigencia-check';
       const job = jobSchedulerService.getJob(jobId);
-      
+
       expect(job).toBeDefined();
       expect(job?.enabled).toBe(true);
 
@@ -173,11 +182,11 @@ describe('Vigência Automática', () => {
   describe('Performance', () => {
     it('deve executar validação rapidamente', () => {
       const inicio = Date.now();
-      
+
       for (let i = 0; i < 1000; i++) {
         vigenciaService.validarVigencias('2024-01-01', '2025-12-31');
       }
-      
+
       const duracao = Date.now() - inicio;
       expect(duracao).toBeLessThan(1000); // Deve executar 1000 validações em menos de 1 segundo
     });
@@ -185,11 +194,11 @@ describe('Vigência Automática', () => {
     it('deve calcular dias restantes rapidamente', () => {
       const inicio = Date.now();
       const dataFutura = '2025-12-31';
-      
+
       for (let i = 0; i < 1000; i++) {
         vigenciaService.calcularDiasRestantes(dataFutura);
       }
-      
+
       const duracao = Date.now() - inicio;
       expect(duracao).toBeLessThan(500); // Deve executar 1000 cálculos em menos de 500ms
     });

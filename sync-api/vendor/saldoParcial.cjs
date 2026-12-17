@@ -21135,7 +21135,7 @@ function bancoDoRequerimento(r, classificador, bancosDoMes) {
 async function calcularEmpresaMes(repo, empresaId, mes, opcoes = {}) {
   const todos = await repo.bancos(empresaId);
   const vigentes = todos.filter((b) => b.ativo && estaVigente(b, mes)).sort((a, b) => a.ordem - b.ordem);
-  const vazio = {
+  const vazio2 = {
     empresaId,
     mes,
     bancos: [],
@@ -21143,7 +21143,7 @@ async function calcularEmpresaMes(repo, empresaId, mes, opcoes = {}) {
     semBanco: { minutos: 0, tickets: 0 },
     alertas: []
   };
-  if (vigentes.length === 0) return vazio;
+  if (vigentes.length === 0) return vazio2;
   const inicioMaisAntigo = Math.min(...vigentes.map((b) => indice(inicioDoCiclo(b, mes))));
   const fechados = await repo.fechamentos(
     vigentes.map((b) => b.bancoId),
@@ -21173,7 +21173,7 @@ async function calcularEmpresaMes(repo, empresaId, mes, opcoes = {}) {
   }
   const abertos = vigentes.filter((b) => partida.has(b.bancoId));
   if (abertos.length === 0) {
-    return { ...vazio, bancos: congelados };
+    return { ...vazio2, bancos: congelados };
   }
   const primeiro = Math.min(...abertos.map((b) => partida.get(b.bancoId).inicio));
   const [dePara, reajustes, taxas] = await Promise.all([
@@ -21778,12 +21778,128 @@ function validarInformacoes(i) {
     );
   }
 }
+var LIMITE_OBSERVACAO = 500;
+var COLUNAS_DADOS = {
+  nomeCompleto: "nome_completo",
+  nomeAbreviado: "nome_abreviado",
+  grupoEmpresarial: "grupo_empresarial",
+  emailCs: "email_gestor",
+  emailComercial: "email_comercial",
+  emailTm: "email_tm",
+  vigenciaInicio: "vigencia_inicio",
+  vigenciaFim: "vigencia_fim",
+  observacao: "observacao",
+  tipoCobranca: "tipo_cobranca",
+  taxaGallery: "taxa_gallery",
+  tipoBook: "tipo_book",
+  templatePadrao: "template_padrao",
+  linkSharepoint: "link_sharepoint",
+  bookPersonalizado: "book_personalizado",
+  bookAnexo: "book_anexo",
+  consolidadoraId: "empresa_consolidadora_id",
+  metaSlaPercentual: "meta_sla_percentual",
+  quantidadeMinimaChamadosSla: "quantidade_minima_chamados_sla"
+};
+var vazio = (valor) => typeof valor === "string" && valor.trim() === "";
+var dadosParaBanco = (dados) => Object.fromEntries(
+  Object.entries(dados).filter(([campo, valor]) => valor !== void 0 && campo in COLUNAS_DADOS).map(([campo, valor]) => [
+    COLUNAS_DADOS[campo],
+    vazio(valor) ? null : valor
+  ])
+);
+var solucaoParaBanco = (s) => {
+  const linha = { codigo: s.codigo, contratada: s.contratada };
+  if (s.temAms !== void 0) linha.tem_ams = s.temAms;
+  if (s.emProjeto !== void 0) linha.em_projeto = s.emProjeto;
+  if (s.justificativaProjeto !== void 0) linha.justificativa_projeto = s.justificativaProjeto;
+  if (s.motivoCancelamento !== void 0) linha.motivo_cancelamento = s.motivoCancelamento;
+  return linha;
+};
+var OBRIGATORIOS = [
+  ["nomeCompleto", "erros.empresas.nomeCompletoVazio", "Informe o nome completo da empresa."],
+  ["nomeAbreviado", "erros.empresas.nomeAbreviadoVazio", "Informe o nome abreviado da empresa."],
+  ["emailCs", "erros.empresas.emailCsVazio", "Informe o e-mail do Customer Success."]
+];
+function validarEmpresa(criando, { dados, solucoes = [] }) {
+  for (const [campo, chave3, mensagem] of OBRIGATORIOS) {
+    const valor = dados[campo];
+    if ((criando || valor !== void 0) && (valor == null || vazio(valor)))
+      throw new ErroTraduzivel(chave3, {}, mensagem);
+  }
+  if ((dados.observacao?.length ?? 0) > LIMITE_OBSERVACAO) {
+    throw new ErroTraduzivel(
+      "erros.empresas.observacaoLonga",
+      { limite: LIMITE_OBSERVACAO },
+      `A observa\xE7\xE3o passa de ${LIMITE_OBSERVACAO} caracteres.`
+    );
+  }
+  for (const s of solucoes) {
+    if (!s.contratada) {
+      const motivo = s.motivoCancelamento?.trim() ?? "";
+      if (!motivo)
+        throw new ErroTraduzivel(
+          "erros.empresas.motivoCancelamentoVazio",
+          { solucao: s.codigo },
+          `Informe o motivo do cancelamento de ${s.codigo}.`
+        );
+      if (motivo.length > LIMITE_JUSTIFICATIVA)
+        throw new ErroTraduzivel(
+          "erros.empresas.motivoCancelamentoLongo",
+          { limite: LIMITE_JUSTIFICATIVA },
+          `O motivo do cancelamento passa de ${LIMITE_JUSTIFICATIVA} caracteres.`
+        );
+    } else if (s.emProjeto) {
+      const justificativa = s.justificativaProjeto?.trim() ?? "";
+      if (!justificativa)
+        throw new ErroTraduzivel(
+          "erros.empresas.justificativaVazia",
+          {},
+          "Explique brevemente o projeto."
+        );
+      if (justificativa.length > LIMITE_JUSTIFICATIVA)
+        throw new ErroTraduzivel(
+          "erros.empresas.justificativaLonga",
+          { limite: LIMITE_JUSTIFICATIVA },
+          `A justificativa do projeto passa de ${LIMITE_JUSTIFICATIVA} caracteres.`
+        );
+    }
+  }
+}
+function erroAoSalvar(erro) {
+  const repetido = erro.code === "23505" && /nome (completo|abreviado) "(.*)"/.exec(erro.message);
+  if (repetido) {
+    const chave3 = repetido[1] === "completo" ? "erros.empresas.nomeCompletoRepetido" : "erros.empresas.nomeAbreviadoRepetido";
+    return new ErroTraduzivel(chave3, { nome: repetido[2] }, erro.message);
+  }
+  return falha("salvar a empresa", erro);
+}
 var COLUNAS_LISTA = `id, nome_abreviado, nome_completo, status, modelo_calculo, email_gestor,
   email_comercial, observacao, em_projeto,
+  grupo_empresarial, email_tm, vigencia_inicio, vigencia_fim, tipo_cobranca, taxa_gallery,
+  tipo_book, template_padrao, link_sharepoint, book_personalizado, book_anexo,
+  empresa_consolidadora_id, meta_sla_percentual, quantidade_minima_chamados_sla,
   empresas_solucoes(id, solucao_id, tem_ams, em_projeto, justificativa_projeto, data_cancelamento, solucoes(codigo, nome, ordem)),
   empresas_informacoes_contrato(*),
   empresas_organizacoes_aranda(ativo),
-  bancos_horas(ativo)`;
+  bancos_horas(ativo),
+  empresa_grupos(grupos_responsaveis(id, nome))`;
+var cadastroDaLinha = (e) => ({
+  grupoEmpresarial: e.grupo_empresarial ?? null,
+  emailTm: e.email_tm ?? null,
+  vigenciaInicio: e.vigencia_inicio ?? null,
+  vigenciaFim: e.vigencia_fim ?? null,
+  tipoCobranca: e.tipo_cobranca ?? "banco_horas",
+  taxaGallery: !!e.taxa_gallery,
+  tipoBook: e.tipo_book ?? "nao_tem_book",
+  templatePadrao: e.template_padrao ?? null,
+  linkSharepoint: e.link_sharepoint ?? null,
+  bookPersonalizado: !!e.book_personalizado,
+  bookAnexo: !!e.book_anexo,
+  consolidadoraId: e.empresa_consolidadora_id ?? null,
+  metaSlaPercentual: numeroOuNulo(e.meta_sla_percentual),
+  quantidadeMinimaChamadosSla: numeroOuNulo(e.quantidade_minima_chamados_sla),
+  grupos: (e.empresa_grupos ?? []).map((g) => umOuNulo(g.grupos_responsaveis)).filter(Boolean).map((g) => ({ id: g.id, nome: g.nome }))
+});
 var COLUNAS_SOLUCAO = `id, solucao_id, tem_ams, em_projeto, justificativa_projeto,
   data_inicio, data_cancelamento, motivo_cancelamento, solucoes(codigo, nome, ordem)`;
 var EmpresasService = class {
@@ -21836,7 +21952,8 @@ var EmpresasService = class {
         emailComercial: e.email_comercial,
         nomeCs: nomeDe(e.email_gestor),
         nomeComercial: nomeDe(e.email_comercial),
-        observacao: e.observacao
+        observacao: e.observacao,
+        cadastro: cadastroDaLinha(e)
       };
     });
   }
@@ -21877,6 +21994,9 @@ var EmpresasService = class {
       observacao: e.observacao ?? null,
       emProjeto: e.em_projeto,
       idAranda: e.id_aranda ?? null,
+      tipoCobranca: e.tipo_cobranca ?? "banco_horas",
+      taxaGallery: !!e.taxa_gallery,
+      descricaoStatus: e.descricao_status ?? null,
       solucoes: listaSolucoes,
       periodosSolucoes: periodosDaLinha(solucoes.data),
       informacoes,
@@ -21915,6 +22035,66 @@ var EmpresasService = class {
       atualizadoEm: e.updated_at,
       atualizadoPor: e.updated_by
     };
+  }
+  /**
+   * Cria (empresaId nulo) ou edita a empresa numa transação só: identidade, Book, soluções e
+   * grupos. O cadastro atual acompanha pela sincronização invertida. Devolve o id.
+   */
+  async salvarEmpresa(empresaId, input) {
+    validarEmpresa(empresaId === null, input);
+    const { data, error } = await this.cliente.rpc("salvar_empresa", {
+      p_empresa_id: empresaId,
+      p_dados: dadosParaBanco(input.dados),
+      p_solucoes: input.solucoes ? input.solucoes.map(solucaoParaBanco) : null,
+      p_grupos: input.grupos ?? null
+    });
+    if (error) throw erroAoSalvar(error);
+    return data;
+  }
+  /**
+   * Importação da planilha: uma chamada do salvar_empresa por empresa, na ordem. Para no
+   * primeiro erro, dizendo de qual empresa; as anteriores ficam gravadas.
+   */
+  async importar(itens) {
+    for (const item of itens) {
+      try {
+        await this.salvarEmpresa(item.empresaId, item.input);
+      } catch (erro) {
+        throw new ErroTraduzivel(
+          "erros.daLinha",
+          { linha: item.nome, erro },
+          `${item.nome}: ${erro.message}`
+        );
+      }
+    }
+  }
+  /** Inativar exige justificativa e inativa os contatos e encerra as taxas (no banco) */
+  async alterarStatus(empresaId, status, justificativa) {
+    const texto = justificativa?.trim() || null;
+    if (status === "inativo" && !texto)
+      throw new ErroTraduzivel(
+        "erros.empresas.justificativaInativacao",
+        {},
+        "Informe a justificativa da inativa\xE7\xE3o."
+      );
+    const { error } = await this.cliente.rpc("alterar_status_empresa", {
+      p_empresa_id: empresaId,
+      p_status: status,
+      p_justificativa: texto
+    });
+    if (error) throw falha("alterar o status da empresa", error);
+  }
+  /** Diferenças entre o cadastro novo e o atual, para o aviso da tela */
+  async conferirSincronizacao() {
+    const { data, error } = await this.cliente.rpc("conferir_sincronizacao_empresas");
+    if (error) throw falha("conferir a sincroniza\xE7\xE3o", error);
+    return (data ?? []).map((d) => ({
+      empresaId: d.empresa_id,
+      nomeAbreviado: d.nome_abreviado,
+      campo: d.campo,
+      valorNovo: d.valor_novo ?? null,
+      valorAtual: d.valor_atual ?? null
+    }));
   }
   /** AMS e projeto por solução; quais soluções a empresa contrata vem da tela atual */
   async salvarSolucoes(solucoes) {
@@ -33563,10 +33743,13 @@ var regrasContagem_default = regrasContagem;
 var empresasCadastro = {
   titulo: "Empresas",
   subtitulo: "Clientes, organiza\xE7\xF5es do Aranda e bancos de horas.",
-  novaNaTelaAtual: "Nova empresa na tela atual",
-  editarNaTelaAtual: "Editar na tela atual",
-  abrirNaTelaAtual: "Abrir na tela atual",
-  telaAtualDica: "At\xE9 a virada, estes dados s\xE3o mantidos na tela atual e sincronizados para esta.",
+  novaEmpresa: "Nova empresa",
+  conferencia: {
+    titulo: "Cadastro atual diferente do novo em {{n}} campo(s)",
+    descricao: "A sincroniza\xE7\xE3o para o cadastro atual n\xE3o chegou a estes campos. Salve a empresa de novo nesta tela; se a diferen\xE7a continuar, avise o suporte.",
+    item: "{{empresa}}: {{campo}} (aqui: {{novo}}; no atual: {{atual}})",
+    mais: "e mais {{n}}."
+  },
   indicadores: {
     total: "Empresas",
     ativas: "Ativas",
@@ -33631,10 +33814,23 @@ var empresasCadastro = {
       multiplo: "Legado (em valida\xE7\xE3o)",
       liberada: "Bancos m\xFAltiplos"
     },
-    abas: "Se\xE7\xF5es da empresa"
+    abas: "Se\xE7\xF5es da empresa",
+    inativar: "Inativar",
+    reativar: "Reativar",
+    inativarTitulo: "Inativar {{nome}}?",
+    inativarContatos: "{{n}} contato(s) ativo(s) ser\xE3o inativados com a mesma justificativa.",
+    inativarTaxas: "As taxas vigentes ter\xE3o a vig\xEAncia encerrada hoje.",
+    inativarBooks: "A empresa sai da Gera\xE7\xE3o de Books, dos Disparos e do Saldo Parcial.",
+    inativarConfirmar: "Inativar empresa",
+    justificativa: "Justificativa",
+    justificativaPlaceholder: "Ex.: contrato encerrado",
+    reativarTitulo: "Reativar {{nome}}?",
+    reativarContatos: "Contatos e taxas inativados n\xE3o voltam sozinhos: reative nas telas deles.",
+    reativarConfirmar: "Reativar empresa"
   },
   identidade: {
     titulo: "Identidade",
+    editar: "Editar",
     amsEProjetos: "AMS e projetos",
     grupoEmpresa: "Empresa",
     grupoContrato: "Contrato",
@@ -33655,9 +33851,58 @@ var empresasCadastro = {
     emailCs: "E-mail do Customer Success",
     emailComercial: "E-mail do Comercial",
     emailTm: "E-mail do T&M",
+    gruposResponsaveis: "Grupos de respons\xE1veis",
+    taxaGallery: "Taxa GALLERY",
     observacao: "Observa\xE7\xE3o",
     anexos: "Anexos",
     baixar: "Baixar {{nome}}"
+  },
+  edicao: {
+    novaTitulo: "Nova empresa",
+    editarTitulo: "Editar identidade",
+    criar: "Criar empresa",
+    novaAviso: "A empresa nasce no modelo de bancos m\xFAltiplos. Depois de criar, cadastre o banco na aba Bancos de Horas e as organiza\xE7\xF5es do Aranda na aba Informa\xE7\xF5es.",
+    vigenciaInicio: "In\xEDcio da vig\xEAncia",
+    vigenciaFim: "Fim da vig\xEAncia",
+    renomeouAviso: "As se\xE7\xF5es do Book al\xE9m do consumo usam este nome para achar os chamados no Aranda. Confira as organiza\xE7\xF5es do Aranda na aba Informa\xE7\xF5es.",
+    contratada: "Contratada",
+    contratadaDe: "{{solucao}} contratada",
+    taxaGallery: "Taxa GALLERY",
+    taxaGalleryDe: "Usa a taxa GALLERY",
+    cancelaHoje: "Cancela a partir de hoje: {{motivo}}",
+    amsNaTela: 'O AMS e o Em projeto de cada solu\xE7\xE3o ficam em "AMS e projetos".',
+    gruposResponsaveis: "Grupos de respons\xE1veis",
+    adicionarGrupo: "Adicionar grupo\u2026",
+    gruposAjuda: "Os e-mails dos grupos v\xE3o em c\xF3pia no envio do Book.",
+    adicionarArquivo: "Adicionar arquivo",
+    remover: "Remover",
+    removerAnexo: "Remover {{nome}}",
+    anexosAjuda: 'At\xE9 5 arquivos de 10 MB. Sobem ao salvar e v\xE3o junto no envio do Book quando "Anexo" est\xE1 ligado na aba Book.',
+    cancelarTitulo: "Cancelar {{solucao}}?",
+    cancelarDescricao: "A solu\xE7\xE3o deixa de ser contratada a partir de hoje e o per\xEDodo fica no hist\xF3rico.",
+    cancelarSolucao: "Cancelar solu\xE7\xE3o",
+    motivoCancelamento: "Motivo do cancelamento",
+    motivoPlaceholder: "Ex.: fim do contrato",
+    emailInvalido: "E-mail inv\xE1lido.",
+    fimAntesInicio: "O fim n\xE3o pode ser antes do in\xEDcio.",
+    semSolucao: "Contrate pelo menos uma solu\xE7\xE3o."
+  },
+  edicaoBook: {
+    titulo: "Editar Book",
+    semAms: 'Sem AMS em nenhuma solu\xE7\xE3o, a empresa n\xE3o tem Book nem tipo de cobran\xE7a. Ligue o AMS em "AMS e projetos".',
+    secaoCobranca: "Cobran\xE7a",
+    cobrancaAjuda: 'Usado em Requerimentos ("Outros" n\xE3o lan\xE7a requerimento de banco de horas) e no Saldo Parcial.',
+    escolha: "Escolha\u2026",
+    templateVazio: "Escolha o template.",
+    sharepointInvalido: "Informe um link que comece com http:// ou https://.",
+    metaInvalida: "Entre 0 e 100.",
+    personalizadoDescricao: "Sai dos Disparos e vai para Disparos Personalizados.",
+    anexoDescricao: "Os anexos da empresa v\xE3o junto com o Book.",
+    nenhuma: "Nenhuma",
+    consolidadoraAjuda: "A empresa consolidada sai dos Disparos: o Book dela vai junto com o da consolidadora.",
+    secaoSla: "SLA",
+    metaSla: "Meta de SLA (%)",
+    minimoSla: "M\xEDnimo de chamados para o SLA"
   },
   historicoSolucoes: {
     titulo: "Hist\xF3rico das solu\xE7\xF5es",
@@ -33672,19 +33917,19 @@ var empresasCadastro = {
     editar: "Corrigir o per\xEDodo de {{solucao}} iniciado em {{inicio}}",
     editarTitulo: "Corrigir o per\xEDodo de {{solucao}}",
     editarDescricao: "O cancelamento \xE9 o primeiro dia sem a solu\xE7\xE3o.",
-    cancelarNaTelaAtual: "Para cancelar a solu\xE7\xE3o, desmarque o produto na tela atual de empresas. Aqui se corrige s\xF3 o in\xEDcio.",
+    cancelarNaTelaAtual: 'Para cancelar a solu\xE7\xE3o, desligue "Contratada" em Editar, na identidade. Aqui se corrige s\xF3 o in\xEDcio.',
     motivoPlaceholder: "Ex.: distrato assinado em junho"
   },
   ams: {
     titulo: "AMS e projetos",
-    subtitulo: "As solu\xE7\xF5es contratadas v\xEAm da tela atual; aqui se ajustam o AMS e os projetos de cada uma.",
+    subtitulo: "O AMS e os projetos de cada solu\xE7\xE3o contratada.",
     secao: "Contrato",
     amsEm: "AMS em {{solucao}}",
     projetoDe: "{{solucao}} em projeto",
     editarJustificativa: "Editar justificativa do projeto de {{solucao}}",
     semAmsAviso: "Sem AMS em nenhuma solu\xE7\xE3o, a empresa deixa de ter Book.",
-    incluirSolucao: "Para incluir ou tirar uma solu\xE7\xE3o, edite a empresa na tela atual. FINANCEIRAS entra no contrato depois da virada do cadastro.",
-    nenhumaSolucao: "Nenhuma solu\xE7\xE3o contratada na tela atual.",
+    incluirSolucao: "Para contratar ou cancelar uma solu\xE7\xE3o, use Editar, na identidade.",
+    nenhumaSolucao: "Nenhuma solu\xE7\xE3o contratada.",
     projetoTitulo: "{{solucao}} em projeto",
     projetoDescricao: "Explique brevemente o projeto. A justificativa aparece na dica do \xEDcone de projeto, na lista de empresas.",
     justificativa: "Justificativa",
@@ -33925,10 +34170,18 @@ var empresasCadastro = {
     colunaRecebe: "Recebe",
     colunaSituacao: "Situa\xE7\xE3o",
     principal: "Principal",
-    nenhum: "Nenhum contato cadastrado."
+    nenhum: "Nenhum contato cadastrado.",
+    editarEmClientes: "Editar em Cadastro de Clientes"
   },
   book: {
     titulo: "Book",
+    editar: "Editar",
+    tipoCobranca: "Tipo de cobran\xE7a",
+    cobranca: {
+      banco_horas: "Banco de horas",
+      ticket: "Ticket",
+      outros: "Outros"
+    },
     tipoBook: "Tipo de Book",
     tipo: {
       nao_tem_book: "N\xE3o tem Book",
@@ -33949,6 +34202,8 @@ var empresasCadastro = {
     nao: "N\xE3o"
   },
   dicas: {
+    tipoCobranca: 'Como a empresa \xE9 cobrada. Requerimentos e Saldo Parcial usam este campo; "Outros" n\xE3o lan\xE7a requerimento de banco de horas.',
+    gruposResponsaveis: "Grupos cujos e-mails v\xE3o em c\xF3pia no envio do Book. Os grupos s\xE3o mantidos em Grupos Respons\xE1veis.",
     tipoBook: 'S\xF3 o tipo Qualidade gera e dispara o Book. "N\xE3o tem Book" apaga o template e o link do SharePoint.',
     templatePadrao: "Modelo de e-mail do Book (portugu\xEAs, ingl\xEAs ou um template cadastrado). Tamb\xE9m define o idioma do Saldo Parcial e do Banco de Horas.",
     linkSharepoint: "Pasta do cliente no SharePoint. Obrigat\xF3ria quando a empresa tem Book.",
@@ -34017,7 +34272,52 @@ var empresasCadastro = {
       projeto: "Em projeto",
       cs: "E-mail do Customer Success",
       comercial: "E-mail do Comercial",
-      observacao: "Observa\xE7\xE3o"
+      observacao: "Observa\xE7\xE3o",
+      id: "ID",
+      grupoEmpresarial: "Grupo empresarial",
+      taxaGallery: "Taxa GALLERY",
+      tm: "E-mail do T&M",
+      vigenciaInicio: "In\xEDcio da vig\xEAncia",
+      vigenciaFim: "Fim da vig\xEAncia",
+      anexoBook: "Anexo no Book",
+      grupos: "Grupos de respons\xE1veis"
+    }
+  },
+  importar: {
+    titulo: "Importar empresas",
+    modelo: "modelo-empresas",
+    regras: {
+      chave: "A empresa \xE9 achada pelo ID; sem ID, pelo nome completo e depois pelo abreviado. Sem nenhum deles, \xE9 uma empresa nova (precisa do e-mail do CS e de uma solu\xE7\xE3o).",
+      vazia: 'C\xE9lula vazia n\xE3o muda o valor atual. Solu\xE7\xF5es, AMS e Em projeto usam os c\xF3digos (ex.: COMEX, FISCAIS); grupos de respons\xE1veis v\xE3o separados por ";".',
+      solucoes: "Solu\xE7\xE3o que falta na planilha n\xE3o \xE9 cancelada: o cancelamento pede o motivo e \xE9 feito na tela da empresa.",
+      foraDaPlanilha: "Status, bancos de horas e par\xE2metros de banco n\xE3o s\xE3o importados; ficam na tela da empresa."
+    },
+    erros: {
+      abreviadoVazio: "Informe o nome abreviado.",
+      completoVazio: "Informe o nome completo.",
+      idNaoExiste: "Nenhuma empresa com o ID {{id}}.",
+      nomeDeOutra: "O nome {{nome}} j\xE1 \xE9 da empresa {{empresa}}.",
+      repetida: "A mesma empresa j\xE1 est\xE1 na linha {{linha}}.",
+      csVazio: "Empresa nova precisa do e-mail do Customer Success.",
+      semSolucao: "Empresa nova precisa de ao menos uma solu\xE7\xE3o.",
+      solucaoNaoExiste: "Solu\xE7\xE3o {{codigo}} n\xE3o existe.",
+      cancelamento: "Para cancelar {{codigo}}, use a tela da empresa (pede o motivo).",
+      foraDasSolucoes: "{{codigo}} n\xE3o est\xE1 nas solu\xE7\xF5es da empresa.",
+      projetoSemJustificativa: 'Explique o projeto de {{codigo}} (ex.: "{{codigo}}: Implanta\xE7\xE3o").',
+      email: "{{coluna}}: e-mail inv\xE1lido.",
+      data: "{{coluna}}: use dd/mm/aaaa.",
+      fimAntesDoInicio: "O fim da vig\xEAncia \xE9 anterior ao in\xEDcio.",
+      simNao: "{{coluna}}: use Sim ou N\xE3o.",
+      gallerySemFiscais: "Taxa GALLERY s\xF3 vale com a solu\xE7\xE3o FISCAIS.",
+      opcao: '{{coluna}}: "{{valor}}" n\xE3o \xE9 uma op\xE7\xE3o.',
+      link: "Link SharePoint: informe um endere\xE7o come\xE7ando com http:// ou https://.",
+      bookSemTemplate: "Com Book, informe o template padr\xE3o.",
+      metaSla: "Meta de SLA: de 0 a 100.",
+      minimoSla: "M\xEDnimo de chamados: n\xFAmero inteiro a partir de 0.",
+      consolidadoraNaoExiste: "Consolidadora {{nome}} n\xE3o existe.",
+      consolidadoraPropria: "A empresa n\xE3o pode consolidar a si mesma.",
+      grupoNaoExiste: "Grupo de respons\xE1veis {{nome}} n\xE3o existe.",
+      observacaoLonga: "A observa\xE7\xE3o passa de {{limite}} caracteres."
     }
   }
 };
@@ -35247,7 +35547,19 @@ var avisos = {
     periodoSalvo: "Per\xEDodo da solu\xE7\xE3o salvo",
     erroPeriodo: "Erro ao salvar o per\xEDodo da solu\xE7\xE3o",
     informacoesSalvas: "Informa\xE7\xF5es salvas",
-    erroInformacoes: "Erro ao salvar as informa\xE7\xF5es"
+    erroInformacoes: "Erro ao salvar as informa\xE7\xF5es",
+    empresaSalva: "Empresa salva",
+    erroSalvarEmpresa: "Erro ao salvar a empresa",
+    empresaCriada: "Empresa criada",
+    erroCriarEmpresa: "Erro ao criar a empresa",
+    importadas: {
+      um: "{{n}} empresa importada",
+      varios: "{{n}} empresas importadas"
+    },
+    erroImportar: "Erro ao importar as empresas",
+    empresaInativada: "Empresa inativada",
+    empresaReativada: "Empresa reativada",
+    erroStatus: "Erro ao alterar o status da empresa"
   },
   menu: {
     salvo: "Menu salvo",
@@ -35345,7 +35657,16 @@ var erros = {
     cancelamentoAntesDoInicio: "A data de cancelamento n\xE3o pode ser anterior ao in\xEDcio.",
     motivoCancelamentoLongo: "O motivo do cancelamento passa de {{limite}} caracteres.",
     organizacaoDeOutra: "A organiza\xE7\xE3o {{organizacao}} j\xE1 pertence \xE0 {{empresa}}.",
-    organizacaoDeOutraEmpresa: "A organiza\xE7\xE3o {{organizacao}} j\xE1 pertence a outra empresa."
+    organizacaoDeOutraEmpresa: "A organiza\xE7\xE3o {{organizacao}} j\xE1 pertence a outra empresa.",
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: "Informe o nome completo da empresa.",
+    nomeAbreviadoVazio: "Informe o nome abreviado da empresa.",
+    emailCsVazio: "Informe o e-mail do Customer Success.",
+    observacaoLonga: "A observa\xE7\xE3o passa de {{limite}} caracteres.",
+    motivoCancelamentoVazio: "Informe o motivo do cancelamento de {{solucao}}.",
+    justificativaInativacao: "Informe a justificativa da inativa\xE7\xE3o.",
+    nomeCompletoRepetido: 'J\xE1 existe uma empresa com o nome completo "{{nome}}".',
+    nomeAbreviadoRepetido: 'J\xE1 existe uma empresa com o nome abreviado "{{nome}}".'
   },
   controle: {
     reajusteVazio: "Informe as horas ou os tickets do reajuste.",
@@ -35457,7 +35778,11 @@ var erros = {
     carregarOsLancamentosDoControleNovo: "Falha ao carregar os lan\xE7amentos do Controle novo: {{detalhe}}",
     gravarOConsumoDoBook: "Falha ao gravar o consumo do Book: {{detalhe}}",
     liberarAEmpresa: "Falha ao liberar a empresa: {{detalhe}}",
-    voltarAEmpresaParaOLegado: "Falha ao voltar a empresa para o legado: {{detalhe}}"
+    voltarAEmpresaParaOLegado: "Falha ao voltar a empresa para o legado: {{detalhe}}",
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: "Falha ao salvar a empresa: {{detalhe}}",
+    alterarOStatusDaEmpresa: "Falha ao alterar o status da empresa: {{detalhe}}",
+    conferirASincronizacao: "Falha ao conferir a sincroniza\xE7\xE3o: {{detalhe}}"
   }
 };
 var erros_default = erros;
@@ -36120,10 +36445,13 @@ var regrasContagem_default2 = regrasContagem2;
 var empresasCadastro2 = {
   titulo: "Companies",
   subtitulo: "Clients, Aranda organizations and hour banks.",
-  novaNaTelaAtual: "New company in the current screen",
-  editarNaTelaAtual: "Edit in the current screen",
-  abrirNaTelaAtual: "Open in the current screen",
-  telaAtualDica: "Until the switchover, this data is kept in the current screen and synced to this one.",
+  novaEmpresa: "New company",
+  conferencia: {
+    titulo: "Current register differs from the new one in {{n}} field(s)",
+    descricao: "The sync to the current register did not reach these fields. Save the company again on this screen; if the difference remains, contact support.",
+    item: "{{empresa}}: {{campo}} (here: {{novo}}; current: {{atual}})",
+    mais: "and {{n}} more."
+  },
   indicadores: {
     total: "Companies",
     ativas: "Active",
@@ -36188,10 +36516,23 @@ var empresasCadastro2 = {
       multiplo: "Legacy (in validation)",
       liberada: "Multiple banks"
     },
-    abas: "Company sections"
+    abas: "Company sections",
+    inativar: "Inactivate",
+    reativar: "Reactivate",
+    inativarTitulo: "Inactivate {{nome}}?",
+    inativarContatos: "{{n}} active contact(s) will be inactivated with the same justification.",
+    inativarTaxas: "The current rates will have their term ended today.",
+    inativarBooks: "The company leaves Book Generation, Sendings and Partial Balance.",
+    inativarConfirmar: "Inactivate company",
+    justificativa: "Justification",
+    justificativaPlaceholder: "E.g.: contract ended",
+    reativarTitulo: "Reactivate {{nome}}?",
+    reativarContatos: "Inactivated contacts and rates do not come back by themselves: reactivate them on their screens.",
+    reativarConfirmar: "Reactivate company"
   },
   identidade: {
     titulo: "Identity",
+    editar: "Edit",
     amsEProjetos: "AMS and projects",
     grupoEmpresa: "Company",
     grupoContrato: "Contract",
@@ -36212,9 +36553,58 @@ var empresasCadastro2 = {
     emailCs: "Customer Success e-mail",
     emailComercial: "Sales e-mail",
     emailTm: "T&M e-mail",
+    gruposResponsaveis: "Owner groups",
+    taxaGallery: "GALLERY rate",
     observacao: "Note",
     anexos: "Attachments",
     baixar: "Download {{nome}}"
+  },
+  edicao: {
+    novaTitulo: "New company",
+    editarTitulo: "Edit identity",
+    criar: "Create company",
+    novaAviso: "The company is created in the multiple banks model. After creating it, register the bank in the Hour Banks tab and the Aranda organizations in the Information tab.",
+    vigenciaInicio: "Term start",
+    vigenciaFim: "Term end",
+    renomeouAviso: "The Book sections other than usage use this name to find the tickets in Aranda. Check the Aranda organizations in the Information tab.",
+    contratada: "Contracted",
+    contratadaDe: "{{solucao}} contracted",
+    taxaGallery: "GALLERY rate",
+    taxaGalleryDe: "Uses the GALLERY rate",
+    cancelaHoje: "Cancelled from today: {{motivo}}",
+    amsNaTela: 'The AMS and In project of each solution are in "AMS and projects".',
+    gruposResponsaveis: "Owner groups",
+    adicionarGrupo: "Add group\u2026",
+    gruposAjuda: "The group e-mails are copied when the Book is sent.",
+    adicionarArquivo: "Add file",
+    remover: "Remove",
+    removerAnexo: "Remove {{nome}}",
+    anexosAjuda: 'Up to 5 files of 10 MB. They are uploaded on save and go with the Book when "Attachment" is on in the Book tab.',
+    cancelarTitulo: "Cancel {{solucao}}?",
+    cancelarDescricao: "The solution is no longer contracted from today and the period stays in the history.",
+    cancelarSolucao: "Cancel solution",
+    motivoCancelamento: "Cancellation reason",
+    motivoPlaceholder: "E.g.: end of contract",
+    emailInvalido: "Invalid e-mail.",
+    fimAntesInicio: "The end cannot be before the start.",
+    semSolucao: "Contract at least one solution."
+  },
+  edicaoBook: {
+    titulo: "Edit Book",
+    semAms: 'Without AMS in any solution, the company has no Book nor billing type. Turn AMS on in "AMS and projects".',
+    secaoCobranca: "Billing",
+    cobrancaAjuda: 'Used in Requests ("Others" does not create hour bank requests) and in the Partial Balance.',
+    escolha: "Choose\u2026",
+    templateVazio: "Choose the template.",
+    sharepointInvalido: "Enter a link starting with http:// or https://.",
+    metaInvalida: "Between 0 and 100.",
+    personalizadoDescricao: "Leaves the Sendings and goes to Custom Sendings.",
+    anexoDescricao: "The company attachments go with the Book.",
+    nenhuma: "None",
+    consolidadoraAjuda: "The consolidated company leaves the Sendings: its Book goes with the consolidating one.",
+    secaoSla: "SLA",
+    metaSla: "SLA target (%)",
+    minimoSla: "Minimum tickets for the SLA"
   },
   historicoSolucoes: {
     titulo: "Solution history",
@@ -36229,19 +36619,19 @@ var empresasCadastro2 = {
     editar: "Fix the {{solucao}} period started on {{inicio}}",
     editarTitulo: "Fix the {{solucao}} period",
     editarDescricao: "The cancellation date is the first day without the solution.",
-    cancelarNaTelaAtual: "To cancel the solution, uncheck the product on the current companies screen. Only the start date is fixed here.",
+    cancelarNaTelaAtual: 'To cancel the solution, turn "Contracted" off in Edit, in the identity. Only the start date is fixed here.',
     motivoPlaceholder: "E.g. termination signed in June"
   },
   ams: {
     titulo: "AMS and projects",
-    subtitulo: "The contracted solutions come from the current screen; here you adjust the AMS and projects of each one.",
+    subtitulo: "The AMS and projects of each contracted solution.",
     secao: "Contract",
     amsEm: "AMS in {{solucao}}",
     projetoDe: "{{solucao}} in project",
     editarJustificativa: "Edit the project justification of {{solucao}}",
     semAmsAviso: "Without AMS in any solution, the company no longer has a Book.",
-    incluirSolucao: "To add or remove a solution, edit the company in the current screen. FINANCEIRAS joins the contract after the switchover.",
-    nenhumaSolucao: "No solution contracted in the current screen.",
+    incluirSolucao: "To contract or cancel a solution, use Edit, in the identity.",
+    nenhumaSolucao: "No solution contracted.",
     projetoTitulo: "{{solucao}} in project",
     projetoDescricao: "Briefly explain the project. The justification shows in the project icon tip, in the company list.",
     justificativa: "Justification",
@@ -36482,10 +36872,18 @@ var empresasCadastro2 = {
     colunaRecebe: "Receives",
     colunaSituacao: "Status",
     principal: "Main",
-    nenhum: "No contact registered."
+    nenhum: "No contact registered.",
+    editarEmClientes: "Edit in Client Register"
   },
   book: {
     titulo: "Book",
+    editar: "Edit",
+    tipoCobranca: "Billing type",
+    cobranca: {
+      banco_horas: "Hour bank",
+      ticket: "Ticket",
+      outros: "Others"
+    },
     tipoBook: "Book type",
     tipo: {
       nao_tem_book: "No Book",
@@ -36506,6 +36904,8 @@ var empresasCadastro2 = {
     nao: "No"
   },
   dicas: {
+    tipoCobranca: 'How the company is billed. Requests and Partial Balance use this field; "Others" does not create hour bank requests.',
+    gruposResponsaveis: "Groups whose e-mails are copied when the Book is sent. The groups are kept in Owner Groups.",
     tipoBook: 'Only the Quality type generates and sends the Book. "No Book" erases the template and the SharePoint link.',
     templatePadrao: "E-mail model of the Book (Portuguese, English or a registered template). It also sets the language of the Partial Balance and the Hour Bank.",
     linkSharepoint: "Client folder in SharePoint. Required when the company has a Book.",
@@ -36574,7 +36974,52 @@ var empresasCadastro2 = {
       projeto: "In project",
       cs: "Customer Success e-mail",
       comercial: "Sales e-mail",
-      observacao: "Note"
+      observacao: "Note",
+      id: "ID",
+      grupoEmpresarial: "Business group",
+      taxaGallery: "GALLERY rate",
+      tm: "T&M e-mail",
+      vigenciaInicio: "Contract start",
+      vigenciaFim: "Contract end",
+      anexoBook: "Attachment in the Book",
+      grupos: "Owner groups"
+    }
+  },
+  importar: {
+    titulo: "Import companies",
+    modelo: "companies-template",
+    regras: {
+      chave: "The company is found by ID; without an ID, by full name and then by short name. If none matches, it is a new company (it needs the Customer Success e-mail and one solution).",
+      vazia: 'An empty cell keeps the current value. Solutions, AMS and In project use the codes (e.g. COMEX, FISCAIS); owner groups are separated by ";".',
+      solucoes: "A solution missing from the sheet is not cancelled: cancelling asks for the reason and is done on the company screen.",
+      foraDaPlanilha: "Status, hour banks and bank parameters are not imported; they stay on the company screen."
+    },
+    erros: {
+      abreviadoVazio: "Enter the short name.",
+      completoVazio: "Enter the full name.",
+      idNaoExiste: "No company with ID {{id}}.",
+      nomeDeOutra: "The name {{nome}} already belongs to {{empresa}}.",
+      repetida: "The same company is already on row {{linha}}.",
+      csVazio: "A new company needs the Customer Success e-mail.",
+      semSolucao: "A new company needs at least one solution.",
+      solucaoNaoExiste: "Solution {{codigo}} does not exist.",
+      cancelamento: "To cancel {{codigo}}, use the company screen (it asks for the reason).",
+      foraDasSolucoes: "{{codigo}} is not one of the company's solutions.",
+      projetoSemJustificativa: 'Explain the {{codigo}} project (e.g. "{{codigo}}: Implementation").',
+      email: "{{coluna}}: invalid e-mail.",
+      data: "{{coluna}}: use dd/mm/yyyy.",
+      fimAntesDoInicio: "The contract end is before the start.",
+      simNao: "{{coluna}}: use Yes or No.",
+      gallerySemFiscais: "The GALLERY rate only applies with the FISCAIS solution.",
+      opcao: '{{coluna}}: "{{valor}}" is not an option.',
+      link: "SharePoint link: enter an address starting with http:// or https://.",
+      bookSemTemplate: "With a Book, enter the default template.",
+      metaSla: "SLA target: from 0 to 100.",
+      minimoSla: "Minimum tickets: a whole number from 0.",
+      consolidadoraNaoExiste: "Consolidating company {{nome}} does not exist.",
+      consolidadoraPropria: "A company cannot consolidate itself.",
+      grupoNaoExiste: "Owner group {{nome}} does not exist.",
+      observacaoLonga: "The note is longer than {{limite}} characters."
     }
   }
 };
@@ -37804,7 +38249,19 @@ var avisos2 = {
     periodoSalvo: "Solution period saved",
     erroPeriodo: "Could not save the solution period",
     informacoesSalvas: "Information saved",
-    erroInformacoes: "Could not save the information"
+    erroInformacoes: "Could not save the information",
+    empresaSalva: "Company saved",
+    erroSalvarEmpresa: "Could not save the company",
+    empresaCriada: "Company created",
+    erroCriarEmpresa: "Could not create the company",
+    importadas: {
+      um: "{{n}} company imported",
+      varios: "{{n}} companies imported"
+    },
+    erroImportar: "Could not import the companies",
+    empresaInativada: "Company deactivated",
+    empresaReativada: "Company reactivated",
+    erroStatus: "Could not change the company's status"
   },
   menu: {
     salvo: "Menu saved",
@@ -37902,7 +38359,16 @@ var erros2 = {
     cancelamentoAntesDoInicio: "The cancellation date cannot be before the start date.",
     motivoCancelamentoLongo: "The cancellation reason exceeds {{limite}} characters.",
     organizacaoDeOutra: "The organization {{organizacao}} already belongs to {{empresa}}.",
-    organizacaoDeOutraEmpresa: "The organization {{organizacao}} already belongs to another company."
+    organizacaoDeOutraEmpresa: "The organization {{organizacao}} already belongs to another company.",
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: "Enter the company's full name.",
+    nomeAbreviadoVazio: "Enter the company's short name.",
+    emailCsVazio: "Enter the Customer Success e-mail.",
+    observacaoLonga: "The note exceeds {{limite}} characters.",
+    motivoCancelamentoVazio: "Enter the reason for cancelling {{solucao}}.",
+    justificativaInativacao: "Enter the reason for deactivating.",
+    nomeCompletoRepetido: 'A company with the full name "{{nome}}" already exists.',
+    nomeAbreviadoRepetido: 'A company with the short name "{{nome}}" already exists.'
   },
   controle: {
     reajusteVazio: "Enter the hours or tickets of the adjustment.",
@@ -38014,7 +38480,11 @@ var erros2 = {
     carregarOsLancamentosDoControleNovo: "Could not load the entries of the new Control: {{detalhe}}",
     gravarOConsumoDoBook: "Could not save the Book usage: {{detalhe}}",
     liberarAEmpresa: "Could not release the company: {{detalhe}}",
-    voltarAEmpresaParaOLegado: "Could not return the company to the legacy: {{detalhe}}"
+    voltarAEmpresaParaOLegado: "Could not return the company to the legacy: {{detalhe}}",
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: "Could not save the company: {{detalhe}}",
+    alterarOStatusDaEmpresa: "Could not change the company's status: {{detalhe}}",
+    conferirASincronizacao: "Could not check the synchronization: {{detalhe}}"
   }
 };
 var erros_default2 = erros2;
@@ -38674,10 +39144,13 @@ var regrasContagem_default3 = regrasContagem3;
 var empresasCadastro3 = {
   titulo: "Empresas",
   subtitulo: "Clientes, organizaciones de Aranda y bancos de horas.",
-  novaNaTelaAtual: "Nueva empresa en la pantalla actual",
-  editarNaTelaAtual: "Editar en la pantalla actual",
-  abrirNaTelaAtual: "Abrir en la pantalla actual",
-  telaAtualDica: "Hasta el cambio, estos datos se mantienen en la pantalla actual y se sincronizan con esta.",
+  novaEmpresa: "Nueva empresa",
+  conferencia: {
+    titulo: "Registro actual diferente del nuevo en {{n}} campo(s)",
+    descricao: "La sincronizaci\xF3n con el registro actual no lleg\xF3 a estos campos. Guarde la empresa de nuevo en esta pantalla; si la diferencia contin\xFAa, avise al soporte.",
+    item: "{{empresa}}: {{campo}} (aqu\xED: {{novo}}; en el actual: {{atual}})",
+    mais: "y {{n}} m\xE1s."
+  },
   indicadores: {
     total: "Empresas",
     ativas: "Activas",
@@ -38742,10 +39215,23 @@ var empresasCadastro3 = {
       multiplo: "Legado (en validaci\xF3n)",
       liberada: "M\xFAltiples bancos"
     },
-    abas: "Secciones de la empresa"
+    abas: "Secciones de la empresa",
+    inativar: "Inactivar",
+    reativar: "Reactivar",
+    inativarTitulo: "\xBFInactivar {{nome}}?",
+    inativarContatos: "{{n}} contacto(s) activo(s) se inactivar\xE1n con la misma justificaci\xF3n.",
+    inativarTaxas: "Las tasas vigentes tendr\xE1n la vigencia terminada hoy.",
+    inativarBooks: "La empresa sale de la Generaci\xF3n de Books, de los Env\xEDos y del Saldo Parcial.",
+    inativarConfirmar: "Inactivar empresa",
+    justificativa: "Justificaci\xF3n",
+    justificativaPlaceholder: "Ej.: contrato terminado",
+    reativarTitulo: "\xBFReactivar {{nome}}?",
+    reativarContatos: "Los contactos y tasas inactivados no vuelven solos: react\xEDvelos en sus pantallas.",
+    reativarConfirmar: "Reactivar empresa"
   },
   identidade: {
     titulo: "Identidad",
+    editar: "Editar",
     amsEProjetos: "AMS y proyectos",
     grupoEmpresa: "Empresa",
     grupoContrato: "Contrato",
@@ -38766,9 +39252,58 @@ var empresasCadastro3 = {
     emailCs: "E-mail del Customer Success",
     emailComercial: "E-mail del Comercial",
     emailTm: "E-mail del T&M",
+    gruposResponsaveis: "Grupos de responsables",
+    taxaGallery: "Tasa GALLERY",
     observacao: "Observaci\xF3n",
     anexos: "Adjuntos",
     baixar: "Descargar {{nome}}"
+  },
+  edicao: {
+    novaTitulo: "Nueva empresa",
+    editarTitulo: "Editar identidad",
+    criar: "Crear empresa",
+    novaAviso: "La empresa nace en el modelo de m\xFAltiples bancos. Despu\xE9s de crearla, registre el banco en la pesta\xF1a Bancos de Horas y las organizaciones de Aranda en la pesta\xF1a Informaci\xF3n.",
+    vigenciaInicio: "Inicio de la vigencia",
+    vigenciaFim: "Fin de la vigencia",
+    renomeouAviso: "Las secciones del Book adem\xE1s del consumo usan este nombre para encontrar los tickets en Aranda. Revise las organizaciones de Aranda en la pesta\xF1a Informaci\xF3n.",
+    contratada: "Contratada",
+    contratadaDe: "{{solucao}} contratada",
+    taxaGallery: "Tasa GALLERY",
+    taxaGalleryDe: "Usa la tasa GALLERY",
+    cancelaHoje: "Se cancela a partir de hoy: {{motivo}}",
+    amsNaTela: 'El AMS y el En proyecto de cada soluci\xF3n est\xE1n en "AMS y proyectos".',
+    gruposResponsaveis: "Grupos de responsables",
+    adicionarGrupo: "Agregar grupo\u2026",
+    gruposAjuda: "Los e-mails de los grupos van en copia en el env\xEDo del Book.",
+    adicionarArquivo: "Agregar archivo",
+    remover: "Quitar",
+    removerAnexo: "Quitar {{nome}}",
+    anexosAjuda: 'Hasta 5 archivos de 10 MB. Se suben al guardar y van con el Book cuando "Adjunto" est\xE1 activado en la pesta\xF1a Book.',
+    cancelarTitulo: "\xBFCancelar {{solucao}}?",
+    cancelarDescricao: "La soluci\xF3n deja de estar contratada a partir de hoy y el per\xEDodo queda en el historial.",
+    cancelarSolucao: "Cancelar soluci\xF3n",
+    motivoCancelamento: "Motivo de la cancelaci\xF3n",
+    motivoPlaceholder: "Ej.: fin del contrato",
+    emailInvalido: "E-mail inv\xE1lido.",
+    fimAntesInicio: "El fin no puede ser antes del inicio.",
+    semSolucao: "Contrate al menos una soluci\xF3n."
+  },
+  edicaoBook: {
+    titulo: "Editar Book",
+    semAms: 'Sin AMS en ninguna soluci\xF3n, la empresa no tiene Book ni tipo de cobro. Active el AMS en "AMS y proyectos".',
+    secaoCobranca: "Cobro",
+    cobrancaAjuda: 'Usado en Requerimientos ("Otros" no genera requerimiento de banco de horas) y en el Saldo Parcial.',
+    escolha: "Elija\u2026",
+    templateVazio: "Elija la plantilla.",
+    sharepointInvalido: "Informe un enlace que comience con http:// o https://.",
+    metaInvalida: "Entre 0 y 100.",
+    personalizadoDescricao: "Sale de los Env\xEDos y va a Env\xEDos Personalizados.",
+    anexoDescricao: "Los adjuntos de la empresa van junto con el Book.",
+    nenhuma: "Ninguna",
+    consolidadoraAjuda: "La empresa consolidada sale de los Env\xEDos: su Book va junto con el de la consolidadora.",
+    secaoSla: "SLA",
+    metaSla: "Meta de SLA (%)",
+    minimoSla: "M\xEDnimo de tickets para el SLA"
   },
   historicoSolucoes: {
     titulo: "Historial de las soluciones",
@@ -38783,19 +39318,19 @@ var empresasCadastro3 = {
     editar: "Corregir el per\xEDodo de {{solucao}} iniciado el {{inicio}}",
     editarTitulo: "Corregir el per\xEDodo de {{solucao}}",
     editarDescricao: "La cancelaci\xF3n es el primer d\xEDa sin la soluci\xF3n.",
-    cancelarNaTelaAtual: "Para cancelar la soluci\xF3n, desmarque el producto en la pantalla actual de empresas. Aqu\xED solo se corrige el inicio.",
+    cancelarNaTelaAtual: 'Para cancelar la soluci\xF3n, desactive "Contratada" en Editar, en la identidad. Aqu\xED solo se corrige el inicio.',
     motivoPlaceholder: "Ej.: rescisi\xF3n firmada en junio"
   },
   ams: {
     titulo: "AMS y proyectos",
-    subtitulo: "Las soluciones contratadas vienen de la pantalla actual; aqu\xED se ajustan el AMS y los proyectos de cada una.",
+    subtitulo: "El AMS y los proyectos de cada soluci\xF3n contratada.",
     secao: "Contrato",
     amsEm: "AMS en {{solucao}}",
     projetoDe: "{{solucao}} en proyecto",
     editarJustificativa: "Editar la justificaci\xF3n del proyecto de {{solucao}}",
     semAmsAviso: "Sin AMS en ninguna soluci\xF3n, la empresa deja de tener Book.",
-    incluirSolucao: "Para agregar o quitar una soluci\xF3n, edite la empresa en la pantalla actual. FINANCEIRAS entra en el contrato despu\xE9s del cambio.",
-    nenhumaSolucao: "Ninguna soluci\xF3n contratada en la pantalla actual.",
+    incluirSolucao: "Para contratar o cancelar una soluci\xF3n, use Editar, en la identidad.",
+    nenhumaSolucao: "Ninguna soluci\xF3n contratada.",
     projetoTitulo: "{{solucao}} en proyecto",
     projetoDescricao: "Explique brevemente el proyecto. La justificaci\xF3n aparece en la sugerencia del \xEDcono de proyecto, en la lista de empresas.",
     justificativa: "Justificaci\xF3n",
@@ -39036,10 +39571,18 @@ var empresasCadastro3 = {
     colunaRecebe: "Recibe",
     colunaSituacao: "Estado",
     principal: "Principal",
-    nenhum: "Ning\xFAn contacto registrado."
+    nenhum: "Ning\xFAn contacto registrado.",
+    editarEmClientes: "Editar en Registro de Clientes"
   },
   book: {
     titulo: "Book",
+    editar: "Editar",
+    tipoCobranca: "Tipo de cobro",
+    cobranca: {
+      banco_horas: "Banco de horas",
+      ticket: "Ticket",
+      outros: "Otros"
+    },
     tipoBook: "Tipo de Book",
     tipo: {
       nao_tem_book: "No tiene Book",
@@ -39060,6 +39603,8 @@ var empresasCadastro3 = {
     nao: "No"
   },
   dicas: {
+    tipoCobranca: 'C\xF3mo se cobra a la empresa. Requerimientos y Saldo Parcial usan este campo; "Otros" no genera requerimiento de banco de horas.',
+    gruposResponsaveis: "Grupos cuyos e-mails van en copia en el env\xEDo del Book. Los grupos se mantienen en Grupos Responsables.",
     tipoBook: 'Solo el tipo Calidad genera y env\xEDa el Book. "No tiene Book" borra la plantilla y el enlace de SharePoint.',
     templatePadrao: "Modelo de e-mail del Book (portugu\xE9s, ingl\xE9s o una plantilla registrada). Tambi\xE9n define el idioma del Saldo Parcial y del Banco de Horas.",
     linkSharepoint: "Carpeta del cliente en SharePoint. Obligatoria cuando la empresa tiene Book.",
@@ -39128,7 +39673,52 @@ var empresasCadastro3 = {
       projeto: "En proyecto",
       cs: "Correo de Customer Success",
       comercial: "Correo del Comercial",
-      observacao: "Observaci\xF3n"
+      observacao: "Observaci\xF3n",
+      id: "ID",
+      grupoEmpresarial: "Grupo empresarial",
+      taxaGallery: "Tasa GALLERY",
+      tm: "Correo de T&M",
+      vigenciaInicio: "Inicio de la vigencia",
+      vigenciaFim: "Fin de la vigencia",
+      anexoBook: "Anexo en el Book",
+      grupos: "Grupos de responsables"
+    }
+  },
+  importar: {
+    titulo: "Importar empresas",
+    modelo: "modelo-empresas",
+    regras: {
+      chave: "La empresa se busca por el ID; sin ID, por el nombre completo y luego por el abreviado. Si ninguno coincide, es una empresa nueva (necesita el correo de Customer Success y una soluci\xF3n).",
+      vazia: 'Una celda vac\xEDa no cambia el valor actual. Soluciones, AMS y En proyecto usan los c\xF3digos (ej.: COMEX, FISCAIS); los grupos de responsables van separados por ";".',
+      solucoes: "Una soluci\xF3n que falta en la planilla no se cancela: la cancelaci\xF3n pide el motivo y se hace en la pantalla de la empresa.",
+      foraDaPlanilha: "Estado, bancos de horas y par\xE1metros de banco no se importan; quedan en la pantalla de la empresa."
+    },
+    erros: {
+      abreviadoVazio: "Informe el nombre abreviado.",
+      completoVazio: "Informe el nombre completo.",
+      idNaoExiste: "Ninguna empresa con el ID {{id}}.",
+      nomeDeOutra: "El nombre {{nome}} ya es de la empresa {{empresa}}.",
+      repetida: "La misma empresa ya est\xE1 en la fila {{linha}}.",
+      csVazio: "Una empresa nueva necesita el correo de Customer Success.",
+      semSolucao: "Una empresa nueva necesita al menos una soluci\xF3n.",
+      solucaoNaoExiste: "La soluci\xF3n {{codigo}} no existe.",
+      cancelamento: "Para cancelar {{codigo}}, use la pantalla de la empresa (pide el motivo).",
+      foraDasSolucoes: "{{codigo}} no est\xE1 entre las soluciones de la empresa.",
+      projetoSemJustificativa: 'Explique el proyecto de {{codigo}} (ej.: "{{codigo}}: Implantaci\xF3n").',
+      email: "{{coluna}}: correo inv\xE1lido.",
+      data: "{{coluna}}: use dd/mm/aaaa.",
+      fimAntesDoInicio: "El fin de la vigencia es anterior al inicio.",
+      simNao: "{{coluna}}: use S\xED o No.",
+      gallerySemFiscais: "La tasa GALLERY solo vale con la soluci\xF3n FISCAIS.",
+      opcao: '{{coluna}}: "{{valor}}" no es una opci\xF3n.',
+      link: "Link de SharePoint: informe una direcci\xF3n que empiece con http:// o https://.",
+      bookSemTemplate: "Con Book, informe la plantilla predeterminada.",
+      metaSla: "Meta de SLA: de 0 a 100.",
+      minimoSla: "M\xEDnimo de tickets: n\xFAmero entero desde 0.",
+      consolidadoraNaoExiste: "La consolidadora {{nome}} no existe.",
+      consolidadoraPropria: "La empresa no puede consolidarse a s\xED misma.",
+      grupoNaoExiste: "El grupo de responsables {{nome}} no existe.",
+      observacaoLonga: "La observaci\xF3n supera los {{limite}} caracteres."
     }
   }
 };
@@ -40358,7 +40948,19 @@ var avisos3 = {
     periodoSalvo: "Per\xEDodo de la soluci\xF3n guardado",
     erroPeriodo: "No fue posible guardar el per\xEDodo de la soluci\xF3n",
     informacoesSalvas: "Informaci\xF3n guardada",
-    erroInformacoes: "No fue posible guardar la informaci\xF3n"
+    erroInformacoes: "No fue posible guardar la informaci\xF3n",
+    empresaSalva: "Empresa guardada",
+    erroSalvarEmpresa: "No fue posible guardar la empresa",
+    empresaCriada: "Empresa creada",
+    erroCriarEmpresa: "No fue posible crear la empresa",
+    importadas: {
+      um: "{{n}} empresa importada",
+      varios: "{{n}} empresas importadas"
+    },
+    erroImportar: "No fue posible importar las empresas",
+    empresaInativada: "Empresa inactivada",
+    empresaReativada: "Empresa reactivada",
+    erroStatus: "No fue posible cambiar el estado de la empresa"
   },
   menu: {
     salvo: "Men\xFA guardado",
@@ -40456,7 +41058,16 @@ var erros3 = {
     cancelamentoAntesDoInicio: "La fecha de cancelaci\xF3n no puede ser anterior al inicio.",
     motivoCancelamentoLongo: "El motivo de la cancelaci\xF3n supera los {{limite}} caracteres.",
     organizacaoDeOutra: "La organizaci\xF3n {{organizacao}} ya pertenece a {{empresa}}.",
-    organizacaoDeOutraEmpresa: "La organizaci\xF3n {{organizacao}} ya pertenece a otra empresa."
+    organizacaoDeOutraEmpresa: "La organizaci\xF3n {{organizacao}} ya pertenece a otra empresa.",
+    // Edição do cadastro (Fase 6)
+    nomeCompletoVazio: "Informe el nombre completo de la empresa.",
+    nomeAbreviadoVazio: "Informe el nombre abreviado de la empresa.",
+    emailCsVazio: "Informe el e-mail de Customer Success.",
+    observacaoLonga: "La observaci\xF3n supera los {{limite}} caracteres.",
+    motivoCancelamentoVazio: "Informe el motivo de la cancelaci\xF3n de {{solucao}}.",
+    justificativaInativacao: "Informe la justificaci\xF3n de la inactivaci\xF3n.",
+    nomeCompletoRepetido: 'Ya existe una empresa con el nombre completo "{{nome}}".',
+    nomeAbreviadoRepetido: 'Ya existe una empresa con el nombre abreviado "{{nome}}".'
   },
   controle: {
     reajusteVazio: "Informe las horas o los tickets del reajuste.",
@@ -40568,7 +41179,11 @@ var erros3 = {
     carregarOsLancamentosDoControleNovo: "No fue posible cargar los registros del nuevo Control: {{detalhe}}",
     gravarOConsumoDoBook: "No fue posible guardar el consumo del Book: {{detalhe}}",
     liberarAEmpresa: "No fue posible liberar la empresa: {{detalhe}}",
-    voltarAEmpresaParaOLegado: "No fue posible volver la empresa al legado: {{detalhe}}"
+    voltarAEmpresaParaOLegado: "No fue posible volver la empresa al legado: {{detalhe}}",
+    // Edição do cadastro (Fase 6)
+    salvarAEmpresa: "No fue posible guardar la empresa: {{detalhe}}",
+    alterarOStatusDaEmpresa: "No fue posible cambiar el estado de la empresa: {{detalhe}}",
+    conferirASincronizacao: "No fue posible verificar la sincronizaci\xF3n: {{detalhe}}"
   }
 };
 var erros_default3 = erros3;
