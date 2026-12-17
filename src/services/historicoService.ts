@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { COLUNAS_EMPRESA_FORMATO_ANTIGO } from './empresaFormatoAntigo';
 import type {
   HistoricoDisparo,
   HistoricoDisparoCompleto,
@@ -127,8 +128,8 @@ class HistoricoService {
 
       if (empresaIds.length > 0) {
         const { data: empresasData, error: empresasError } = await supabase
-          .from('empresas_clientes')
-          .select('*')
+          .from('empresas')
+          .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
           .in('id', empresaIds);
 
         if (empresasError) {
@@ -304,12 +305,12 @@ class HistoricoService {
     try {
       // Contar empresas totais e ativas
       const { count: totalEmpresas } = await supabase
-        .from('empresas_clientes')
-        .select('*', { count: 'exact', head: true });
+        .from('empresas')
+        .select('id', { count: 'exact', head: true });
 
       const { count: empresasAtivas } = await supabase
-        .from('empresas_clientes')
-        .select('*', { count: 'exact', head: true })
+        .from('empresas')
+        .select('id', { count: 'exact', head: true })
         .eq('status', 'ativo');
 
       // Contar clientes totais e ativos
@@ -376,8 +377,8 @@ class HistoricoService {
     try {
       // Buscar todas as empresas ativas
       const { data: empresasAtivas, error: empresasError } = await supabase
-        .from('empresas_clientes')
-        .select('*')
+        .from('empresas')
+        .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
         .eq('status', 'ativo');
 
       if (empresasError) {
@@ -410,7 +411,8 @@ class HistoricoService {
         (empresa) => !empresasComDisparosIds.has(empresa.id)
       );
 
-      return empresasSemBooks;
+      // Formato antigo da empresa (sem os parâmetros de banco do legado, que aqui não se usam)
+      return empresasSemBooks as unknown as EmpresaCliente[];
     } catch (error) {
       throw new Error(
         `Erro ao identificar empresas sem books: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
@@ -431,8 +433,8 @@ class HistoricoService {
     try {
       // Buscar todas as empresas ativas
       const { data: empresasAtivas, error: empresasError } = await supabase
-        .from('empresas_clientes')
-        .select('*')
+        .from('empresas')
+        .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
         .eq('status', 'ativo');
 
       if (empresasError) {
@@ -469,7 +471,10 @@ class HistoricoService {
         (empresa) => !empresasComDisparosIds.has(empresa.id)
       );
 
-      return { empresasComBooks, empresasSemBooks };
+      return {
+        empresasComBooks: empresasComBooks as unknown as EmpresaCliente[],
+        empresasSemBooks: empresasSemBooks as unknown as EmpresaCliente[],
+      };
     } catch (error) {
       throw new Error(
         `Erro ao buscar empresas para relatório: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
@@ -484,7 +489,7 @@ class HistoricoService {
     try {
       let query = supabase.from('controle_mensal').select(`
           *,
-          empresas_clientes(*)
+          empresas_clientes:empresas(${COLUNAS_EMPRESA_FORMATO_ANTIGO})
         `);
 
       if (filtros.mes) {
@@ -516,7 +521,7 @@ class HistoricoService {
           ?.filter((item) => item.empresas_clientes)
           .map((item) => ({
             ...item,
-            empresa: item.empresas_clientes,
+            empresa: item.empresas_clientes as unknown as EmpresaCliente,
           })) as ControleMensalCompleto[]) || []
       );
     } catch (error) {
@@ -703,8 +708,8 @@ class HistoricoService {
     try {
       // Buscar dados da empresa
       const { data: empresa, error: empresaError } = await supabase
-        .from('empresas_clientes')
-        .select('*')
+        .from('empresas')
+        .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
         .eq('id', empresaId)
         .single();
 
@@ -735,7 +740,7 @@ class HistoricoService {
           : undefined;
 
       return {
-        empresa,
+        empresa: empresa as unknown as EmpresaCliente,
         historico,
         estatisticas: {
           totalEnvios,
@@ -779,7 +784,7 @@ class HistoricoService {
           cliente_id,
           data_disparo,
           clientes(*),
-          empresas_clientes(*)
+          empresas_clientes:empresas(${COLUNAS_EMPRESA_FORMATO_ANTIGO})
         `
         )
         .eq('status', 'falhou')
@@ -813,7 +818,7 @@ class HistoricoService {
         if (!falhasPorCliente.has(clienteId)) {
           falhasPorCliente.set(clienteId, {
             cliente: falha.clientes,
-            empresa: falha.empresas_clientes,
+            empresa: falha.empresas_clientes as unknown as EmpresaCliente,
             falhas: [],
           });
         }

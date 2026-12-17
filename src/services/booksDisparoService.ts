@@ -26,6 +26,7 @@ import { emailService, RATE_LIMIT_CONFIG } from './emailService';
 import { clientBooksTemplateService } from './clientBooksTemplateService';
 import { anexoService } from './anexoService';
 import { auditService } from './auditService';
+import { COLUNAS_EMPRESA_FORMATO_ANTIGO } from './empresaFormatoAntigo';
 import { gerarImagemBancoHoras } from './bancoHorasTableService';
 import { aplicarImagemNoCorpo, imagemBancoHorasDoBook } from './imagemBancoHorasBook';
 import { isEnglishTemplateByName } from '@/utils/bancoHorasI18n';
@@ -129,14 +130,16 @@ class BooksDisparoService {
       // Buscar empresas ativas que têm AMS E são do tipo Qualidade E não têm book personalizado
       // E que tenham vigência inicial <= período de referência
       const { data: empresas, error: empresasError } = await supabase
-        .from('empresas_clientes')
-        .select('*')
+        .from('empresas')
+        .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
         .eq('status', 'ativo')
         .eq('tem_ams', true)
         .eq('tipo_book', 'qualidade')
         .eq('book_personalizado', false)
         .is('empresa_consolidadora_id', null)
-        .lte('vigencia_inicial', dataReferenciaFim);
+        .lte('vigencia_inicio', dataReferenciaFim)
+        // Formato antigo da empresa (sem os parâmetros de banco do legado, que aqui não se usam)
+        .overrideTypes<EmpresaCliente[], { merge: false }>();
 
       if (empresasError) {
         throw new Error(`Erro ao buscar empresas: ${empresasError.message}`);
@@ -367,15 +370,17 @@ class BooksDisparoService {
       // Buscar empresas selecionadas e ativas que têm AMS E são do tipo Qualidade E não têm book personalizado
       // E que tenham vigência inicial <= período de referência
       const { data: empresas, error: empresasError } = await supabase
-        .from('empresas_clientes')
-        .select('*')
+        .from('empresas')
+        .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
         .in('id', empresaIds)
         .eq('status', 'ativo')
         .eq('tem_ams', true)
         .eq('tipo_book', 'qualidade')
         .eq('book_personalizado', false)
         .is('empresa_consolidadora_id', null)
-        .lte('vigencia_inicial', dataReferenciaFim);
+        .lte('vigencia_inicio', dataReferenciaFim)
+        // Formato antigo da empresa (sem os parâmetros de banco do legado, que aqui não se usam)
+        .overrideTypes<EmpresaCliente[], { merge: false }>();
 
       if (empresasError) {
         throw new Error(`Erro ao buscar empresas: ${empresasError.message}`);
@@ -640,10 +645,10 @@ class BooksDisparoService {
 
       // Buscar empresas com book personalizado
       const { data: empresasData, error: empresasError } = await supabase
-        .from('empresas_clientes')
+        .from('empresas')
         .select(
           `
-          *,
+          ${COLUNAS_EMPRESA_FORMATO_ANTIGO},
           controle_mensal!left(
             status,
             data_processamento,
@@ -816,12 +821,14 @@ class BooksDisparoService {
       // Buscar empresas ativas com book personalizado
       // E que tenham vigência inicial <= período de referência
       const { data: empresas, error: empresasError } = await supabase
-        .from('empresas_clientes')
-        .select('*')
+        .from('empresas')
+        .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
         .eq('status', 'ativo')
         .eq('book_personalizado', true)
         .is('empresa_consolidadora_id', null)
-        .lte('vigencia_inicial', dataReferenciaFim);
+        .lte('vigencia_inicio', dataReferenciaFim)
+        // Formato antigo da empresa (sem os parâmetros de banco do legado, que aqui não se usam)
+        .overrideTypes<EmpresaCliente[], { merge: false }>();
 
       if (empresasError) {
         throw new Error(`Erro ao buscar empresas: ${empresasError.message}`);
@@ -1053,13 +1060,15 @@ class BooksDisparoService {
       // Buscar empresas selecionadas e ativas com book personalizado
       // E que tenham vigência inicial <= período de referência
       const { data: empresas, error: empresasError } = await supabase
-        .from('empresas_clientes')
-        .select('*')
+        .from('empresas')
+        .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
         .in('id', empresaIds)
         .eq('status', 'ativo')
         .eq('book_personalizado', true)
         .is('empresa_consolidadora_id', null)
-        .lte('vigencia_inicial', dataReferenciaFim);
+        .lte('vigencia_inicio', dataReferenciaFim)
+        // Formato antigo da empresa (sem os parâmetros de banco do legado, que aqui não se usam)
+        .overrideTypes<EmpresaCliente[], { merge: false }>();
 
       if (empresasError) {
         throw new Error(`Erro ao buscar empresas: ${empresasError.message}`);
@@ -1394,7 +1403,7 @@ class BooksDisparoService {
         .select(
           `
           *,
-          empresas_clientes!inner(*)
+          empresas_clientes:empresas!inner(${COLUNAS_EMPRESA_FORMATO_ANTIGO})
         `
         )
         .eq('mes', mes)
@@ -1470,7 +1479,7 @@ class BooksDisparoService {
           // Reenviar com e-mail consolidado
           try {
             const resultado = await this.enviarBookEmpresa(
-              controle.empresas_clientes,
+              controle.empresas_clientes as unknown as EmpresaCliente,
               clientes,
               emailsCC,
               mes,
@@ -1590,10 +1599,10 @@ class BooksDisparoService {
 
       // Buscar empresas com book padrão (não personalizado)
       const { data: empresasData, error: empresasError } = await supabase
-        .from('empresas_clientes')
+        .from('empresas')
         .select(
           `
-          *,
+          ${COLUNAS_EMPRESA_FORMATO_ANTIGO},
           controle_mensal!left(
             status,
             data_processamento,
@@ -1760,7 +1769,7 @@ class BooksDisparoService {
         .select(
           `
           *,
-          empresas_clientes(*)
+          empresas_clientes:empresas(${COLUNAS_EMPRESA_FORMATO_ANTIGO})
         `
         )
         .eq('mes', mes)
@@ -1830,7 +1839,7 @@ class BooksDisparoService {
           // Reenviar com e-mail consolidado
           try {
             const resultado = await this.enviarBookEmpresa(
-              controle.empresas_clientes,
+              controle.empresas_clientes as unknown as EmpresaCliente,
               clientes,
               emailsCC,
               mes,
@@ -1993,9 +2002,11 @@ class BooksDisparoService {
 
       // Buscar empresas
       const { data: empresas } = await supabase
-        .from('empresas_clientes')
-        .select('*')
-        .in('id', empresaIds);
+        .from('empresas')
+        .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
+        .in('id', empresaIds)
+        // Formato antigo da empresa (sem os parâmetros de banco do legado, que aqui não se usam)
+        .overrideTypes<EmpresaCliente[], { merge: false }>();
 
       // Buscar clientes
       const { data: clientes } = await supabase.from('clientes').select('*').in('id', clienteIds);
@@ -2022,7 +2033,7 @@ class BooksDisparoService {
     try {
       let query = supabase.from('controle_mensal').select(`
           *,
-          empresas_clientes(*)
+          empresas_clientes:empresas(${COLUNAS_EMPRESA_FORMATO_ANTIGO})
         `);
 
       if (filtros.mes) {
@@ -2071,8 +2082,8 @@ class BooksDisparoService {
   ): Promise<{ empresa: EmpresaCliente; clientes: Cliente[]; emailsCC: string[] }> {
     // Buscar empresa
     const { data: empresa, error: empresaError } = await supabase
-      .from('empresas_clientes')
-      .select('*')
+      .from('empresas')
+      .select(COLUNAS_EMPRESA_FORMATO_ANTIGO)
       .eq('id', empresaId)
       .single();
 

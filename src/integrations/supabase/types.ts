@@ -2950,6 +2950,13 @@ export type Database = {
             referencedRelation: "empresas_clientes"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "controle_mensal_empresa_id_empresas_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
         ]
       }
       de_para_categoria: {
@@ -4145,6 +4152,13 @@ export type Database = {
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas_clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historico_disparos_empresa_id_empresas_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
             referencedColumns: ["id"]
           },
         ]
