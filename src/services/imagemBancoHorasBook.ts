@@ -136,6 +136,8 @@ export async function imagemBancoHorasDoBook(
   const html = dependencias.tabelas(semPadrao.length ? semPadrao : todos, {
     t: criarTradutor(entrada.idioma),
     idioma: entrada.idioma,
+    // O e-mail do Book já mostra a imagem reduzida (700px): tabelas no tamanho da tela
+    escala: 1,
   });
   const imagem = await dependencias.renderizar(gerarHtmlRenderizacaoTabelas(html));
   if (!imagem) return { url: null, html };

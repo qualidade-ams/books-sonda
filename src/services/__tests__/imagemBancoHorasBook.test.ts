@@ -93,6 +93,8 @@ describe('imagemBancoHorasDoBook', () => {
     const [bancos, opcoes] = d.tabelas.mock.calls[0];
     expect(bancos.map((b: any) => b.nome)).toEqual(['Banco COMEX', 'Banco FISCAL']);
     expect(opcoes.idioma).toBe('pt-BR');
+    // A imagem do Book já sai reduzida no e-mail (700px): as tabelas ficam no tamanho da tela
+    expect(opcoes.escala).toBe(1);
     expect(d.subir).toHaveBeenCalledWith('PNG64', 'EMPRESA ALFA');
     expect(r).toEqual({ url: 'https://imagens/book.png', html: expect.stringContaining('COMEX') });
   });

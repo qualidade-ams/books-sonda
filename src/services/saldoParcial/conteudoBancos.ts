@@ -33,6 +33,12 @@ type T = (chave: string, valores?: Record<string, unknown>) => string;
 export interface OpcoesConteudo {
   t: T;
   idioma: string;
+  /**
+   * Tamanho das tabelas do HTML em relação à tela. Padrão 0,8: o e-mail do Saldo Parcial mostra a
+   * imagem em 1200px e as tabelas ficavam grandes (18/12/2026). A imagem do Book usa 1: o e-mail
+   * do Book já a reduz para 700px.
+   */
+  escala?: number;
 }
 
 export interface OpcoesExcel extends OpcoesConteudo {
@@ -100,6 +106,17 @@ const COR = {
 };
 export const FONTE_TABELAS = `Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif`;
 
+const ESCALA_PADRAO = 0.8;
+/** Largura em que o e-mail do Saldo Parcial mostra a imagem das tabelas */
+const LARGURA_IMAGEM = 1200;
+
+/** Medida em px já na escala das tabelas */
+type Px = (n: number) => string;
+const medida =
+  (escala: number): Px =>
+  (n) =>
+    `${Number((n * escala).toFixed(2))}px`;
+
 type Enfase = 'total' | 'info' | 'warning';
 type Alinhamento = 'left' | 'center' | 'right';
 
@@ -110,9 +127,9 @@ const fundoDaLinha: Record<Enfase | 'normal', string> = {
   warning: `background:${COR.avisoFundo};color:${COR.avisoTexto};`,
 };
 
-const estiloTh = (alinhar: Alinhamento, destaque = false) =>
-  `height:44px;padding:0 16px;background:${COR.sutil};border-bottom:1px solid ${COR.borda};` +
-  `font-size:12px;font-weight:${destaque ? 600 : 500};text-transform:uppercase;` +
+const estiloTh = (alinhar: Alinhamento, destaque: boolean, px: Px) =>
+  `height:${px(44)};padding:0 ${px(16)};background:${COR.sutil};border-bottom:1px solid ${COR.borda};` +
+  `font-size:${px(12)};font-weight:${destaque ? 600 : 500};text-transform:uppercase;` +
   `letter-spacing:0.04em;color:${destaque ? COR.destaque : COR.suave};white-space:nowrap;` +
   `text-align:${alinhar};`;
 
@@ -135,10 +152,13 @@ interface LinhaTabela {
 function tabelaHtml(
   cabecalho: CelulaCabecalho[],
   linhas: LinhaTabela[],
-  compacta: boolean
+  compacta: boolean,
+  px: Px
 ): string {
   const ths = cabecalho
-    .map((c) => `<th style="${estiloTh(c.alinhar, c.destaque)}">${escapar(c.texto)}</th>`)
+    .map(
+      (c) => `<th style="${estiloTh(c.alinhar, c.destaque ?? false, px)}">${escapar(c.texto)}</th>`
+    )
     .join('');
   const trs = linhas
     .map((l, i) => {
@@ -146,8 +166,8 @@ function tabelaHtml(
       const tds = l.celulas
         .map((v, c) => {
           const base = compacta
-            ? 'height:44px;padding:0 16px;white-space:nowrap;'
-            : 'padding:10px 16px;vertical-align:top;';
+            ? `height:${px(44)};padding:0 ${px(16)};white-space:nowrap;`
+            : `padding:${px(10)} ${px(16)};vertical-align:top;`;
           return `<td style="${base}${borda}text-align:${cabecalho[c]?.alinhar ?? 'left'};">${v}</td>`;
         })
         .join('');
@@ -155,8 +175,8 @@ function tabelaHtml(
     })
     .join('');
   return (
-    `<div style="border:1px solid ${COR.borda};border-radius:12px;overflow:hidden;background:${COR.pagina};margin:0 0 16px;">` +
-    `<table style="width:100%;border-collapse:collapse;font-family:${FONTE_TABELAS};font-size:14px;color:${COR.texto};font-variant-numeric:tabular-nums;">` +
+    `<div style="border:1px solid ${COR.borda};border-radius:${px(12)};overflow:hidden;background:${COR.pagina};margin:0 0 ${px(16)};">` +
+    `<table style="width:100%;border-collapse:collapse;font-family:${FONTE_TABELAS};font-size:${px(14)};color:${COR.texto};font-variant-numeric:tabular-nums;">` +
     `<thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`
   );
 }
@@ -245,11 +265,12 @@ const linhaHtml = (l: LinhaQuadro, u: Unidade): LinhaTabela => ({
   ],
 });
 
-const estiloTexto = (tamanho: number, peso: number, cor: string, margem: string) =>
-  `margin:${margem};font-family:${FONTE_TABELAS};font-size:${tamanho}px;font-weight:${peso};color:${cor};`;
+/** Estilo de texto; a margem em px da tela (topo, lados, base) */
+const estiloTexto = (tamanho: number, peso: number, cor: string, margem: number[], px: Px) =>
+  `margin:${margem.map(px).join(' ')};font-family:${FONTE_TABELAS};font-size:${px(tamanho)};font-weight:${peso};color:${cor};`;
 
-const tituloSecao = (texto: string) =>
-  `<p style="${estiloTexto(14, 600, COR.texto, '20px 0 8px')}">${escapar(texto)}</p>`;
+const tituloSecao = (texto: string, px: Px) =>
+  `<p style="${estiloTexto(14, 600, COR.texto, [20, 0, 8], px)}">${escapar(texto)}</p>`;
 
 function blocoHtml(b: SaldoParcialBanco, opcoes: OpcoesConteudo): string {
   const { t, idioma } = opcoes;
@@ -258,9 +279,10 @@ function blocoHtml(b: SaldoParcialBanco, opcoes: OpcoesConteudo): string {
   const mesTexto = (m: MesAno) => rotuloMesLocal(m, idioma);
   const unidades = unidadesDo(b);
   const ref = referencia(b);
+  const px = medida(opcoes.escala ?? ESCALA_PADRAO);
   const partes: string[] = [
-    `<h3 style="${estiloTexto(18, 600, COR.texto, '0 0 2px')}">${escapar(b.nome)}</h3>`,
-    `<p style="${estiloTexto(13, 400, COR.suave, '0 0 12px')}">${escapar(
+    `<h3 style="${estiloTexto(18, 600, COR.texto, [0, 0, 2], px)}">${escapar(b.nome)}</h3>`,
+    `<p style="${estiloTexto(13, 400, COR.suave, [0, 0, 12], px)}">${escapar(
       s('periodo', {
         periodo: rotuloPeriodoLocal(
           b.meses.map((m) => m.mes),
@@ -283,7 +305,8 @@ function blocoHtml(b: SaldoParcialBanco, opcoes: OpcoesConteudo): string {
           })),
         ],
         linhasDoQuadro(b, u, opcoes).map((l) => linhaHtml(l, u)),
-        true
+        true,
+        px
       )
     );
   }
@@ -291,14 +314,14 @@ function blocoHtml(b: SaldoParcialBanco, opcoes: OpcoesConteudo): string {
   const saldoRef = ref?.resultado?.[unidades[0]]?.saldo ?? 0;
   if (b.consomeOutrosBancos && saldoRef < 0) {
     partes.push(
-      `<div style="padding:12px 16px;border:1px solid ${COR.infoBorda};border-radius:12px;background:${COR.infoFundo};${estiloTexto(13, 400, COR.infoTexto, '0 0 16px')}">${escapar(
+      `<div style="padding:${px(12)} ${px(16)};border:1px solid ${COR.infoBorda};border-radius:${px(12)};background:${COR.infoFundo};${estiloTexto(13, 400, COR.infoTexto, [0, 0, 16], px)}">${escapar(
         s('saldoNegativo', { mes: mesTexto(b.meses[b.meses.length - 1].mes) })
       )}</div>`
     );
   }
 
   if (b.requerimentos.length) {
-    partes.push(tituloSecao(s('requerimentos')));
+    partes.push(tituloSecao(s('requerimentos'), px));
     partes.push(
       tabelaHtml(
         [
@@ -322,13 +345,14 @@ function blocoHtml(b: SaldoParcialBanco, opcoes: OpcoesConteudo): string {
             ),
           ],
         })),
-        false
+        false,
+        px
       )
     );
   }
 
   if (b.reajustes.length) {
-    partes.push(tituloSecao(s('reajustes')));
+    partes.push(tituloSecao(s('reajustes'), px));
     partes.push(
       tabelaHtml(
         [
@@ -345,13 +369,14 @@ function blocoHtml(b: SaldoParcialBanco, opcoes: OpcoesConteudo): string {
             celulas: [escapar(mesTexto(r.mes)), escapar(valor), escapar(r.justificativa)],
           };
         }),
-        false
+        false,
+        px
       )
     );
   }
 
   if (b.observacoes.length) {
-    partes.push(tituloSecao(s('observacoes')));
+    partes.push(tituloSecao(s('observacoes'), px));
     partes.push(
       tabelaHtml(
         [
@@ -359,12 +384,13 @@ function blocoHtml(b: SaldoParcialBanco, opcoes: OpcoesConteudo): string {
           { texto: s('colunaObservacao'), alinhar: 'left' },
         ],
         b.observacoes.map((o) => ({ celulas: [escapar(mesTexto(o.mes)), escapar(o.texto)] })),
-        false
+        false,
+        px
       )
     );
   }
 
-  return `<div style="margin:0 0 32px;">${partes.join('')}</div>`;
+  return `<div style="margin:0 0 ${px(32)};">${partes.join('')}</div>`;
 }
 
 /** As tabelas do e-mail: um bloco por banco, na ordem */
@@ -372,7 +398,12 @@ export function gerarHtmlTabelasBancos(
   bancos: SaldoParcialBanco[],
   opcoes: OpcoesConteudo
 ): string {
-  return bancos.map((b) => blocoHtml(b, opcoes)).join('');
+  const escala = opcoes.escala ?? ESCALA_PADRAO;
+  const blocos = bancos.map((b) => blocoHtml(b, opcoes)).join('');
+  // Menor também na largura: as colunas do quadro não se espalham pela imagem inteira
+  return escala === 1
+    ? blocos
+    : `<div style="max-width:${LARGURA_IMAGEM * escala}px;">${blocos}</div>`;
 }
 
 /* ------------------------------------------------------------------ */
