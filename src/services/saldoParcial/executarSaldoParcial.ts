@@ -8,7 +8,8 @@
  * e o webhook diretamente.
  *
  * Empresa liberada (Fase 5, Modelagem_Fase5.md seção 8): um e-mail com uma tabela por banco e o
- * Excel com uma aba por banco, o mesmo conteúdo do envio manual do Controle novo. Assunto, texto,
+ * Excel no layout do legado, o mesmo conteúdo do envio manual do Controle novo, sem o Banco
+ * padrão (18/12/2026). Assunto, texto,
  * destinatários e webhook não mudam (9.3-4).
  */
 
@@ -29,7 +30,6 @@ import {
 } from './storageSaldoParcial';
 import { gerarExcelBancos, gerarHtmlTabelasBancos } from './conteudoBancos';
 import { mesReferenciaSaldoParcial } from './periodoSaldoParcial';
-import { partesDataSaoPaulo } from './emailSaldoParcial';
 import { supabase } from '@/integrations/supabase/client';
 import { controleSaldoParcialService } from '@/services/controleSaldoParcialService';
 import { geracaoBookLiberada } from '@/services/geracaoBookLiberada';
@@ -141,14 +141,22 @@ async function montarEmailPorBanco(
   if (error) throw new Error(`Não foi possível carregar a empresa: ${error.message}`);
   const empresaNome = empresa?.nome_abreviado || empresa?.nome_completo || 'Cliente';
 
-  const bancos = await controleSaldoParcialService.bancos(empresaId, mes);
+  // Sem o Banco padrão (decisão de 18/12/2026): empresa só com ele não recebe o Saldo Parcial
+  const bancos = await controleSaldoParcialService.bancosDoEnvio(empresaId, mes);
   if (bancos.length === 0) {
-    throw new Error('A empresa não tem banco de horas ativo que o cliente vê no mês');
+    throw new Error(
+      'Saldo Parcial não enviado: não há banco de horas cadastrado para a empresa além do Banco padrão'
+    );
   }
   const idioma = await controleSaldoParcialService.idiomaDoEmail(empresaId);
   const isEnglish = idioma === 'en';
   const opcoes = { t: criarTradutor(idioma), idioma };
-  const chamados = await controleSaldoParcialService.chamados(empresaId, bancos);
+  const [chamados, requerimentos] = await Promise.all([
+    controleSaldoParcialService.chamados(empresaId, bancos),
+    controleSaldoParcialService.requerimentosDoExcel(
+      bancos.flatMap((b) => b.requerimentos.map((r) => r.id))
+    ),
+  ]);
 
   const imagemBase64 = await renderizarTabelas(
     deps,
@@ -162,11 +170,10 @@ async function montarEmailPorBanco(
     agora
   );
 
-  const hoje = partesDataSaoPaulo(agora);
   const excel = gerarExcelBancos(bancos, chamados, {
     ...opcoes,
     empresa: empresaNome,
-    data: `${String(hoje.dia).padStart(2, '0')}.${String(hoje.mes).padStart(2, '0')}`,
+    requerimentos,
   });
 
   return {

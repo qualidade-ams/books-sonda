@@ -28,7 +28,7 @@ import { resultadoDoBanco } from '@/utils/controleTela';
 import type { SituacaoMes } from '@/services/bancosHoras/periodos';
 import type { ObservacaoParaCliente, ReajusteParaCliente } from '@/types/controleBancoHoras';
 import type * as XLSX from 'xlsx-js-style';
-import { montarWorkbookBancos } from '@/services/saldoParcial/conteudoBancos';
+import { montarAbasBancosBook } from '@/services/saldoParcial/conteudoBancos';
 import type { ChamadoDoBanco, SaldoParcialBanco } from '@/services/controleSaldoParcialService';
 import { criarTradutor } from '@/i18n/tradutor';
 
@@ -176,7 +176,7 @@ export class BookConsumoBancosService {
         chamados[b.bancoId] = (porBanco[b.bancoId] ?? []).filter((c) => mesmoMes(c.mes, mes));
       }
     }
-    const wb = montarWorkbookBancos(bancos, chamados, {
+    const wb = montarAbasBancosBook(bancos, chamados, {
       t: criarTradutor('pt-BR'),
       idioma: 'pt-BR',
     });

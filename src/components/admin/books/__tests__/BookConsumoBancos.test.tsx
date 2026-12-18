@@ -99,6 +99,7 @@ function linha(
       historico: [],
       requerimentos: [
         {
+          id: 'req-1',
           chamado: 'RF-100231',
           titulo: 'Ajuste',
           modulo: 'Câmbio',

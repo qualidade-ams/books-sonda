@@ -29,6 +29,7 @@ const bancoSaldoParcial = (bancoId: string, nome: string): SaldoParcialBanco => 
   nome,
   tipoContrato: 'horas',
   consomeOutrosBancos: false,
+  padrao: false,
   meses: [
     {
       mes: mes(7),

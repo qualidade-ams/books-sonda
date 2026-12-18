@@ -4,6 +4,7 @@
  * (books_consumo_bancos). Não recalcula nada: a imagem mostra o que o Book mostra.
  *
  * Empresa em Legado: nulo, e o e-mail segue com a imagem atual (bancoHorasTableService).
+ * O Banco padrão não aparece quando a empresa tem outros bancos (decisão de 18/12/2026).
  */
 
 import { supabase } from '@/integrations/supabase/client';
@@ -25,6 +26,8 @@ import { uploadImagemTabelas } from '@/services/saldoParcial/storageSaldoParcial
 import { criarTradutor } from '@/i18n/tradutor';
 
 export interface DependenciasImagemBook {
+  /** Quais destes bancos são o Banco padrão (o snapshot do Book não guarda isso) */
+  bancosPadrao: (bancoIds: string[]) => Promise<string[]>;
   noModeloNovo: (empresaId: string, mes: MesAno) => Promise<boolean>;
   /** Id do Book da empresa no mês */
   bookDoMes: (empresaId: string, mes: MesAno) => Promise<string | null>;
@@ -37,10 +40,14 @@ export interface DependenciasImagemBook {
 }
 
 /** O snapshot do Book no formato das tabelas do Saldo Parcial (conteudoBancos) */
-export const bancosDoSnapshot = (linhas: LinhaConsumoBook[]): SaldoParcialBanco[] =>
+export const bancosDoSnapshot = (
+  linhas: LinhaConsumoBook[],
+  padroes: string[] = []
+): SaldoParcialBanco[] =>
   linhas.map((l) => ({
     bancoId: l.banco_id,
     nome: l.nome_banco,
+    padrao: padroes.includes(l.banco_id),
     tipoContrato: l.dados.tipoContrato,
     // O aviso de saldo coberto pelos outros bancos é do Saldo Parcial, durante o período
     consomeOutrosBancos: false,
@@ -69,6 +76,17 @@ async function bookDoMes(empresaId: string, mes: MesAno): Promise<string | null>
   return data?.id ?? null;
 }
 
+async function bancosPadrao(bancoIds: string[]): Promise<string[]> {
+  if (bancoIds.length === 0) return [];
+  const { data, error } = await (supabase as any)
+    .from('bancos_horas')
+    .select('id')
+    .in('id', bancoIds)
+    .eq('padrao', true);
+  if (error) throw falhaDoBanco('carregar os bancos', error);
+  return ((data as { id: string }[]) ?? []).map((b) => b.id);
+}
+
 /** Tabelas em PNG pelo endpoint do Puppeteer (o mesmo da imagem atual) */
 async function renderizar(html: string): Promise<string | null> {
   try {
@@ -86,6 +104,7 @@ async function renderizar(html: string): Promise<string | null> {
 }
 
 const PADRAO: DependenciasImagemBook = {
+  bancosPadrao,
   noModeloNovo: (empresaId, mes) => geracaoBookLiberada.noModeloNovo(empresaId, mes),
   bookDoMes,
   doBook: (bookId) => bookConsumoBancosService.doBook(bookId),
@@ -109,7 +128,12 @@ export async function imagemBancoHorasDoBook(
     );
   }
 
-  const html = dependencias.tabelas(bancosDoSnapshot(linhas), {
+  const todos = bancosDoSnapshot(
+    linhas,
+    await dependencias.bancosPadrao(linhas.map((l) => l.banco_id))
+  );
+  const semPadrao = todos.filter((b) => !b.padrao);
+  const html = dependencias.tabelas(semPadrao.length ? semPadrao : todos, {
     t: criarTradutor(entrada.idioma),
     idioma: entrada.idioma,
   });

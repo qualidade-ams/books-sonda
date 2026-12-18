@@ -47,12 +47,27 @@ const LOTE = 200;
 
 export type RequerimentoParaCliente = Pick<
   RequerimentoControle,
-  'chamado' | 'titulo' | 'modulo' | 'mes' | 'minutos' | 'tickets' | 'situacao'
+  'id' | 'chamado' | 'titulo' | 'modulo' | 'mes' | 'minutos' | 'tickets' | 'situacao'
 >;
+
+/** Campos do requerimento que só a aba Requerimentos do Excel (layout do legado) mostra */
+export interface DetalheRequerimentoExcel {
+  horasFuncional: number | null;
+  horasTecnico: number | null;
+  horasTotal: number | null;
+  tipoCobranca: string | null;
+  dataEnvio: string | null;
+  dataAprovacao: string | null;
+  mesCobranca: string | null;
+  valorTotal: number | null;
+  observacao: string | null;
+}
 
 export interface SaldoParcialBanco {
   bancoId: string;
   nome: string;
+  /** O Banco padrão não vai ao cliente no Saldo Parcial (bancosDoEnvio) */
+  padrao: boolean;
   tipoContrato: TipoContrato;
   /** O saldo negativo pode ser coberto pelos outros bancos no fim do período */
   consomeOutrosBancos: boolean;
@@ -81,6 +96,20 @@ export interface ChamadoDoBanco {
   solucaoChamado: string | null;
   /** IM (incidente), RF (solicitação) ou PM, como na página de consumo do Book */
   tipoChamado: TipoChamado | null;
+  /* Colunas do Excel do legado */
+  codResolucao: string | null;
+  /** Organização do chamado no Aranda */
+  empresa: string | null;
+  categoria: string | null;
+  estado: string | null;
+  /** Só no apontamento */
+  dataSistema: string | null;
+  dataAbertura: string | null;
+  dataSolucao: string | null;
+  /** Responsável pelo chamado */
+  responsavel: string | null;
+  /** Só no apontamento */
+  atividadeInterna: string | null;
   minutos: number;
   tickets: number;
 }
@@ -160,12 +189,15 @@ export class ControleSaldoParcialService {
         return {
           bancoId: b.bancoId,
           nome: b.nome,
+          padrao: b.padrao,
           tipoContrato: b.tipoContrato,
-          consomeOutrosBancos: b.consomeOutrosBancos,
+          // Só há quem cubra o saldo negativo se o cliente tem outro banco (o padrão conta)
+          consomeOutrosBancos: b.consomeOutrosBancos && visiveis.length > 1,
           meses: mesesComSituacao(meses, quadro, b.bancoId, hoje),
           requerimentos: requerimentos
             .filter((r) => r.bancoId === b.bancoId && doPeriodo.has(chaveMes(r.mes)))
             .map((r) => ({
+              id: r.id,
               chamado: r.chamado,
               titulo: r.titulo,
               modulo: r.modulo,
@@ -179,6 +211,42 @@ export class ControleSaldoParcialService {
         };
       })
     );
+  }
+
+  /**
+   * Bancos do e-mail e do Excel do Saldo Parcial (decisão de 18/12/2026): sem o Banco padrão.
+   * Vazio quando a empresa só tem o padrão: aí o Saldo Parcial não é enviado.
+   */
+  async bancosDoEnvio(empresaId: string, hoje: MesAno): Promise<SaldoParcialBanco[]> {
+    return (await this.bancos(empresaId, hoje)).filter((b) => !b.padrao);
+  }
+
+  /** Campos do Excel do legado de cada requerimento, pelo id */
+  async requerimentosDoExcel(ids: string[]): Promise<Record<string, DetalheRequerimentoExcel>> {
+    const detalhes: Record<string, DetalheRequerimentoExcel> = {};
+    for (const lote of emLotes([...new Set(ids)])) {
+      const { data, error } = await (this.cliente as unknown as ClienteSupabase)
+        .from('requerimentos')
+        .select(
+          'id, horas_funcional, horas_tecnico, horas_total, tipo_cobranca, data_envio, data_aprovacao, mes_cobranca, valor_total_geral, observacao'
+        )
+        .in('id', lote);
+      if (error) throw falha('carregar os requerimentos', error);
+      for (const r of data as unknown as Linha[]) {
+        detalhes[r.id] = {
+          horasFuncional: r.horas_funcional ?? null,
+          horasTecnico: r.horas_tecnico ?? null,
+          horasTotal: r.horas_total ?? null,
+          tipoCobranca: r.tipo_cobranca ?? null,
+          dataEnvio: r.data_envio ?? null,
+          dataAprovacao: r.data_aprovacao ?? null,
+          mesCobranca: r.mes_cobranca ?? null,
+          valorTotal: r.valor_total_geral ?? null,
+          observacao: r.observacao ?? null,
+        };
+      }
+    }
+    return detalhes;
   }
 
   /**
@@ -373,13 +441,13 @@ export class ControleSaldoParcialService {
     const [apontamentos, tickets] = await Promise.all([
       ler(
         'apontamentos_aranda',
-        'id, nro_chamado, nro_tarefa, data_atividade, analista_tarefa, solicitante, grupo_tarefa, item_configuracao, descricao_tarefa, tipo_chamado',
+        'id, nro_chamado, nro_tarefa, data_atividade, analista_tarefa, solicitante, grupo_tarefa, item_configuracao, descricao_tarefa, tipo_chamado, cod_resolucao, org_us_final, categoria, caso_estado, data_sistema, data_abertura, data_fechamento, analista_caso, ativi_interna',
         'id',
         ids('apontamento')
       ),
       ler(
         'apontamentos_tickets_aranda',
-        'id, nro_solicitacao, data_solucao, data_fechamento, nome_responsavel, solicitante, nome_grupo, item_configuracao, descricao, solucao, cod_tipo',
+        'id, nro_solicitacao, data_solucao, data_fechamento, nome_responsavel, solicitante, nome_grupo, item_configuracao, descricao, solucao, cod_tipo, cod_resolucao, organizacao, categoria, status, data_abertura',
         'id',
         ids('ticket')
       ),
@@ -413,6 +481,15 @@ export class ControleSaldoParcialService {
         descricaoChamado: chamado?.descricao ?? null,
         solucaoChamado: chamado?.solucao ?? null,
         tipoChamado: a.tipo_chamado ?? null,
+        codResolucao: a.cod_resolucao ?? null,
+        empresa: a.org_us_final ?? null,
+        categoria: a.categoria ?? null,
+        estado: a.caso_estado ?? null,
+        dataSistema: a.data_sistema ?? null,
+        dataAbertura: a.data_abertura ?? null,
+        dataSolucao: a.data_fechamento ?? null,
+        responsavel: a.analista_caso ?? null,
+        atividadeInterna: a.ativi_interna ?? null,
       });
     }
     for (const t of tickets) {
@@ -429,6 +506,15 @@ export class ControleSaldoParcialService {
         descricaoChamado: t.descricao ?? null,
         solucaoChamado: t.solucao ?? null,
         tipoChamado: TIPO_DO_TICKET[t.cod_tipo] ?? null,
+        codResolucao: t.cod_resolucao ?? null,
+        empresa: t.organizacao ?? null,
+        categoria: t.categoria ?? null,
+        estado: t.status ?? null,
+        dataSistema: null,
+        dataAbertura: t.data_abertura ?? null,
+        dataSolucao: t.data_solucao ?? t.data_fechamento ?? null,
+        responsavel: t.nome_responsavel ?? null,
+        atividadeInterna: null,
       });
     }
     return mapa;

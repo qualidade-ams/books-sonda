@@ -76,7 +76,8 @@ const erros = {
     semHistorico:
       'The e-mail was sent, but it was not recorded in the sending history: {{detalhe}}',
     semEmailDoUsuario: 'Could not read your e-mail to send the test.',
-    semBancos: 'The company has no bank the client sees.',
+    semBancos:
+      'The company has no hour bank registered besides the default bank: the Partial Balance is not sent.',
   },
   falhas: {
     atribuirODestino: 'Could not assign the target: {{detalhe}}',

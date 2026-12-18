@@ -33,7 +33,7 @@ const PADRAO_TESTE: DependenciasTeste = {
     const { data } = await supabase.auth.getUser();
     return data.user?.email ?? null;
   },
-  bancos: (empresaId, mes) => controleSaldoParcialService.bancos(empresaId, mes),
+  bancos: (empresaId, mes) => controleSaldoParcialService.bancosDoEnvio(empresaId, mes),
   idioma: (empresaId) => controleSaldoParcialService.idiomaDoEmail(empresaId),
   enviar: (entrada) => enviarSaldoParcialControle(entrada, semHistorico(PADRAO)),
 };
@@ -61,7 +61,7 @@ export async function enviarSaldoParcialDeTeste(
     throw new ErroTraduzivel(
       'erros.saldoParcial.semBancos',
       {},
-      'A empresa não tem banco que o cliente vê.'
+      'Não há banco de horas cadastrado para a empresa além do Banco padrão: o Saldo Parcial não é enviado.'
     );
 
   const isEnglish = idioma === 'en';
