@@ -9,12 +9,24 @@ const BANCOS = [
   {
     bancoId: 'b1',
     nome: 'BANCO COMEX',
+    padrao: false,
     tipoContrato: 'horas',
     consomeOutrosBancos: false,
     meses: [
       { mes: { ano: 2026, mes: 10 }, chave: '2026-10', situacao: 'aberto', resultado: undefined },
     ],
-    requerimentos: [],
+    requerimentos: [
+      {
+        id: 'rq1',
+        chamado: 'RQ-1',
+        titulo: 'Relatório',
+        modulo: 'Comex',
+        mes: { ano: 2026, mes: 10 },
+        minutos: 60,
+        tickets: 0,
+        situacao: 'enviado',
+      },
+    ],
     reajustes: [],
     observacoes: [],
   },
@@ -36,6 +48,7 @@ const entrada = {
 function dependencias(extra: Partial<DependenciasEnvio> = {}) {
   return {
     chamados: vi.fn(async () => ({ b1: [] })),
+    requerimentosDoExcel: vi.fn(async () => ({})),
     renderizarImagem: vi.fn(async () => 'BASE64'),
     subirImagem: vi.fn(async () => 'https://img/tabelas.png'),
     subirAnexos: vi.fn(async (arquivos: File[]) => ({
@@ -62,12 +75,14 @@ describe('enviarSaldoParcialControle', () => {
     await enviarSaldoParcialControle(entrada, d);
 
     expect(d.chamados).toHaveBeenCalledWith('e1', BANCOS);
+    // Os campos do legado dos requerimentos vão para o Excel
+    expect(d.requerimentosDoExcel).toHaveBeenCalledWith(['rq1']);
     const [htmlImagem] = vi.mocked(d.renderizarImagem).mock.calls[0];
     expect(htmlImagem).toContain('BANCO COMEX');
     expect(d.subirImagem).toHaveBeenCalledWith('BASE64', 'ALFA');
     const [anexos] = vi.mocked(d.subirAnexos).mock.calls[0];
     // Nome do arquivo sem os caracteres proibidos (a chave falsa tem aspas e dois-pontos)
-    expect(anexos[0].name).toMatch(/^controleBancoHoras\.saldoParcial\.arquivo .*ALFA.*26\.10/);
+    expect(anexos[0].name).toMatch(/^controleBancoHoras\.saldoParcial\.excel\.arquivo .*ALFA/);
     expect(anexos[0].name).not.toMatch(/[\\/:*?"<>|]/);
     const [email] = vi.mocked(d.enviarEmail).mock.calls[0];
     expect(email).toMatchObject({

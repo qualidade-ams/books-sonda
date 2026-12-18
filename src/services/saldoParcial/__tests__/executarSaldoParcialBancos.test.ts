@@ -18,7 +18,12 @@ vi.mock('@/services/geracaoBookLiberada', () => ({
   geracaoBookLiberada: { noModeloNovo: vi.fn() },
 }));
 vi.mock('@/services/controleSaldoParcialService', () => ({
-  controleSaldoParcialService: { bancos: vi.fn(), chamados: vi.fn(), idiomaDoEmail: vi.fn() },
+  controleSaldoParcialService: {
+    bancosDoEnvio: vi.fn(),
+    chamados: vi.fn(),
+    idiomaDoEmail: vi.fn(),
+    requerimentosDoExcel: vi.fn(),
+  },
 }));
 
 const AGORA = new Date(Date.UTC(2026, 9, 15, 11, 0, 0)); // 15/10/2026 08:00 em São Paulo
@@ -26,6 +31,7 @@ const AGORA = new Date(Date.UTC(2026, 9, 15, 11, 0, 0)); // 15/10/2026 08:00 em 
 const banco = (bancoId: string, nome: string): SaldoParcialBanco => ({
   bancoId,
   nome,
+  padrao: false,
   tipoContrato: 'horas',
   consomeOutrosBancos: false,
   meses: [
@@ -51,10 +57,11 @@ describe('executarEnvioSaldoParcial — empresa liberada', () => {
     vi.clearAllMocks();
     uploads = [];
     vi.mocked(geracaoBookLiberada.noModeloNovo).mockResolvedValue(true);
-    vi.mocked(controleSaldoParcialService.bancos).mockResolvedValue([
+    vi.mocked(controleSaldoParcialService.bancosDoEnvio).mockResolvedValue([
       banco('b1', 'Banco COMEX'),
       banco('b2', 'Banco FISCAL'),
     ]);
+    vi.mocked(controleSaldoParcialService.requerimentosDoExcel).mockResolvedValue({});
     vi.mocked(controleSaldoParcialService.chamados).mockResolvedValue({ b1: [], b2: [] });
     vi.mocked(controleSaldoParcialService.idiomaDoEmail).mockResolvedValue('pt-BR');
     (supabase.from as any).mockImplementation(() => ({
@@ -82,7 +89,11 @@ describe('executarEnvioSaldoParcial — empresa liberada', () => {
     expect(r.enviados).toBe(1);
     // Mês de referência: o de ontem em São Paulo
     expect(geracaoBookLiberada.noModeloNovo).toHaveBeenCalledWith('e1', { mes: 10, ano: 2026 });
-    expect(controleSaldoParcialService.bancos).toHaveBeenCalledWith('e1', { mes: 10, ano: 2026 });
+    // Sem o Banco padrão (bancosDoEnvio)
+    expect(controleSaldoParcialService.bancosDoEnvio).toHaveBeenCalledWith('e1', {
+      mes: 10,
+      ano: 2026,
+    });
     expect(coletorSaldoParcialService.coletar).not.toHaveBeenCalled();
 
     const html = d.renderizarImagem.mock.calls[0][0];
@@ -107,11 +118,34 @@ describe('executarEnvioSaldoParcial — empresa liberada', () => {
     expect(d.enviarEmail).not.toHaveBeenCalled();
   });
 
-  it('empresa liberada sem banco que o cliente vê: erro com o motivo', async () => {
-    vi.mocked(controleSaldoParcialService.bancos).mockResolvedValue([]);
-    await expect(executarEnvioSaldoParcial('e1', ['a@cliente.com'], [], deps())).rejects.toThrow(
-      /banco/
+  it('empresa só com o Banco padrão: não envia e diz que não há banco cadastrado', async () => {
+    vi.mocked(controleSaldoParcialService.bancosDoEnvio).mockResolvedValue([]);
+    const d = deps();
+    await expect(executarEnvioSaldoParcial('e1', ['a@cliente.com'], [], d)).rejects.toThrow(
+      /não há banco de horas cadastrado/
     );
+    expect(d.enviarEmail).not.toHaveBeenCalled();
+  });
+
+  it('o Excel leva os campos do legado dos requerimentos', async () => {
+    const comRequerimento = {
+      ...banco('b1', 'Banco COMEX'),
+      requerimentos: [
+        {
+          id: 'rq1',
+          chamado: 'RQ-1',
+          titulo: 'Relatório',
+          modulo: 'Comex',
+          mes: { mes: 10, ano: 2026 },
+          minutos: 60,
+          tickets: 0,
+          situacao: 'enviado' as const,
+        },
+      ],
+    };
+    vi.mocked(controleSaldoParcialService.bancosDoEnvio).mockResolvedValue([comRequerimento]);
+    await executarEnvioSaldoParcial('e1', ['a@cliente.com'], [], deps());
+    expect(controleSaldoParcialService.requerimentosDoExcel).toHaveBeenCalledWith(['rq1']);
   });
 
   it('empresa em Legado: o envio atual', async () => {
@@ -119,7 +153,7 @@ describe('executarEnvioSaldoParcial — empresa liberada', () => {
     vi.mocked(coletorSaldoParcialService.coletar).mockResolvedValue([]);
     const r = await executarEnvioSaldoParcial('e1', ['a@cliente.com'], [], deps());
     expect(coletorSaldoParcialService.coletar).toHaveBeenCalledWith('e1', AGORA);
-    expect(controleSaldoParcialService.bancos).not.toHaveBeenCalled();
+    expect(controleSaldoParcialService.bancosDoEnvio).not.toHaveBeenCalled();
     expect(r.enviados).toBe(0);
   });
 });

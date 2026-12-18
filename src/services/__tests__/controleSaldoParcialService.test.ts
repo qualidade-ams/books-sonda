@@ -116,6 +116,7 @@ describe('ControleSaldoParcialService.bancos', () => {
 
     expect(bancos.map((b) => b.bancoId)).toEqual(['b1', 'b2']);
     expect(bancos.map((b) => b.consomeOutrosBancos)).toEqual([true, false]);
+    expect(bancos.map((b) => b.padrao)).toEqual([false, false]);
     const b1 = bancos[0];
     expect(b1.meses.map((m) => [m.chave, m.situacao])).toEqual([
       ['2026-08', 'fechado'],
@@ -126,6 +127,7 @@ describe('ControleSaldoParcialService.bancos', () => {
     // Requerimento do banco no período, sem o ajuste (autor e motivo são internos)
     expect(b1.requerimentos).toEqual([
       {
+        id: 'rq1',
         chamado: 'RQ-1',
         titulo: 'Relatório',
         modulo: 'Comex',
@@ -139,6 +141,87 @@ describe('ControleSaldoParcialService.bancos', () => {
     expect(b1.observacoes).toEqual([{ mes: PERIODO[2], texto: 'Janela' }]);
     expect(lancamentos.reajustesParaCliente).toHaveBeenCalledWith('b1', PERIODO);
     expect(bancos[1].reajustes).toEqual([]);
+  });
+});
+
+describe('ControleSaldoParcialService.bancosDoEnvio', () => {
+  const servico = (cadastros: BancoCadastro[]) => {
+    const { controle, lancamentos, repo } = colaboradores();
+    controle.bancos.mockResolvedValue(cadastros);
+    return new ControleSaldoParcialService(
+      criarSupabaseEmMemoria() as any,
+      controle as any,
+      lancamentos as any,
+      () => repo as any
+    );
+  };
+
+  it('o Banco padrão não vai ao cliente no Saldo Parcial, mesmo marcado como visível', async () => {
+    const s = servico([
+      banco('padrao', { padrao: true, ordem: 0, consomeOutrosBancos: true }),
+      banco('b1', { ordem: 1, consomeOutrosBancos: true }),
+    ]);
+    const bancos = await s.bancosDoEnvio('e1', HOJE);
+    expect(bancos.map((b) => b.bancoId)).toEqual(['b1']);
+    // O saldo negativo continua podendo ser coberto pelo padrão, que só não aparece
+    expect(bancos[0].consomeOutrosBancos).toBe(true);
+  });
+
+  it('empresa só com o Banco padrão: nenhum banco, o e-mail não sai', async () => {
+    const s = servico([banco('padrao', { padrao: true })]);
+    expect(await s.bancosDoEnvio('e1', HOJE)).toEqual([]);
+  });
+
+  it('banco único que consome outros: sem outro banco, sem aviso de cobertura', async () => {
+    const s = servico([banco('b1', { consomeOutrosBancos: true })]);
+    const [b1] = await s.bancos('e1', HOJE);
+    expect(b1.consomeOutrosBancos).toBe(false);
+  });
+});
+
+describe('ControleSaldoParcialService.requerimentosDoExcel', () => {
+  it('os campos do Excel do legado, por id', async () => {
+    const { controle, lancamentos, repo } = colaboradores();
+    const s = new ControleSaldoParcialService(
+      criarSupabaseEmMemoria({
+        requerimentos: [
+          {
+            id: 'rq1',
+            chamado: 'RQ-1',
+            horas_funcional: 1.5,
+            horas_tecnico: 0.5,
+            horas_total: 2,
+            tipo_cobranca: 'Banco de Horas',
+            data_envio: '2026-09-02',
+            data_aprovacao: '2026-09-05',
+            mes_cobranca: '09/2026',
+            valor_total_geral: 300,
+            observacao: 'Urgente',
+          },
+          { id: 'outro', chamado: 'RQ-9' },
+        ],
+      }) as any,
+      controle as any,
+      lancamentos as any,
+      () => repo as any
+    );
+
+    const detalhes = await s.requerimentosDoExcel(['rq1']);
+
+    expect(detalhes).toEqual({
+      rq1: {
+        horasFuncional: 1.5,
+        horasTecnico: 0.5,
+        horasTotal: 2,
+        tipoCobranca: 'Banco de Horas',
+        dataEnvio: '2026-09-02',
+        dataAprovacao: '2026-09-05',
+        mesCobranca: '09/2026',
+        valorTotal: 300,
+        observacao: 'Urgente',
+      },
+    });
+    expect(await s.requerimentosDoExcel([])).toEqual({});
   });
 });
 
@@ -174,6 +257,15 @@ describe('ControleSaldoParcialService.chamados', () => {
           item_configuracao: 'IC-1',
           descricao_tarefa: 'Ajuste no relatório',
           tipo_chamado: 'IM',
+          cod_resolucao: 'Consultoria (Banco=S| SLA=S)',
+          org_us_final: 'ACME LTDA',
+          categoria: 'Relatórios',
+          caso_estado: 'Fechado',
+          data_sistema: '2026-09-11T12:00:00Z',
+          data_abertura: '2026-09-01T12:00:00Z',
+          data_fechamento: '2026-09-12T12:00:00Z',
+          analista_caso: 'Responsável A',
+          ativi_interna: 'Não',
         },
         {
           id: 'ap2',
@@ -198,6 +290,11 @@ describe('ControleSaldoParcialService.chamados', () => {
           nome_grupo: 'G-COMEX',
           item_configuracao: 'IC-3',
           cod_tipo: 'Solicitação',
+          cod_resolucao: 'Dúvida',
+          organizacao: 'ACME LTDA',
+          categoria: 'Acessos',
+          status: 'Fechado',
+          data_abertura: '2026-09-19T12:00:00Z',
           resumo: 'Acesso',
           descricao: 'Liberar acesso',
           solucao: 'Liberado',
@@ -271,6 +368,15 @@ describe('ControleSaldoParcialService.chamados', () => {
         descricaoChamado: 'Relatório com erro',
         solucaoChamado: 'Corrigido',
         tipoChamado: 'IM',
+        codResolucao: 'Consultoria (Banco=S| SLA=S)',
+        empresa: 'ACME LTDA',
+        categoria: 'Relatórios',
+        estado: 'Fechado',
+        dataSistema: '2026-09-11T12:00:00Z',
+        dataAbertura: '2026-09-01T12:00:00Z',
+        dataSolucao: '2026-09-12T12:00:00Z',
+        responsavel: 'Responsável A',
+        atividadeInterna: 'Não',
         minutos: 60,
         tickets: 0,
       },
@@ -288,6 +394,15 @@ describe('ControleSaldoParcialService.chamados', () => {
         descricaoChamado: 'Liberar acesso',
         solucaoChamado: 'Liberado',
         tipoChamado: 'RF',
+        codResolucao: 'Dúvida',
+        empresa: 'ACME LTDA',
+        categoria: 'Acessos',
+        estado: 'Fechado',
+        dataSistema: null,
+        dataAbertura: '2026-09-19T12:00:00Z',
+        dataSolucao: '2026-09-20T12:00:00Z',
+        responsavel: 'Analista C',
+        atividadeInterna: null,
         minutos: 0,
         tickets: 1,
       },

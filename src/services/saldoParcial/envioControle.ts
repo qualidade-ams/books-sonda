@@ -11,6 +11,7 @@ import { ErroTraduzivel } from '@/errors/erroTraduzivel';
 import {
   controleSaldoParcialService,
   type ChamadoDoBanco,
+  type DetalheRequerimentoExcel,
   type SaldoParcialBanco,
 } from '@/services/controleSaldoParcialService';
 import { gerarExcelBancos, gerarHtmlTabelasBancos } from './conteudoBancos';
@@ -18,7 +19,6 @@ import {
   gerarHtmlCorpoComTabelas,
   gerarHtmlEnvioComImagem,
   gerarHtmlRenderizacaoTabelas,
-  partesDataSaoPaulo,
 } from './emailSaldoParcial';
 import {
   uploadAnexosTemporarios,
@@ -31,6 +31,8 @@ export interface DependenciasEnvio {
     empresaId: string,
     bancos: SaldoParcialBanco[]
   ) => Promise<Record<string, ChamadoDoBanco[]>>;
+  /** Campos dos requerimentos que só o Excel (layout do legado) mostra */
+  requerimentosDoExcel: (ids: string[]) => Promise<Record<string, DetalheRequerimentoExcel>>;
   /** PNG das tabelas em base64, ou null se não der para gerar */
   renderizarImagem: (html: string) => Promise<string | null>;
   /** URL pública da imagem, ou null (o e-mail usa o base64) */
@@ -75,6 +77,7 @@ async function renderizarImagemTabelas(html: string): Promise<string | null> {
 
 export const PADRAO: DependenciasEnvio = {
   chamados: (empresaId, bancos) => controleSaldoParcialService.chamados(empresaId, bancos),
+  requerimentosDoExcel: (ids) => controleSaldoParcialService.requerimentosDoExcel(ids),
   renderizarImagem: renderizarImagemTabelas,
   subirImagem: uploadImagemTabelas,
   subirAnexos: (arquivos) => uploadAnexosTemporarios(arquivos),
@@ -98,12 +101,16 @@ export async function enviarSaldoParcialControle(
   const quantos = entrada.destinatarios.length + entrada.copia.length;
 
   try {
-    const chamados = await dependencias.chamados(entrada.empresaId, entrada.bancos);
-    const hoje = partesDataSaoPaulo(agora);
+    const [chamados, requerimentos] = await Promise.all([
+      dependencias.chamados(entrada.empresaId, entrada.bancos),
+      dependencias.requerimentosDoExcel(
+        entrada.bancos.flatMap((b) => b.requerimentos.map((r) => r.id))
+      ),
+    ]);
     const excel = gerarExcelBancos(entrada.bancos, chamados, {
       ...opcoes,
       empresa: entrada.empresaNome,
-      data: `${String(hoje.dia).padStart(2, '0')}.${String(hoje.mes).padStart(2, '0')}`,
+      requerimentos,
     });
 
     const tabelas = gerarHtmlTabelasBancos(entrada.bancos, opcoes);

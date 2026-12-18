@@ -1,9 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx-js-style';
-import { gerarExcelBancos, gerarHtmlTabelasBancos, montarWorkbookBancos } from '../conteudoBancos';
-import type { SaldoParcialBanco, ChamadoDoBanco } from '@/services/controleSaldoParcialService';
+import {
+  gerarExcelBancos,
+  gerarHtmlTabelasBancos,
+  montarAbasBancosBook,
+  montarWorkbookBancos,
+} from '../conteudoBancos';
+import type {
+  SaldoParcialBanco,
+  ChamadoDoBanco,
+  DetalheRequerimentoExcel,
+} from '@/services/controleSaldoParcialService';
 import type { ResultadoUnidade } from '@/services/bancosHoras/motorBancosHoras';
 import type { MesAno } from '@/services/bancosHoras/calculo';
+import { criarTradutor } from '@/i18n/tradutor';
 
 const t = (chave: string, valores?: Record<string, unknown>) =>
   valores ? `${chave} ${JSON.stringify(valores)}` : chave;
@@ -45,6 +55,7 @@ const BANCOS: SaldoParcialBanco[] = [
   {
     bancoId: 'b1',
     nome: 'BANCO COMEX',
+    padrao: false,
     tipoContrato: 'horas',
     consomeOutrosBancos: true,
     meses: [
@@ -55,6 +66,7 @@ const BANCOS: SaldoParcialBanco[] = [
     ],
     requerimentos: [
       {
+        id: 'rq1',
         chamado: 'RQ-1',
         titulo: '<b>Relatório</b>',
         modulo: 'Comex',
@@ -72,12 +84,20 @@ const BANCOS: SaldoParcialBanco[] = [
         tickets: 0,
         justificativa: 'Visita presencial',
       },
+      {
+        mes: { ano: 2026, mes: 10 },
+        tipo: 'entrada',
+        minutos: 45,
+        tickets: 0,
+        justificativa: 'Bônus do contrato',
+      },
     ],
     observacoes: [{ mes: { ano: 2026, mes: 10 }, texto: 'Janela de atualização' }],
   },
   {
     bancoId: 'b2',
     nome: 'BANCO TICKETS',
+    padrao: false,
     tipoContrato: 'tickets',
     consomeOutrosBancos: false,
     meses: [mes(10, 'aberto', null, unidade(4, { baseline: 10 }))],
@@ -105,9 +125,30 @@ describe('gerarHtmlTabelasBancos', () => {
     expect(html).not.toContain('Out/2026 (controleBancoHoras.quadro.projetado)');
   });
 
+  it('no visual da tela, tema claro: cartão arredondado, cabeçalho cinza em maiúsculas', () => {
+    expect(html).toContain('border-radius:12px');
+    expect(html).toContain('border:1px solid #dde1e6');
+    expect(html).toMatch(/<th style="[^"]*background:#f0f2f5[^"]*text-transform:uppercase/);
+    // Sem a tabela azul do e-mail antigo
+    expect(html).not.toMatch(/#1F497D/i);
+  });
+
+  it('o mês de referência em destaque no cabeçalho, como o mês atual na tela', () => {
+    expect(html).toMatch(/<th style="[^"]*color:#006f7d[^"]*">Out\/2026<\/th>/);
+    expect(html).not.toMatch(/<th style="[^"]*color:#006f7d[^"]*">Set\/2026<\/th>/);
+  });
+
+  it('linhas de total em destaque e o saldo em verde ou vermelho', () => {
+    expect(html).toMatch(
+      /<tr style="background:#f0f2f5;font-weight:700;">[^]*?controleBancoHoras\.quadro\.disponivel/
+    );
+    expect(html).toContain('<span style="color:#b42328;">−01:30</span>');
+    expect(html).toContain('<span style="color:#1e7a3d;">02:30</span>');
+  });
+
   it('banco de tickets mostra a quantidade', () => {
     const bloco = html.slice(html.indexOf('BANCO TICKETS'));
-    expect(bloco).toContain('>10<');
+    expect(bloco).toMatch(/>10</);
     expect(bloco).not.toContain('controleBancoHoras.saldoParcial.requerimentos');
   });
 
@@ -123,11 +164,303 @@ describe('gerarHtmlTabelasBancos', () => {
 
   it('saldo negativo de quem consome dos outros: avisa a cobertura no fim do período', () => {
     expect(html).toContain('controleBancoHoras.saldoParcial.saldoNegativo {"mes":"Nov/2026"}');
-    expect(gerarHtmlTabelasBancos([BANCOS[0]], opcoes)).not.toContain('saldoNegativo');
+    expect(
+      gerarHtmlTabelasBancos([{ ...BANCOS[0], consomeOutrosBancos: false }], opcoes)
+    ).not.toContain('saldoNegativo');
   });
 });
 
-describe('montarWorkbookBancos', () => {
+describe('montarWorkbookBancos (layout do Excel do legado)', () => {
+  const pt = { t: criarTradutor('pt-BR'), idioma: 'pt-BR' };
+  const CABECALHO_LEGADO = [
+    'CHAMADO',
+    'CÓDIGO RESOLUÇÃO',
+    'EMPRESA',
+    'CATEGORIA',
+    'ESTADO',
+    'TAREFA',
+    'TIPO TAREFA',
+    'SERVIÇO TAREFA',
+    'DATA SISTEMA',
+    'DATA ATIVIDADE',
+    'DATA ABERTURA',
+    'DATA SOLUÇÃO',
+    'ANALISTA',
+    'RESPONSÁVEL PELO CHAMADO',
+    'SOLICITANTE',
+    'HORAS',
+    'TEMPO (MINUTOS)',
+    'ATIVIDADE INTERNA',
+    'GRUPO SOLUÇÃO',
+    'DESCRIÇÃO TAREFA',
+    'DESCRIÇÃO DA SOLICITAÇÃO',
+    'SOLUÇÃO',
+  ];
+  const CABECALHO_REQUERIMENTOS = [
+    'CHAMADO',
+    'CLIENTE',
+    'MÓDULO',
+    'DESCRIÇÃO',
+    'H. FUNCIONAL',
+    'H. TÉCNICO',
+    'H. TOTAL',
+    'TIPO COBRANÇA',
+    'DATA ENVIO',
+    'DATA APROVAÇÃO',
+    'MÊS COBRANÇA',
+    'VALOR TOTAL',
+    'OBSERVAÇÃO',
+  ];
+  const CABECALHO_OBSERVACOES = [
+    'TIPO',
+    'PERÍODO',
+    'OBSERVAÇÃO',
+    'USUÁRIO',
+    'DATA',
+    'TIPO AJUSTE',
+    'VALOR HORAS',
+  ];
+
+  const apontamento = (extra: Partial<ChamadoDoBanco> = {}): ChamadoDoBanco => ({
+    mes: { ano: 2026, mes: 10 },
+    fonte: 'apontamento',
+    chamado: 'CH-1',
+    tarefa: 'T-1',
+    data: '2026-10-02T15:00:00Z',
+    grupo: 'G-COMEX',
+    itemConfiguracao: 'IC-1',
+    analista: 'Analista A',
+    solicitante: 'Solicitante A',
+    descricaoTarefa: 'Ajuste',
+    descricaoChamado: 'Relatório com erro',
+    solucaoChamado: 'Corrigido',
+    tipoChamado: 'IM',
+    codResolucao: 'Consultoria (Banco=S| SLA=S)',
+    empresa: 'ACME LTDA',
+    categoria: 'Relatórios',
+    estado: 'Fechado',
+    dataSistema: '2026-10-11T15:00:00Z',
+    dataAbertura: '2026-10-01T15:00:00Z',
+    dataSolucao: '2026-10-12T15:00:00Z',
+    responsavel: 'Responsável A',
+    atividadeInterna: 'Não',
+    minutos: 90,
+    tickets: 0,
+    ...extra,
+  });
+  const CHAMADOS: Record<string, ChamadoDoBanco[]> = {
+    b1: [
+      // Setembro já passou: o Excel traz só o mês de referência, como o legado
+      apontamento({ mes: { ano: 2026, mes: 9 }, chamado: 'CH-SET', minutos: 15 }),
+      apontamento(),
+      apontamento({ chamado: 'CH-2', tarefa: 'T-2', responsavel: null, minutos: 30 }),
+    ],
+    b2: [
+      apontamento({
+        fonte: 'ticket',
+        chamado: 'TK-1',
+        tarefa: null,
+        tipoChamado: 'RF',
+        minutos: 0,
+        tickets: 1,
+      }),
+    ],
+  };
+  const REQUERIMENTOS: Record<string, DetalheRequerimentoExcel> = {
+    rq1: {
+      horasFuncional: 1.5,
+      horasTecnico: 0.5,
+      horasTotal: 2,
+      tipoCobranca: 'Banco de Horas',
+      dataEnvio: '2026-10-02',
+      dataAprovacao: '2026-10-05',
+      mesCobranca: '10/2026',
+      valorTotal: 300,
+      observacao: 'Urgente',
+    },
+  };
+  const montar = (bancos: SaldoParcialBanco[]) =>
+    montarWorkbookBancos(bancos, CHAMADOS, {
+      ...pt,
+      empresa: 'ACME',
+      requerimentos: REQUERIMENTOS,
+    });
+  const linhas = (wb: XLSX.WorkBook, aba: string) =>
+    XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[aba], { header: 1, raw: true, defval: '' });
+
+  describe('um banco só', () => {
+    const wb = montar([BANCOS[0]]);
+    const aba = linhas(wb, 'Consumo de Horas');
+
+    it('as abas do legado: Consumo de Horas, Requerimentos e Observações, sem resumo', () => {
+      expect(wb.SheetNames).toEqual(['Consumo de Horas', 'Requerimentos', 'Observações']);
+    });
+
+    it('as 22 colunas do legado, na mesma ordem, com o cabeçalho azul', () => {
+      expect(aba[0]).toEqual(CABECALHO_LEGADO);
+      const celula = wb.Sheets['Consumo de Horas'].A1;
+      expect(celula.s.fill.fgColor.rgb).toBe('2563EB');
+      expect(celula.s.font).toMatchObject({ bold: true, color: { rgb: 'FFFFFF' } });
+    });
+
+    it('cada apontamento do mês de referência com os campos do legado', () => {
+      expect(aba.map((l) => l[0])).not.toContain('CH-SET');
+      const ch1 = aba.find((l) => l[0] === 'CH-1')!;
+      expect(ch1).toEqual([
+        'CH-1',
+        'Consultoria',
+        'ACME LTDA',
+        'Relatórios',
+        'Fechado',
+        'T-1',
+        'IM',
+        'IC-1',
+        '11/10/2026',
+        '02/10/2026',
+        '01/10/2026',
+        '12/10/2026',
+        'Analista A',
+        'Responsável A',
+        'Solicitante A',
+        90 / 1440,
+        90,
+        'Não',
+        'G-COMEX',
+        'Ajuste',
+        'Relatório com erro',
+        'Corrigido',
+      ]);
+      // Sem responsável pelo chamado, vale o analista, como no legado
+      expect(aba.find((l) => l[0] === 'CH-2')![13]).toBe('Analista A');
+    });
+
+    it('HORAS em tempo do Excel ([h]:mm:ss) e o total de horas no fim', () => {
+      const ws = wb.Sheets['Consumo de Horas'];
+      expect(ws.P2.t).toBe('n');
+      expect(ws.P2.s.numFmt).toBe('[h]:mm:ss');
+      const total = aba.find((l) => l[14] === 'Total de Horas:')!;
+      expect(total[15]).toBeCloseTo(120 / 1440);
+      // Uma linha em branco antes do total
+      expect(aba[aba.indexOf(total) - 1].every((c) => c === '')).toBe(true);
+    });
+
+    it('não traz o quadro do banco', () => {
+      expect(aba.flat()).not.toContain('Baseline');
+    });
+
+    it('requerimentos do mês com os campos do legado', () => {
+      const req = linhas(wb, 'Requerimentos');
+      expect(req[0]).toEqual(CABECALHO_REQUERIMENTOS);
+      expect(req[1]).toEqual([
+        'RQ-1',
+        'ACME',
+        'Comex',
+        '<b>Relatório</b>',
+        '1:30',
+        '0:30',
+        '2:00',
+        'Banco de Horas',
+        '02/10/2026',
+        '05/10/2026',
+        '10/2026',
+        300,
+        'Urgente',
+      ]);
+    });
+
+    it('observações e reajustes do mês, como Manual e Ajuste', () => {
+      const obs = linhas(wb, 'Observações');
+      expect(obs[0]).toEqual(CABECALHO_OBSERVACOES);
+      expect(obs.slice(1)).toEqual([
+        ['Manual', 'Outubro/2026', 'Janela de atualização', '', '', '', ''],
+        ['Ajuste', 'Outubro/2026', 'Bônus do contrato', '', '', 'Entrada', '0:45'],
+      ]);
+    });
+  });
+
+  describe('vários bancos', () => {
+    const wb = montar(BANCOS);
+
+    it('uma aba de consumo por banco, com o nome do banco', () => {
+      expect(wb.SheetNames).toEqual([
+        'BANCO COMEX',
+        'BANCO TICKETS',
+        'Requerimentos',
+        'Observações',
+      ]);
+      expect(linhas(wb, 'BANCO COMEX')[0]).toEqual(CABECALHO_LEGADO);
+    });
+
+    it('banco de tickets: o ticket entra e o total de tickets aparece', () => {
+      const aba = linhas(wb, 'BANCO TICKETS');
+      expect(aba.find((l) => l[0] === 'TK-1')![6]).toBe('RF');
+      expect(aba.find((l) => l[14] === 'Total de Tickets:')![15]).toBe(1);
+    });
+
+    it('requerimentos e observações dizem de qual banco são', () => {
+      expect(linhas(wb, 'Requerimentos')[0]).toEqual(['BANCO', ...CABECALHO_REQUERIMENTOS]);
+      expect(linhas(wb, 'Requerimentos')[1][0]).toBe('BANCO COMEX');
+      expect(linhas(wb, 'Observações')[0]).toEqual(['BANCO', ...CABECALHO_OBSERVACOES]);
+    });
+  });
+
+  it('sem requerimento nem observação no mês: só a aba de consumo', () => {
+    const wb = montarWorkbookBancos([BANCOS[1]], CHAMADOS, { ...pt, empresa: 'ACME' });
+    expect(wb.SheetNames).toEqual(['Consumo de Horas']);
+  });
+
+  it('nome do arquivo como o do legado', () => {
+    const arquivo = gerarExcelBancos([BANCOS[0]], CHAMADOS, {
+      ...pt,
+      empresa: 'ACME',
+      requerimentos: REQUERIMENTOS,
+    });
+    expect(arquivo.name).toBe('Consumo de Horas ACME - Outubro 2026.xlsx');
+  });
+
+  it('nome de aba sem caracteres proibidos, até 31 e sem repetir', () => {
+    const nomes = montarWorkbookBancos(
+      [
+        {
+          ...BANCOS[1],
+          bancoId: 'x1',
+          nome: 'Banco: horas/tickets [especial] com nome muito longo',
+        },
+        {
+          ...BANCOS[1],
+          bancoId: 'x2',
+          nome: 'Banco: horas/tickets [especial] com nome muito longo',
+        },
+      ],
+      {},
+      { ...pt, empresa: 'ACME' }
+    ).SheetNames;
+    expect(nomes.every((n) => n.length <= 31 && !/[:\\/?*[\]]/.test(n))).toBe(true);
+    expect(new Set(nomes).size).toBe(2);
+  });
+
+  it('[bug] texto acima do limite da célula do Excel (32.767) é cortado e o arquivo é gerado', () => {
+    // Uma descrição de tarefa com 37.027 caracteres fazia o xlsx lançar
+    // "Text length must not exceed 32767 characters" e o Saldo Parcial não saía.
+    const longo = 'd'.repeat(37027);
+    const chamado = apontamento({ descricaoTarefa: longo, solucaoChamado: longo });
+    const opcoesExcel = { ...pt, empresa: 'ACME' };
+    expect(() => gerarExcelBancos([BANCOS[0]], { b1: [chamado] }, opcoesExcel)).not.toThrow();
+    const celulas = linhas(
+      montarWorkbookBancos([BANCOS[0]], { b1: [chamado] }, opcoesExcel),
+      'Consumo de Horas'
+    )
+      .flat()
+      .filter((c) => String(c).startsWith('ddd'));
+    expect(celulas).toHaveLength(2);
+    for (const c of celulas) {
+      expect(c).toHaveLength(32767);
+      expect(String(c).endsWith('[...]')).toBe(true);
+    }
+  });
+});
+
+describe('montarAbasBancosBook (abas de consumo do Excel do Book, formato mantido)', () => {
   const CHAMADOS: Record<string, ChamadoDoBanco[]> = {
     b1: [
       {
@@ -144,13 +477,22 @@ describe('montarWorkbookBancos', () => {
         descricaoChamado: 'Relatório com erro',
         solucaoChamado: 'Corrigido',
         tipoChamado: 'IM',
+        codResolucao: null,
+        empresa: null,
+        categoria: null,
+        estado: null,
+        dataSistema: null,
+        dataAbertura: null,
+        dataSolucao: null,
+        responsavel: null,
+        atividadeInterna: null,
         minutos: 90,
         tickets: 0,
       },
     ],
     b2: [],
   };
-  const wb = montarWorkbookBancos(BANCOS, CHAMADOS, opcoes);
+  const wb = montarAbasBancosBook(BANCOS, CHAMADOS, opcoes);
   const linhas = (aba: string) =>
     XLSX.utils.sheet_to_json<string[]>(wb.Sheets[aba], { header: 1, raw: false, defval: '' });
 
@@ -180,51 +522,5 @@ describe('montarWorkbookBancos', () => {
     expect(
       aba.some((l) => l.includes('controleBancoHoras.saldoParcial.total') && l.includes('01:30'))
     ).toBe(true);
-  });
-
-  it('nome de aba sem caracteres proibidos, até 31 e sem repetir', () => {
-    const nomes = montarWorkbookBancos(
-      [
-        {
-          ...BANCOS[1],
-          bancoId: 'x1',
-          nome: 'Banco: horas/tickets [especial] com nome muito longo',
-        },
-        {
-          ...BANCOS[1],
-          bancoId: 'x2',
-          nome: 'Banco: horas/tickets [especial] com nome muito longo',
-        },
-      ],
-      {},
-      opcoes
-    ).SheetNames.slice(1);
-    expect(nomes.every((n) => n.length <= 31 && !/[:\\/?*[\]]/.test(n))).toBe(true);
-    expect(new Set(nomes).size).toBe(2);
-  });
-
-  it('[bug] texto acima do limite da célula do Excel (32.767) é cortado e o arquivo é gerado', () => {
-    // Uma descrição de tarefa com 37.027 caracteres fazia o xlsx lançar
-    // "Text length must not exceed 32767 characters" e o Saldo Parcial não saía.
-    const longo = 'd'.repeat(37027);
-    const chamado = { ...CHAMADOS.b1[0], descricaoTarefa: longo, solucaoChamado: longo };
-    const gerar = () =>
-      gerarExcelBancos(
-        BANCOS,
-        { b1: [chamado], b2: [] },
-        { ...opcoes, empresa: 'ACME', data: '01.12' }
-      );
-
-    expect(gerar).not.toThrow();
-    const wbLongo = montarWorkbookBancos(BANCOS, { b1: [chamado], b2: [] }, opcoes);
-    const celulas = XLSX.utils
-      .sheet_to_json<string[]>(wbLongo.Sheets['BANCO COMEX'], { header: 1, raw: false, defval: '' })
-      .flat()
-      .filter((c) => String(c).startsWith('ddd'));
-    expect(celulas).toHaveLength(2);
-    for (const c of celulas) {
-      expect(c).toHaveLength(32767);
-      expect(c.endsWith('[...]')).toBe(true);
-    }
   });
 });

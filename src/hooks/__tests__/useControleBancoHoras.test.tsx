@@ -50,7 +50,7 @@ vi.mock('@/services/controleLancamentosService', () => ({
   },
 }));
 vi.mock('@/services/controleSaldoParcialService', () => ({
-  controleSaldoParcialService: { bancos: vi.fn(), idiomaDoEmail: vi.fn() },
+  controleSaldoParcialService: { bancosDoEnvio: vi.fn(), idiomaDoEmail: vi.fn() },
 }));
 vi.mock('@/services/saldoParcial/envioControle', () => ({ enviarSaldoParcialControle: vi.fn() }));
 vi.mock('@/services/controleHistoricoService', () => ({
@@ -260,24 +260,24 @@ describe('useSaldoParcialControle', () => {
   const saldo = controleSaldoParcialService as unknown as Record<string, ReturnType<typeof vi.fn>>;
   const enviar = vi.mocked(enviarSaldoParcialControle);
 
-  it('só busca com a tela de envio aberta; traz os bancos e o idioma do e-mail', async () => {
-    saldo.bancos.mockResolvedValue([{ bancoId: 'b1' }]);
+  it('só busca com a tela de envio aberta; traz os bancos (sem o padrão) e o idioma', async () => {
+    saldo.bancosDoEnvio.mockResolvedValue([{ bancoId: 'b1' }]);
     saldo.idiomaDoEmail.mockResolvedValue('en');
     const { wrapper } = criarWrapper();
     renderHook(() => useSaldoParcialControle('e1', false), { wrapper });
-    expect(saldo.bancos).not.toHaveBeenCalled();
+    expect(saldo.bancosDoEnvio).not.toHaveBeenCalled();
 
     const { result } = renderHook(() => useSaldoParcialControle('e1', true), { wrapper });
     await waitFor(() => expect(result.current.bancos).toHaveLength(1));
     expect(result.current.idioma).toBe('en');
-    expect(saldo.bancos).toHaveBeenCalledWith(
+    expect(saldo.bancosDoEnvio).toHaveBeenCalledWith(
       'e1',
       expect.objectContaining({ ano: expect.any(Number) })
     );
   });
 
   it('enviar avisa o sucesso e o erro', async () => {
-    saldo.bancos.mockResolvedValue([]);
+    saldo.bancosDoEnvio.mockResolvedValue([]);
     saldo.idiomaDoEmail.mockResolvedValue('pt-BR');
     enviar.mockResolvedValueOnce(undefined);
     const { wrapper } = criarWrapper();

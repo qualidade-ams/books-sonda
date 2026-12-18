@@ -218,14 +218,14 @@ export function useHistoricoControle(bancoId: string | undefined) {
 
 const SEM_BANCOS: SaldoParcialBanco[] = [];
 
-/** Envio do Saldo Parcial pelo Controle: os bancos que o cliente vê e o idioma do e-mail */
+/** Envio do Saldo Parcial pelo Controle: os bancos que o cliente vê (sem o padrão) e o idioma */
 export function useSaldoParcialControle(empresaId: string | undefined, aberto: boolean) {
   const { toast, t, avisarErro } = useAvisos();
   const query = useQuery({
     queryKey: [CHAVE, 'saldo-parcial', empresaId],
     queryFn: async () => {
       const [bancos, idioma] = await Promise.all([
-        controleSaldoParcialService.bancos(empresaId!, mesAtual()),
+        controleSaldoParcialService.bancosDoEnvio(empresaId!, mesAtual()),
         controleSaldoParcialService.idiomaDoEmail(empresaId!),
       ]);
       return { bancos, idioma };

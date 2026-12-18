@@ -75,7 +75,8 @@ const erros = {
     naoEnviado: 'O e-mail não foi enviado.',
     semHistorico: 'O e-mail foi enviado, mas não ficou no histórico de envios: {{detalhe}}',
     semEmailDoUsuario: 'Não foi possível ler o seu e-mail para enviar o teste.',
-    semBancos: 'A empresa não tem banco que o cliente vê.',
+    semBancos:
+      'Não há banco de horas cadastrado para a empresa além do Banco padrão: o Saldo Parcial não é enviado.',
   },
   falhas: {
     atribuirODestino: 'Falha ao atribuir o destino: {{detalhe}}',

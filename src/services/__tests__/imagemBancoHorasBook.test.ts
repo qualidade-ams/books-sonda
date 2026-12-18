@@ -36,9 +36,15 @@ const linha = (banco: string, nome: string): LinhaConsumoBook => ({
 });
 
 function dependencias(
-  v: { modeloNovo?: boolean; linhas?: LinhaConsumoBook[]; imagem?: string | null } = {}
+  v: {
+    modeloNovo?: boolean;
+    linhas?: LinhaConsumoBook[];
+    imagem?: string | null;
+    padroes?: string[];
+  } = {}
 ) {
   return {
+    bancosPadrao: vi.fn(async () => v.padroes ?? []),
     noModeloNovo: vi.fn(async () => v.modeloNovo ?? true),
     bookDoMes: vi.fn(async () => 'book1'),
     doBook: vi.fn(
@@ -89,6 +95,21 @@ describe('imagemBancoHorasDoBook', () => {
     expect(opcoes.idioma).toBe('pt-BR');
     expect(d.subir).toHaveBeenCalledWith('PNG64', 'EMPRESA ALFA');
     expect(r).toEqual({ url: 'https://imagens/book.png', html: expect.stringContaining('COMEX') });
+  });
+
+  it('o Banco padrão não aparece quando a empresa tem outros bancos (18/12/2026)', async () => {
+    const d = dependencias({ padroes: ['b2'] });
+    await imagemBancoHorasDoBook(entrada, d);
+    expect(d.bancosPadrao).toHaveBeenCalledWith(['b1', 'b2']);
+    const [bancos] = d.tabelas.mock.calls[0];
+    expect(bancos.map((b: any) => b.nome)).toEqual(['Banco COMEX']);
+  });
+
+  it('empresa só com o Banco padrão: ele continua no e-mail do Book', async () => {
+    const d = dependencias({ linhas: [linha('b9', 'Banco de Horas')], padroes: ['b9'] });
+    await imagemBancoHorasDoBook(entrada, d);
+    const [bancos] = d.tabelas.mock.calls[0];
+    expect(bancos.map((b: any) => b.nome)).toEqual(['Banco de Horas']);
   });
 
   it('empresa em Legado: nulo (o e-mail segue com a imagem atual)', async () => {

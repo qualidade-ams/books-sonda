@@ -23392,10 +23392,13 @@ var ControleSaldoParcialService = class {
         return {
           bancoId: b.bancoId,
           nome: b.nome,
+          padrao: b.padrao,
           tipoContrato: b.tipoContrato,
-          consomeOutrosBancos: b.consomeOutrosBancos,
+          // Só há quem cubra o saldo negativo se o cliente tem outro banco (o padrão conta)
+          consomeOutrosBancos: b.consomeOutrosBancos && visiveis.length > 1,
           meses: mesesComSituacao(meses, quadro, b.bancoId, hoje),
           requerimentos: requerimentos.filter((r) => r.bancoId === b.bancoId && doPeriodo.has(chaveMes(r.mes))).map((r) => ({
+            id: r.id,
             chamado: r.chamado,
             titulo: r.titulo,
             modulo: r.modulo,
@@ -23409,6 +23412,37 @@ var ControleSaldoParcialService = class {
         };
       })
     );
+  }
+  /**
+   * Bancos do e-mail e do Excel do Saldo Parcial (decisão de 18/12/2026): sem o Banco padrão.
+   * Vazio quando a empresa só tem o padrão: aí o Saldo Parcial não é enviado.
+   */
+  async bancosDoEnvio(empresaId, hoje) {
+    return (await this.bancos(empresaId, hoje)).filter((b) => !b.padrao);
+  }
+  /** Campos do Excel do legado de cada requerimento, pelo id */
+  async requerimentosDoExcel(ids) {
+    const detalhes = {};
+    for (const lote of emLotes([...new Set(ids)])) {
+      const { data, error } = await this.cliente.from("requerimentos").select(
+        "id, horas_funcional, horas_tecnico, horas_total, tipo_cobranca, data_envio, data_aprovacao, mes_cobranca, valor_total_geral, observacao"
+      ).in("id", lote);
+      if (error) throw falha3("carregar os requerimentos", error);
+      for (const r of data) {
+        detalhes[r.id] = {
+          horasFuncional: r.horas_funcional ?? null,
+          horasTecnico: r.horas_tecnico ?? null,
+          horasTotal: r.horas_total ?? null,
+          tipoCobranca: r.tipo_cobranca ?? null,
+          dataEnvio: r.data_envio ?? null,
+          dataAprovacao: r.data_aprovacao ?? null,
+          mesCobranca: r.mes_cobranca ?? null,
+          valorTotal: r.valor_total_geral ?? null,
+          observacao: r.observacao ?? null
+        };
+      }
+    }
+    return detalhes;
   }
   /**
    * Chamados de cada banco nos meses já iniciados do período. Mês fechado: os itens congelados
@@ -23561,13 +23595,13 @@ var ControleSaldoParcialService = class {
     const [apontamentos, tickets] = await Promise.all([
       ler(
         "apontamentos_aranda",
-        "id, nro_chamado, nro_tarefa, data_atividade, analista_tarefa, solicitante, grupo_tarefa, item_configuracao, descricao_tarefa, tipo_chamado",
+        "id, nro_chamado, nro_tarefa, data_atividade, analista_tarefa, solicitante, grupo_tarefa, item_configuracao, descricao_tarefa, tipo_chamado, cod_resolucao, org_us_final, categoria, caso_estado, data_sistema, data_abertura, data_fechamento, analista_caso, ativi_interna",
         "id",
         ids("apontamento")
       ),
       ler(
         "apontamentos_tickets_aranda",
-        "id, nro_solicitacao, data_solucao, data_fechamento, nome_responsavel, solicitante, nome_grupo, item_configuracao, descricao, solucao, cod_tipo",
+        "id, nro_solicitacao, data_solucao, data_fechamento, nome_responsavel, solicitante, nome_grupo, item_configuracao, descricao, solucao, cod_tipo, cod_resolucao, organizacao, categoria, status, data_abertura",
         "id",
         ids("ticket")
       )
@@ -23596,7 +23630,16 @@ var ControleSaldoParcialService = class {
         descricaoTarefa: a.descricao_tarefa ?? null,
         descricaoChamado: chamado?.descricao ?? null,
         solucaoChamado: chamado?.solucao ?? null,
-        tipoChamado: a.tipo_chamado ?? null
+        tipoChamado: a.tipo_chamado ?? null,
+        codResolucao: a.cod_resolucao ?? null,
+        empresa: a.org_us_final ?? null,
+        categoria: a.categoria ?? null,
+        estado: a.caso_estado ?? null,
+        dataSistema: a.data_sistema ?? null,
+        dataAbertura: a.data_abertura ?? null,
+        dataSolucao: a.data_fechamento ?? null,
+        responsavel: a.analista_caso ?? null,
+        atividadeInterna: a.ativi_interna ?? null
       });
     }
     for (const t2 of tickets) {
@@ -23612,7 +23655,16 @@ var ControleSaldoParcialService = class {
         descricaoTarefa: null,
         descricaoChamado: t2.descricao ?? null,
         solucaoChamado: t2.solucao ?? null,
-        tipoChamado: TIPO_DO_TICKET[t2.cod_tipo] ?? null
+        tipoChamado: TIPO_DO_TICKET[t2.cod_tipo] ?? null,
+        codResolucao: t2.cod_resolucao ?? null,
+        empresa: t2.organizacao ?? null,
+        categoria: t2.categoria ?? null,
+        estado: t2.status ?? null,
+        dataSistema: null,
+        dataAbertura: t2.data_abertura ?? null,
+        dataSolucao: t2.data_solucao ?? t2.data_fechamento ?? null,
+        responsavel: t2.nome_responsavel ?? null,
+        atividadeInterna: null
       });
     }
     return mapa;
@@ -23642,8 +23694,6 @@ function limitarCelulasExcel(linhas) {
 }
 
 // src/services/saldoParcial/conteudoBancos.ts
-var AZUL = "#1F497D";
-var BORDA = "#D9D9D9";
 var SEM_VALOR = "\u2014";
 var unidadesDo = (b) => b.tipoContrato === "ambos" ? ["horas", "tickets"] : [b.tipoContrato === "tickets" ? "tickets" : "horas"];
 var quantidade = (u, n, sinal) => u === "horas" ? formatarHoras3(n, { sinal }) : sinal === "sempre" && n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : String(n);
@@ -23652,58 +23702,102 @@ var cabecalhoDoMes = (m, { t: t2, idioma }) => {
   const rotulo = rotuloMesLocal(m.mes, idioma);
   return m.situacao === "futuro" ? `${rotulo} (${t2("controleBancoHoras.quadro.projetado")})` : rotulo;
 };
+var COR = {
+  pagina: "#ffffff",
+  sutil: "#f0f2f5",
+  borda: "#dde1e6",
+  texto: "#1b1f24",
+  suave: "#5f6670",
+  destaque: "#006f7d",
+  sucesso: "#1e7a3d",
+  perigo: "#b42328",
+  infoFundo: "#e0f8fb",
+  infoBorda: "#9fe6ee",
+  infoTexto: "#006f7d",
+  avisoFundo: "#fff3e0",
+  avisoTexto: "#a15c00"
+};
+var fundoDaLinha = {
+  normal: `background:${COR.pagina};`,
+  total: `background:${COR.sutil};font-weight:700;`,
+  info: `background:${COR.infoFundo};color:${COR.infoTexto};`,
+  warning: `background:${COR.avisoFundo};color:${COR.avisoTexto};`
+};
 function linhasDoQuadro(b, u, { t: t2, idioma }) {
   const q = (chave3, valores) => t2(`controleBancoHoras.quadro.${chave3}`, valores);
   const doMes = (m) => m.resultado?.[u] ?? null;
   const algum = (campo) => b.meses.some((m) => Number(doMes(m)?.[campo] ?? 0) !== 0);
   const moeda = (v) => new Intl.NumberFormat(idioma, { style: "currency", currency: "BRL" }).format(v);
-  const linha = (campo, rotulo, sinal, formato) => ({
+  const linha = (campo, rotulo, opcoes = {}) => ({
     rotulo,
+    enfase: opcoes.enfase,
+    saldo: opcoes.saldo,
     valores: b.meses.map((m) => {
       const r = doMes(m);
-      return r ? (formato ?? ((n) => quantidade(u, n, sinal)))(Number(r[campo])) : SEM_VALOR;
+      if (!r) return null;
+      const n = Number(r[campo]);
+      return { n, texto: (opcoes.formato ?? ((x) => quantidade(u, x, opcoes.sinal)))(n) };
     })
   });
   const linhas = [
     linha("baseline", q("baseline")),
     linha("repasseAnterior", q("repasseAnterior")),
-    linha("saldoAUtilizar", q("disponivel")),
+    linha("saldoAUtilizar", q("disponivel"), { enfase: "total" }),
     linha("consumo", q("chamados")),
     linha("requerimentos", q("requerimentos")),
-    linha("reajustes", q("reajustes"), "sempre"),
-    linha("consumoTotal", q("consumoTotal")),
-    linha("saldo", q("saldo")),
+    linha("reajustes", q("reajustes"), { sinal: "sempre" }),
+    linha("consumoTotal", q("consumoTotal"), { enfase: "total" }),
+    linha("saldo", q("saldo"), { enfase: "total", saldo: true }),
     linha("repasse", q("repasse", { n: referencia(b)?.resultado?.percentualRepasse ?? 0 }))
   ];
-  if (algum("consumidoDeOutros")) linhas.push(linha("consumidoDeOutros", q("consumidoDeOutros")));
-  if (algum("cedidoAOutros")) linhas.push(linha("cedidoAOutros", q("cedidoAOutros")));
+  if (algum("consumidoDeOutros"))
+    linhas.push(linha("consumidoDeOutros", q("consumidoDeOutros"), { enfase: "info" }));
+  if (algum("cedidoAOutros"))
+    linhas.push(linha("cedidoAOutros", q("cedidoAOutros"), { enfase: "warning" }));
   if (algum("consumidoDeOutros") || algum("cedidoAOutros"))
-    linhas.push(linha("saldoFinal", q("saldoFinal")));
+    linhas.push(linha("saldoFinal", q("saldoFinal"), { enfase: "total", saldo: true }));
   if (algum("excedente")) {
-    linhas.push(linha("excedente", q("excedente")));
-    linhas.push(linha("valorExcedente", q("valorFaturar"), void 0, moeda));
+    linhas.push(linha("excedente", q("excedente"), { enfase: "warning" }));
+    linhas.push(linha("valorExcedente", q("valorFaturar"), { enfase: "total", formato: moeda }));
   }
   return linhas;
 }
-var estiloTabela = `border-collapse:collapse;width:100%;margin:8px 0 16px;font-family:Calibri,sans-serif;font-size:11pt;color:${AZUL};`;
-var estiloTh = `background:${AZUL};color:#FFFFFF;border:1px solid ${AZUL};padding:6px 8px;font-weight:600;`;
-var estiloTd = `border:1px solid ${BORDA};padding:6px 8px;`;
-var estiloTitulo = `font-family:Calibri,sans-serif;color:${AZUL};font-size:12pt;font-weight:700;margin:16px 0 4px;`;
-var ESTILO_CABECALHO = {
-  font: { bold: true, color: { rgb: "FFFFFF" } },
-  fill: { fgColor: { rgb: AZUL.slice(1) } },
-  alignment: { vertical: "center" }
-};
-var ESTILO_TITULO = { font: { bold: true, sz: 13, color: { rgb: AZUL.slice(1) } } };
+var ESTILO_HORAS = { numFmt: "[h]:mm:ss", alignment: { horizontal: "center" } };
+var ESTILO_TOTAL_HORAS = { ...ESTILO_HORAS, font: { bold: true } };
+var COLUNAS_CONSUMO = [
+  ["chamado", 12],
+  ["codResolucao", 35],
+  ["empresa", 30],
+  ["categoria", 30],
+  ["estado", 10],
+  ["tarefa", 14],
+  ["tipoTarefa", 12],
+  ["servicoTarefa", 35],
+  ["dataSistema", 14],
+  ["dataAtividade", 14],
+  ["dataAbertura", 14],
+  ["dataSolucao", 14],
+  ["analista", 30],
+  ["responsavel", 30],
+  ["solicitante", 30],
+  ["horas", 10],
+  ["minutos", 16],
+  ["atividadeInterna", 16],
+  ["grupo", 30],
+  ["descricaoTarefa", 60],
+  ["descricaoSolicitacao", 60],
+  ["solucao", 60]
+];
+var COL_HORAS = COLUNAS_CONSUMO.findIndex(([c]) => c === "horas");
 var dataBrasilia = (iso, idioma) => iso ? new Intl.DateTimeFormat(idioma === "en" ? "en-GB" : idioma, {
   timeZone: "America/Sao_Paulo",
   day: "2-digit",
   month: "2-digit",
   year: "numeric"
 }).format(new Date(iso)) : "";
-function nomesDeAba(nomes) {
+function criarNomeador() {
   const usados = /* @__PURE__ */ new Set();
-  return nomes.map((nome) => {
+  return (nome) => {
     const base = nome.replace(/[:\\/?*[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Banco";
     let candidato = base;
     for (let i = 2; usados.has(candidato.toLowerCase()); i++) {
@@ -23712,9 +23806,16 @@ function nomesDeAba(nomes) {
     }
     usados.add(candidato.toLowerCase());
     return candidato;
-  });
+  };
 }
-function abaDoBanco(b, chamados, opcoes) {
+var AZUL_BOOK = "1F497D";
+var ESTILO_CABECALHO_BOOK = {
+  font: { bold: true, color: { rgb: "FFFFFF" } },
+  fill: { fgColor: { rgb: AZUL_BOOK } },
+  alignment: { vertical: "center" }
+};
+var ESTILO_TITULO_BOOK = { font: { bold: true, sz: 13, color: { rgb: AZUL_BOOK } } };
+function abaDoBancoBook(b, chamados, opcoes) {
   const { t: t2, idioma } = opcoes;
   const s = (chave3, valores) => t2(`controleBancoHoras.saldoParcial.${chave3}`, valores);
   const mesTexto = (m) => rotuloMesLocal(m, idioma);
@@ -23741,7 +23842,8 @@ function abaDoBanco(b, chamados, opcoes) {
     aba.linhas.push([]);
     if (unidades.length > 1) titulo(t2(`controleBancoHoras.quadro.${u}`));
     cabecalho([s("indicador"), ...b.meses.map((m) => cabecalhoDoMes(m, opcoes))]);
-    for (const l of linhasDoQuadro(b, u, opcoes)) aba.linhas.push([l.rotulo, ...l.valores]);
+    for (const l of linhasDoQuadro(b, u, opcoes))
+      aba.linhas.push([l.rotulo, ...l.valores.map((v) => v ? v.texto : SEM_VALOR)]);
   }
   aba.linhas.push([]);
   titulo(s("chamados"));
@@ -23829,7 +23931,7 @@ function abaDoBanco(b, chamados, opcoes) {
   }
   return aba;
 }
-function abaResumo(bancos, { t: t2, idioma }) {
+function abaResumoBook(bancos, { t: t2, idioma }) {
   const s = (chave3) => t2(`controleBancoHoras.saldoParcial.${chave3}`);
   const q = (chave3) => t2(`controleBancoHoras.quadro.${chave3}`);
   const aba = { linhas: [], titulos: [], cabecalhos: [0] };
@@ -23860,18 +23962,18 @@ function abaResumo(bancos, { t: t2, idioma }) {
   }
   return aba;
 }
-function folha({ linhas, titulos, cabecalhos }) {
+function folhaBook({ linhas, titulos, cabecalhos }) {
   const ws = XLSX.utils.aoa_to_sheet(limitarCelulasExcel(linhas));
   const colunas = Math.max(...linhas.map((l) => l.length), 1);
   for (const linha of cabecalhos) {
     for (let c = 0; c < linhas[linha].length; c++) {
       const ref = XLSX.utils.encode_cell({ r: linha, c });
-      if (ws[ref]) ws[ref].s = ESTILO_CABECALHO;
+      if (ws[ref]) ws[ref].s = ESTILO_CABECALHO_BOOK;
     }
   }
   for (const linha of titulos) {
     const ref = XLSX.utils.encode_cell({ r: linha, c: 0 });
-    if (ws[ref]) ws[ref].s = ESTILO_TITULO;
+    if (ws[ref]) ws[ref].s = ESTILO_TITULO_BOOK;
   }
   ws["!cols"] = Array.from({ length: colunas }, (_, c) => ({
     wch: Math.min(
@@ -23881,21 +23983,20 @@ function folha({ linhas, titulos, cabecalhos }) {
   }));
   return ws;
 }
-function montarWorkbookBancos(bancos, chamados, opcoes) {
+function montarAbasBancosBook(bancos, chamados, opcoes) {
   const wb = XLSX.utils.book_new();
+  const nomear = criarNomeador();
   XLSX.utils.book_append_sheet(
     wb,
-    folha(abaResumo(bancos, opcoes)),
-    opcoes.t("controleBancoHoras.saldoParcial.abaResumo").slice(0, 31)
+    folhaBook(abaResumoBook(bancos, opcoes)),
+    nomear(opcoes.t("controleBancoHoras.saldoParcial.abaResumo"))
   );
-  const nomes = nomesDeAba(bancos.map((b) => b.nome));
-  bancos.forEach(
-    (b, i) => XLSX.utils.book_append_sheet(
+  for (const b of bancos)
+    XLSX.utils.book_append_sheet(
       wb,
-      folha(abaDoBanco(b, chamados[b.bancoId] ?? [], opcoes)),
-      nomes[i]
-    )
-  );
+      folhaBook(abaDoBancoBook(b, chamados[b.bancoId] ?? [], opcoes)),
+      nomear(b.nome)
+    );
   return wb;
 }
 
@@ -35161,7 +35262,67 @@ var controleBancoHoras = {
     saldoNegativo: "O saldo negativo deste banco poder\xE1 ser coberto pelo saldo dos demais bancos no fechamento do per\xEDodo ({{mes}}).",
     abaResumo: "Resumo",
     total: "Total",
-    arquivo: "Consumo por banco - {{empresa}} - {{data}}.xlsx"
+    excel: {
+      abaConsumo: "Consumo de Horas",
+      abaRequerimentos: "Requerimentos",
+      abaObservacoes: "Observa\xE7\xF5es",
+      arquivo: "Consumo de Horas {{empresa}} - {{mes}}.xlsx",
+      banco: "BANCO",
+      totalHoras: "Total de Horas:",
+      totalTickets: "Total de Tickets:",
+      manual: "Manual",
+      ajuste: "Ajuste",
+      entrada: "Entrada",
+      saida: "Sa\xEDda",
+      consumo: {
+        chamado: "CHAMADO",
+        codResolucao: "C\xD3DIGO RESOLU\xC7\xC3O",
+        empresa: "EMPRESA",
+        categoria: "CATEGORIA",
+        estado: "ESTADO",
+        tarefa: "TAREFA",
+        tipoTarefa: "TIPO TAREFA",
+        servicoTarefa: "SERVI\xC7O TAREFA",
+        dataSistema: "DATA SISTEMA",
+        dataAtividade: "DATA ATIVIDADE",
+        dataAbertura: "DATA ABERTURA",
+        dataSolucao: "DATA SOLU\xC7\xC3O",
+        analista: "ANALISTA",
+        responsavel: "RESPONS\xC1VEL PELO CHAMADO",
+        solicitante: "SOLICITANTE",
+        horas: "HORAS",
+        minutos: "TEMPO (MINUTOS)",
+        atividadeInterna: "ATIVIDADE INTERNA",
+        grupo: "GRUPO SOLU\xC7\xC3O",
+        descricaoTarefa: "DESCRI\xC7\xC3O TAREFA",
+        descricaoSolicitacao: "DESCRI\xC7\xC3O DA SOLICITA\xC7\xC3O",
+        solucao: "SOLU\xC7\xC3O"
+      },
+      requerimentos: {
+        chamado: "CHAMADO",
+        cliente: "CLIENTE",
+        modulo: "M\xD3DULO",
+        descricao: "DESCRI\xC7\xC3O",
+        horasFuncional: "H. FUNCIONAL",
+        horasTecnico: "H. T\xC9CNICO",
+        horasTotal: "H. TOTAL",
+        tipoCobranca: "TIPO COBRAN\xC7A",
+        dataEnvio: "DATA ENVIO",
+        dataAprovacao: "DATA APROVA\xC7\xC3O",
+        mesCobranca: "M\xCAS COBRAN\xC7A",
+        valorTotal: "VALOR TOTAL",
+        observacao: "OBSERVA\xC7\xC3O"
+      },
+      observacoes: {
+        tipo: "TIPO",
+        periodo: "PER\xCDODO",
+        observacao: "OBSERVA\xC7\xC3O",
+        usuario: "USU\xC1RIO",
+        data: "DATA",
+        tipoAjuste: "TIPO AJUSTE",
+        valorHoras: "VALOR HORAS"
+      }
+    }
   },
   enviarSaldo: {
     botao: "Enviar Saldo Parcial",
@@ -35184,7 +35345,7 @@ var controleBancoHoras = {
     excel: "Consumo por banco (Excel), gerado no envio: uma aba de resumo e uma aba por banco, com os chamados.",
     secaoPrevia: "Pr\xE9via",
     previa: "Pr\xE9via do e-mail",
-    semBancos: "Nenhum banco desta empresa aparece para o cliente.",
+    semBancos: "N\xE3o h\xE1 banco de horas cadastrado para esta empresa al\xE9m do Banco padr\xE3o: o Saldo Parcial n\xE3o \xE9 enviado.",
     erro: "N\xE3o foi poss\xEDvel montar o Saldo Parcial",
     enviar: "Enviar",
     confirmarTitulo: "Enviar o Saldo Parcial agora?",
@@ -36226,7 +36387,7 @@ var erros = {
     naoEnviado: "O e-mail n\xE3o foi enviado.",
     semHistorico: "O e-mail foi enviado, mas n\xE3o ficou no hist\xF3rico de envios: {{detalhe}}",
     semEmailDoUsuario: "N\xE3o foi poss\xEDvel ler o seu e-mail para enviar o teste.",
-    semBancos: "A empresa n\xE3o tem banco que o cliente v\xEA."
+    semBancos: "N\xE3o h\xE1 banco de horas cadastrado para a empresa al\xE9m do Banco padr\xE3o: o Saldo Parcial n\xE3o \xE9 enviado."
   },
   falhas: {
     atribuirODestino: "Falha ao atribuir o destino: {{detalhe}}",
@@ -37870,7 +38031,67 @@ var controleBancoHoras2 = {
     saldoNegativo: "The negative balance of this bank may be covered by the balance of the other banks at the period closing ({{mes}}).",
     abaResumo: "Summary",
     total: "Total",
-    arquivo: "Usage by bank - {{empresa}} - {{data}}.xlsx"
+    excel: {
+      abaConsumo: "Hours Usage",
+      abaRequerimentos: "Requests",
+      abaObservacoes: "Notes",
+      arquivo: "Hours Usage {{empresa}} - {{mes}}.xlsx",
+      banco: "BANK",
+      totalHoras: "Total Hours:",
+      totalTickets: "Total Tickets:",
+      manual: "Manual",
+      ajuste: "Adjustment",
+      entrada: "Credit",
+      saida: "Debit",
+      consumo: {
+        chamado: "TICKET",
+        codResolucao: "RESOLUTION CODE",
+        empresa: "COMPANY",
+        categoria: "CATEGORY",
+        estado: "STATUS",
+        tarefa: "TASK",
+        tipoTarefa: "TASK TYPE",
+        servicoTarefa: "TASK SERVICE",
+        dataSistema: "SYSTEM DATE",
+        dataAtividade: "ACTIVITY DATE",
+        dataAbertura: "OPENING DATE",
+        dataSolucao: "SOLUTION DATE",
+        analista: "ANALYST",
+        responsavel: "TICKET OWNER",
+        solicitante: "REQUESTER",
+        horas: "HOURS",
+        minutos: "TIME (MINUTES)",
+        atividadeInterna: "INTERNAL ACTIVITY",
+        grupo: "SOLUTION GROUP",
+        descricaoTarefa: "TASK DESCRIPTION",
+        descricaoSolicitacao: "REQUEST DESCRIPTION",
+        solucao: "SOLUTION"
+      },
+      requerimentos: {
+        chamado: "TICKET",
+        cliente: "CLIENT",
+        modulo: "MODULE",
+        descricao: "DESCRIPTION",
+        horasFuncional: "FUNCTIONAL H.",
+        horasTecnico: "TECHNICAL H.",
+        horasTotal: "TOTAL H.",
+        tipoCobranca: "BILLING TYPE",
+        dataEnvio: "SENT DATE",
+        dataAprovacao: "APPROVAL DATE",
+        mesCobranca: "BILLING MONTH",
+        valorTotal: "TOTAL AMOUNT",
+        observacao: "NOTE"
+      },
+      observacoes: {
+        tipo: "TYPE",
+        periodo: "PERIOD",
+        observacao: "NOTE",
+        usuario: "USER",
+        data: "DATE",
+        tipoAjuste: "ADJUSTMENT TYPE",
+        valorHoras: "HOURS"
+      }
+    }
   },
   enviarSaldo: {
     botao: "Send Partial Balance",
@@ -37893,7 +38114,7 @@ var controleBancoHoras2 = {
     excel: "Usage by bank (Excel), generated on sending: a summary sheet and one sheet per bank, with the tickets.",
     secaoPrevia: "Preview",
     previa: "E-mail preview",
-    semBancos: "No bank of this company is visible to the client.",
+    semBancos: "This company has no hour bank registered besides the default bank: the Partial Balance is not sent.",
     erro: "Could not build the Partial Balance",
     enviar: "Send",
     confirmarTitulo: "Send the Partial Balance now?",
@@ -38935,7 +39156,7 @@ var erros2 = {
     naoEnviado: "The e-mail was not sent.",
     semHistorico: "The e-mail was sent, but it was not recorded in the sending history: {{detalhe}}",
     semEmailDoUsuario: "Could not read your e-mail to send the test.",
-    semBancos: "The company has no bank the client sees."
+    semBancos: "The company has no hour bank registered besides the default bank: the Partial Balance is not sent."
   },
   falhas: {
     atribuirODestino: "Could not assign the target: {{detalhe}}",
@@ -40576,7 +40797,67 @@ var controleBancoHoras3 = {
     saldoNegativo: "El saldo negativo de este banco podr\xE1 ser cubierto por el saldo de los dem\xE1s bancos en el cierre del per\xEDodo ({{mes}}).",
     abaResumo: "Resumen",
     total: "Total",
-    arquivo: "Consumo por banco - {{empresa}} - {{data}}.xlsx"
+    excel: {
+      abaConsumo: "Consumo de Horas",
+      abaRequerimentos: "Requerimientos",
+      abaObservacoes: "Observaciones",
+      arquivo: "Consumo de Horas {{empresa}} - {{mes}}.xlsx",
+      banco: "BANCO",
+      totalHoras: "Total de Horas:",
+      totalTickets: "Total de Tickets:",
+      manual: "Manual",
+      ajuste: "Ajuste",
+      entrada: "Entrada",
+      saida: "Salida",
+      consumo: {
+        chamado: "LLAMADO",
+        codResolucao: "C\xD3DIGO DE RESOLUCI\xD3N",
+        empresa: "EMPRESA",
+        categoria: "CATEGOR\xCDA",
+        estado: "ESTADO",
+        tarefa: "TAREA",
+        tipoTarefa: "TIPO DE TAREA",
+        servicoTarefa: "SERVICIO DE LA TAREA",
+        dataSistema: "FECHA DEL SISTEMA",
+        dataAtividade: "FECHA DE LA ACTIVIDAD",
+        dataAbertura: "FECHA DE APERTURA",
+        dataSolucao: "FECHA DE SOLUCI\xD3N",
+        analista: "ANALISTA",
+        responsavel: "RESPONSABLE DEL LLAMADO",
+        solicitante: "SOLICITANTE",
+        horas: "HORAS",
+        minutos: "TIEMPO (MINUTOS)",
+        atividadeInterna: "ACTIVIDAD INTERNA",
+        grupo: "GRUPO DE SOLUCI\xD3N",
+        descricaoTarefa: "DESCRIPCI\xD3N DE LA TAREA",
+        descricaoSolicitacao: "DESCRIPCI\xD3N DE LA SOLICITUD",
+        solucao: "SOLUCI\xD3N"
+      },
+      requerimentos: {
+        chamado: "LLAMADO",
+        cliente: "CLIENTE",
+        modulo: "M\xD3DULO",
+        descricao: "DESCRIPCI\xD3N",
+        horasFuncional: "H. FUNCIONAL",
+        horasTecnico: "H. T\xC9CNICO",
+        horasTotal: "H. TOTAL",
+        tipoCobranca: "TIPO DE COBRO",
+        dataEnvio: "FECHA DE ENV\xCDO",
+        dataAprovacao: "FECHA DE APROBACI\xD3N",
+        mesCobranca: "MES DE COBRO",
+        valorTotal: "VALOR TOTAL",
+        observacao: "OBSERVACI\xD3N"
+      },
+      observacoes: {
+        tipo: "TIPO",
+        periodo: "PER\xCDODO",
+        observacao: "OBSERVACI\xD3N",
+        usuario: "USUARIO",
+        data: "FECHA",
+        tipoAjuste: "TIPO DE AJUSTE",
+        valorHoras: "VALOR HORAS"
+      }
+    }
   },
   enviarSaldo: {
     botao: "Enviar Saldo Parcial",
@@ -40599,7 +40880,7 @@ var controleBancoHoras3 = {
     excel: "Consumo por banco (Excel), generado en el env\xEDo: una hoja de resumen y una hoja por banco, con los llamados.",
     secaoPrevia: "Vista previa",
     previa: "Vista previa del correo",
-    semBancos: "Ning\xFAn banco de esta empresa aparece para el cliente.",
+    semBancos: "Esta empresa no tiene banco de horas registrado adem\xE1s del banco predeterminado: el Saldo Parcial no se env\xEDa.",
     erro: "No fue posible armar el Saldo Parcial",
     enviar: "Enviar",
     confirmarTitulo: "\xBFEnviar el Saldo Parcial ahora?",
@@ -41641,7 +41922,7 @@ var erros3 = {
     naoEnviado: "El correo no fue enviado.",
     semHistorico: "El correo fue enviado, pero no qued\xF3 en el historial de env\xEDos: {{detalhe}}",
     semEmailDoUsuario: "No fue posible leer su correo para enviar la prueba.",
-    semBancos: "La empresa no tiene banco que el cliente vea."
+    semBancos: "La empresa no tiene banco de horas registrado adem\xE1s del banco predeterminado: el Saldo Parcial no se env\xEDa."
   },
   falhas: {
     atribuirODestino: "No fue posible asignar el destino: {{detalhe}}",
@@ -41863,7 +42144,7 @@ var BookConsumoBancosService = class {
         chamados[b.bancoId] = (porBanco[b.bancoId] ?? []).filter((c) => mesmoMes(c.mes, mes));
       }
     }
-    const wb = montarWorkbookBancos(bancos, chamados, {
+    const wb = montarAbasBancosBook(bancos, chamados, {
       t: criarTradutor("pt-BR"),
       idioma: "pt-BR"
     });
