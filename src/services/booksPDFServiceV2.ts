@@ -9,6 +9,7 @@
  * - Aguarda carregamento completo
  */
 
+import { supabase } from '@/integrations/supabase/client';
 import { puppeteerPDFService } from './puppeteerPDFService';
 import { garantirSnapshotRequerimentosBook } from './requerimentosBookService';
 
@@ -38,9 +39,13 @@ class BooksPDFServiceV2 {
       console.log('📄 Gerando PDF da rota:', printUrl);
       console.log('🌐 Idioma enviado para PDF:', currentLang);
 
+      // Token de quem pede: a função do PDF confere e lê com o usuário técnico (Fase 7, P3)
+      const { data: sessao } = await supabase.auth.getSession();
+
       // Gerar PDF via Puppeteer usando a URL dedicada
       const blob = await puppeteerPDFService.gerarPDFDeURL({
         url: printUrl,
+        accessToken: sessao?.session?.access_token,
         filename: `book_${bookId}.pdf`,
         options: {
           format: 'A4',

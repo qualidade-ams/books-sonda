@@ -29,6 +29,7 @@ import { criarExecutorSaldoParcial } from './services/envioSaldoParcialService';
 import { criarModoSombra } from './services/modoSombraService';
 import { criarRotasComparacao } from './scheduler/rotasComparacao';
 import { criarExecutorGeracaoBooks, criarGeradorPdfBook } from './services/geracaoBooksService';
+import { criarSessaoTecnicaPdf } from './services/sessaoTecnicaPdf';
 import { criarRenderizadorImagem } from './services/renderImagemService';
 import { criarEnviadorWebhook } from './services/webhookEmailService';
 import { criarEnvioIcInativos } from './services/envioIcInativosService';
@@ -4069,7 +4070,19 @@ let gerarBooks: ReturnType<typeof criarExecutorGeracaoBooks> | undefined;
 try {
   gerarBooks = criarExecutorGeracaoBooks({
     supabase,
-    geradorPdf: criarGeradorPdfBook({ appUrl: process.env.APP_URL || '', fetch }),
+    geradorPdf: criarGeradorPdfBook({
+      appUrl: process.env.APP_URL || '',
+      fetch,
+      // Fase 7 (P3): sessão do usuário técnico, conferida pela função do PDF
+      obterToken: criarSessaoTecnicaPdf({
+        supabase,
+        email: process.env.PDF_USUARIO_EMAIL || '',
+        criarClienteAuth: () =>
+          createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_KEY!, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          }),
+      }),
+    }),
     enviador: criarEnviadorWebhook({ supabase, fetch }),
   });
 } catch (e) {
@@ -4163,6 +4176,10 @@ app.listen(PORT, HOST, () => {
 
   if (!process.env.APP_URL) {
     console.error('[BOOKS] APP_URL não configurada: a geração automática de books vai falhar ao gerar o PDF');
+  }
+
+  if (!process.env.PDF_USUARIO_EMAIL) {
+    console.warn('[BOOKS] PDF_USUARIO_EMAIL não configurado: o PDF dos books automáticos abre sem login');
   }
 
   if (!process.env.RENDER_IMAGE_URL) {

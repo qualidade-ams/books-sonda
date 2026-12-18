@@ -1,17 +1,22 @@
 /**
  * API Route para geração de PDF usando Puppeteer
  * Endpoint: POST /api/pdf/generate
- * 
+ *
  * Recebe HTML ou URL e retorna PDF com fidelidade visual total
  * Compatível com Vercel (usa @sparticuz/chromium) e desenvolvimento local
  */
 
 import type { IncomingMessage, ServerResponse } from 'http';
 import { existsSync } from 'fs';
+import { createClient } from '@supabase/supabase-js';
+import { aplicarSessaoNaPagina } from './_lib/sessaoPdf.js';
+import { criarSessaoTecnica, resolverTokenDaPagina } from './_lib/sessaoTecnica.js';
 
 interface GeneratePDFRequest {
   html?: string;
   url?: string;
+  /** Token de quem pede (Fase 7, P3): prova que está logado; a página lê com o usuário técnico */
+  accessToken?: string;
   filename?: string;
   options?: {
     format?: 'A4' | 'Letter' | 'Legal';
@@ -38,11 +43,7 @@ const BROWSER_PATHS = {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   ],
-  linux: [
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium-browser',
-    '/usr/bin/microsoft-edge',
-  ],
+  linux: ['/usr/bin/google-chrome', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'],
 };
 
 function findLocalBrowser(): string | null {
@@ -64,6 +65,21 @@ function findLocalBrowser(): string | null {
 
   return null;
 }
+
+// Fase 7 (P3): usuário técnico do PDF. Criado uma vez por instância: a sessão fica em
+// memória enquanto a função estiver quente (ver _lib/sessaoTecnica)
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+const CHAVE_SERVICO = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const SEM_SESSAO = { auth: { autoRefreshToken: false, persistSession: false } };
+const supabaseAdmin =
+  SUPABASE_URL && CHAVE_SERVICO ? createClient(SUPABASE_URL, CHAVE_SERVICO, SEM_SESSAO) : null;
+const obterSessaoTecnica = supabaseAdmin
+  ? criarSessaoTecnica({
+      supabaseAdmin: supabaseAdmin as any,
+      criarClienteAuth: () => createClient(SUPABASE_URL, CHAVE_SERVICO, SEM_SESSAO) as any,
+      email: process.env.PDF_USUARIO_EMAIL || '',
+    })
+  : async () => undefined;
 
 export default async function handler(
   req: IncomingMessage & { body: GeneratePDFRequest; method?: string },
@@ -88,6 +104,26 @@ export default async function handler(
       return;
     }
 
+    // Sem chave de serviço (ex.: dev local) a página abre sem login, como antes
+    let tokenDaPagina: string | undefined;
+    if (body.url && supabaseAdmin) {
+      const sessao = await resolverTokenDaPagina({
+        tokenDeQuemPede: body.accessToken,
+        validarToken: async (token) => {
+          const { data, error } = await supabaseAdmin.auth.getUser(token);
+          return !error && !!data?.user;
+        },
+        obterSessaoTecnica,
+      });
+      if (sessao.ok === false) {
+        res.statusCode = sessao.status;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: sessao.erro }));
+        return;
+      }
+      tokenDaPagina = sessao.token;
+    }
+
     console.log('🚀 Iniciando geração de PDF...');
     console.log('📦 Tamanho do HTML:', body.html?.length || 0, 'caracteres');
 
@@ -103,7 +139,12 @@ export default async function handler(
       browser = await puppeteer.launch({
         executablePath: localBrowser,
         headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-gpu',
+        ],
       });
     } else {
       console.log('🔧 Usando @sparticuz/chromium (Vercel)...');
@@ -137,7 +178,7 @@ export default async function handler(
     await page.setViewport({
       width: 2200,
       height: 1328,
-      deviceScaleFactor: 1
+      deviceScaleFactor: 1,
     });
     console.log('✅ Viewport configurado: 2200x1328');
 
@@ -146,12 +187,19 @@ export default async function handler(
     if (body.html) {
       await page.setContent(body.html, {
         waitUntil: 'networkidle0',
-        timeout: 45000
+        timeout: 45000,
       });
     } else if (body.url) {
+      const cabecalhoHost = req.headers['x-forwarded-host'] || req.headers.host;
+      await aplicarSessaoNaPagina(page, {
+        urlPagina: body.url,
+        hostRequisicao: Array.isArray(cabecalhoHost) ? cabecalhoHost[0] : cabecalhoHost,
+        supabaseUrl: SUPABASE_URL,
+        accessToken: tokenDaPagina,
+      });
       await page.goto(body.url, {
         waitUntil: 'networkidle0',
-        timeout: 45000
+        timeout: 45000,
       });
     }
 
@@ -176,7 +224,7 @@ export default async function handler(
     }
 
     // Pequena pausa para renderização final
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 500));
 
     console.log('📸 Gerando PDF...');
 
@@ -204,17 +252,18 @@ export default async function handler(
     res.setHeader('Content-Length', pdf.length.toString());
 
     res.end(pdf);
-
   } catch (error) {
     console.error('❌ Erro ao gerar PDF:', error);
     console.error('📋 Stack trace:', error instanceof Error ? error.stack : 'N/A');
 
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({
-      error: 'Erro ao gerar PDF',
-      message: error instanceof Error ? error.message : 'Erro desconhecido'
-    }));
+    res.end(
+      JSON.stringify({
+        error: 'Erro ao gerar PDF',
+        message: error instanceof Error ? error.message : 'Erro desconhecido',
+      })
+    );
   } finally {
     if (browser) {
       await browser.close();

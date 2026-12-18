@@ -1,7 +1,7 @@
 /**
  * Serviço para geração de PDF usando Puppeteer via API
  * Substitui completamente o @react-pdf/renderer
- * 
+ *
  * Vantagens:
  * - Fidelidade visual 100% ao HTML
  * - Suporte completo a CSS moderno
@@ -30,6 +30,8 @@ interface GeneratePDFFromHTMLParams {
 
 interface GeneratePDFFromURLParams {
   url: string;
+  /** Token de quem pede: a função confere e abre a página com o usuário técnico (Fase 7, P3) */
+  accessToken?: string;
   filename?: string;
   options?: PDFGenerationOptions;
 }
@@ -41,7 +43,7 @@ class PuppeteerPDFService {
     // Detectar ambiente automaticamente
     const isDev = import.meta.env.DEV;
     const currentPort = window.location.port;
-    
+
     if (isDev) {
       if (currentPort === '8080') {
         // Vite dev server - tentar usar proxy primeiro
@@ -49,7 +51,12 @@ class PuppeteerPDFService {
         this.API_ENDPOINT = '/api/pdf/generate';
         console.log('🔧 Modo: Vite Dev (porta 8080)');
         console.log('⚠️ Se der erro 404, acesse: http://localhost:3000');
-      } else if (currentPort === '3000' || currentPort === '3001' || currentPort === '3002' || currentPort === '3003') {
+      } else if (
+        currentPort === '3000' ||
+        currentPort === '3001' ||
+        currentPort === '3002' ||
+        currentPort === '3003'
+      ) {
         // Vercel dev server - funciona direto (qualquer porta 3000-3003)
         this.API_ENDPOINT = '/api/pdf/generate';
         console.log(`🔧 Modo: Vercel Dev (porta ${currentPort}) ✅`);
@@ -71,7 +78,7 @@ class PuppeteerPDFService {
   async gerarPDFDeHTML({
     html,
     filename = `documento_${Date.now()}.pdf`,
-    options = {}
+    options = {},
   }: GeneratePDFFromHTMLParams): Promise<Blob> {
     try {
       console.log('📄 Gerando PDF a partir de HTML...');
@@ -87,8 +94,8 @@ class PuppeteerPDFService {
           filename,
           options: {
             printBackground: true,
-            ...options
-          }
+            ...options,
+          },
         }),
       });
 
@@ -97,11 +104,11 @@ class PuppeteerPDFService {
       if (!response.ok) {
         // Clonar response para poder ler múltiplas vezes
         const responseClone = response.clone();
-        
+
         // Tentar ler erro como JSON
         let errorMessage = 'Erro ao gerar PDF';
         let errorDetails = '';
-        
+
         try {
           const error = await response.json();
           console.error('❌ Erro (JSON):', error);
@@ -113,9 +120,10 @@ class PuppeteerPDFService {
             const errorText = await responseClone.text();
             console.error('❌ Erro (texto completo):', errorText);
             errorDetails = errorText;
-            
+
             if (response.status === 404) {
-              errorMessage = '⚠️ API de PDF não encontrada.\n\n' +
+              errorMessage =
+                '⚠️ API de PDF não encontrada.\n\n' +
                 'SOLUÇÃO:\n' +
                 '1. Pare o Vite (Ctrl+C)\n' +
                 '2. Acesse: http://localhost:3000\n' +
@@ -130,18 +138,18 @@ class PuppeteerPDFService {
             errorMessage = `Erro ${response.status}`;
           }
         }
-        
+
         console.error('📋 Detalhes do erro:', errorDetails);
         throw new Error(errorMessage);
       }
 
       const blob = await response.blob();
       console.log('✅ PDF gerado com sucesso!');
-      
+
       return blob;
     } catch (error) {
       console.error('❌ Erro ao gerar PDF:', error);
-      
+
       // Mensagem mais clara para o usuário
       if (error instanceof Error) {
         throw error;
@@ -155,8 +163,9 @@ class PuppeteerPDFService {
    */
   async gerarPDFDeURL({
     url,
+    accessToken,
     filename = `documento_${Date.now()}.pdf`,
-    options = {}
+    options = {},
   }: GeneratePDFFromURLParams): Promise<Blob> {
     try {
       console.log(`🌐 Gerando PDF a partir de URL: ${url}`);
@@ -168,11 +177,12 @@ class PuppeteerPDFService {
         },
         body: JSON.stringify({
           url,
+          accessToken,
           filename,
           options: {
             printBackground: true,
-            ...options
-          }
+            ...options,
+          },
         }),
       });
 
@@ -192,28 +202,28 @@ class PuppeteerPDFService {
           console.error('⚠️ Erro ao parsear resposta de erro:', parseError);
           errorMessage = `Erro ${response.status}: ${response.statusText}`;
         }
-        
+
         console.error('❌ Erro da API:', errorMessage);
         throw new Error(errorMessage);
       }
 
       const blob = await response.blob();
       console.log('✅ PDF gerado com sucesso!');
-      
+
       return blob;
     } catch (error) {
       console.error('❌ Erro ao gerar PDF:', error);
-      
+
       // Se for erro de rede ou timeout
       if (error instanceof TypeError && error.message.includes('fetch')) {
         throw new Error('Erro de conexão com o servidor. Verifique se o servidor está rodando.');
       }
-      
+
       // Propagar erro original se já tiver mensagem
       if (error instanceof Error) {
         throw error;
       }
-      
+
       throw new Error('Não foi possível gerar o PDF');
     }
   }
@@ -227,14 +237,14 @@ class PuppeteerPDFService {
       const link = document.createElement('a');
       link.href = url;
       link.download = filename;
-      
+
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      
+
       // Limpar URL após download
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      
+
       console.log(`✅ Download iniciado: ${filename}`);
     } catch (error) {
       console.error('❌ Erro ao baixar PDF:', error);
@@ -249,15 +259,15 @@ class PuppeteerPDFService {
     try {
       const url = URL.createObjectURL(blob);
       const newWindow = window.open(url, '_blank');
-      
+
       if (!newWindow) {
         console.warn('⚠️ Popup bloqueado pelo navegador');
         throw new Error('Popup bloqueado. Permita popups para visualizar o PDF.');
       }
-      
+
       // Limpar URL após um tempo
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      
+
       console.log('✅ PDF aberto em nova aba');
     } catch (error) {
       console.error('❌ Erro ao abrir PDF:', error);
