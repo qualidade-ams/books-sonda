@@ -126,11 +126,28 @@ describe('gerarHtmlTabelasBancos', () => {
   });
 
   it('no visual da tela, tema claro: cartão arredondado, cabeçalho cinza em maiúsculas', () => {
-    expect(html).toContain('border-radius:12px');
+    expect(html).toContain('border-radius:9.6px');
     expect(html).toContain('border:1px solid #dde1e6');
     expect(html).toMatch(/<th style="[^"]*background:#f0f2f5[^"]*text-transform:uppercase/);
     // Sem a tabela azul do e-mail antigo
     expect(html).not.toMatch(/#1F497D/i);
+  });
+
+  it('20% menor que a tela (18/12/2026): fontes, alturas, espaços e largura', () => {
+    expect(html).toContain('max-width:960px');
+    expect(html).toMatch(/<table style="[^"]*font-size:11.2px/);
+    expect(html).toMatch(/<th style="height:35.2px;padding:0 12.8px;[^"]*font-size:9.6px/);
+    expect(html).toContain('<td style="height:35.2px;padding:0 12.8px;');
+    expect(html).toMatch(/<h3 style="[^"]*font-size:14.4px/);
+    expect(html).not.toContain('height:44px');
+  });
+
+  it('escala 1 mantém o tamanho da tela (imagem do Book, já reduzida no e-mail)', () => {
+    const cheio = gerarHtmlTabelasBancos(BANCOS, { ...opcoes, escala: 1 });
+    expect(cheio).toMatch(/<table style="[^"]*font-size:14px/);
+    expect(cheio).toContain('height:44px;padding:0 16px;');
+    expect(cheio).toContain('border-radius:12px');
+    expect(cheio).not.toContain('max-width:960px');
   });
 
   it('o mês de referência em destaque no cabeçalho, como o mês atual na tela', () => {
