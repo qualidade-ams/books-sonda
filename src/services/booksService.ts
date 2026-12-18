@@ -19,6 +19,36 @@ import { bancoHorasQuarentenaService } from './bancoHorasQuarentenaService';
 import { bancoHorasService } from './bancoHorasService';
 import { geracaoBookLiberada } from './geracaoBookLiberada';
 import type { ConsumoBancoBook } from './bookConsumoBancosService';
+import { buscarParametrosLegadoPorEmpresa } from './empresaParametrosLegado';
+
+/**
+ * Empresas que recebem book: ativas, com AMS e book de qualidade (Fase 7, C4b: de `empresas`).
+ * A vigência e a apuração do banco antigo vêm do cadastro antigo (parâmetros do legado, P1).
+ */
+async function buscarEmpresasComBook() {
+  const { data: empresas, error } = await supabase
+    .from('empresas')
+    .select('id, nome_completo, nome_abreviado, status, tem_ams, tipo_book')
+    .eq('status', 'ativo')
+    .eq('tem_ams', true)
+    .eq('tipo_book', 'qualidade')
+    .order('nome_abreviado');
+  if (error) throw error;
+  if (!empresas || empresas.length === 0) return [];
+
+  const legado = await buscarParametrosLegadoPorEmpresa(
+    'dia_inicio_apuracao, dia_fim_apuracao, inicio_vigencia'
+  );
+  return empresas.map((empresa) => {
+    const parametros = legado.get(empresa.id) ?? {};
+    return {
+      ...empresa,
+      dia_inicio_apuracao: (parametros.dia_inicio_apuracao ?? null) as number | null,
+      dia_fim_apuracao: (parametros.dia_fim_apuracao ?? null) as number | null,
+      inicio_vigencia: (parametros.inicio_vigencia ?? null) as string | null,
+    };
+  });
+}
 
 class BooksService {
   /**
@@ -34,7 +64,7 @@ class BooksService {
    */
   async listarEmpresasBook(): Promise<{ id: string; nome: string }[]> {
     const { data, error } = await supabase
-      .from('empresas_clientes')
+      .from('empresas')
       .select('id, nome_abreviado, nome_completo')
       .eq('status', 'ativo')
       .eq('tem_ams', true)
@@ -55,18 +85,11 @@ class BooksService {
   ): Promise<BookListItem[]> {
     try {
       // PASSO 1: Buscar empresas que atendem aos critérios
-      const { data: empresas, error: empresasError } = await supabase
-        .from('empresas_clientes')
-        .select(
-          'id, nome_completo, nome_abreviado, tem_ams, tipo_book, dia_inicio_apuracao, dia_fim_apuracao, inicio_vigencia'
-        )
-        .eq('status', 'ativo')
-        .eq('tem_ams', true)
-        .eq('tipo_book', 'qualidade')
-        .order('nome_abreviado');
-
-      if (empresasError) {
-        console.error('Erro ao buscar empresas:', empresasError);
+      let empresas: Awaited<ReturnType<typeof buscarEmpresasComBook>>;
+      try {
+        empresas = await buscarEmpresasComBook();
+      } catch (empresasError) {
+        console.error('Erro ao buscar empresas:', (empresasError as any)?.message);
         throw empresasError;
       }
 
@@ -242,7 +265,7 @@ class BooksService {
           dados_consumo_segmentado,
           dados_requerimentos_em_desenvolvimento,
           dados_requerimentos_faturados,
-          empresas_clientes (
+          empresas_clientes:empresas (
             nome_completo,
             nome_abreviado
           )
@@ -370,15 +393,14 @@ class BooksService {
 
       // PASSO 1: Buscar todas as empresas que devem ter books
       // (MESMA lógica exata do método listarBooks para garantir consistência)
-      const { data: empresas, error: empresasError } = await supabase
-        .from('empresas_clientes')
-        .select('id, nome_completo, nome_abreviado, status, tipo_book, inicio_vigencia, tem_ams')
-        .eq('status', 'ativo')
-        .eq('tem_ams', true)
-        .eq('tipo_book', 'qualidade');
-
-      if (empresasError) {
-        console.error('❌ [buscarEstatisticas] Erro ao buscar empresas:', empresasError);
+      let empresas: Awaited<ReturnType<typeof buscarEmpresasComBook>>;
+      try {
+        empresas = await buscarEmpresasComBook();
+      } catch (empresasError) {
+        console.error(
+          '❌ [buscarEstatisticas] Erro ao buscar empresas:',
+          (empresasError as any)?.message
+        );
         throw empresasError;
       }
 
@@ -488,8 +510,8 @@ class BooksService {
       // Por enquanto, retorna valores proporcionais mockados
 
       const { count: totalEmpresas } = await supabase
-        .from('empresas_clientes')
-        .select('*', { count: 'exact', head: true })
+        .from('empresas')
+        .select('id', { count: 'exact', head: true })
         .eq('status', 'ativo');
 
       const proporcao = empresaIds.length / (totalEmpresas || 1);
@@ -515,7 +537,7 @@ class BooksService {
         try {
           // Buscar empresa
           const { data: empresa } = await supabase
-            .from('empresas_clientes')
+            .from('empresas')
             .select('nome_completo, nome_abreviado')
             .eq('id', empresaId)
             .single();

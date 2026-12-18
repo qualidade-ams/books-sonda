@@ -73,7 +73,9 @@ describe('requerimentosBookService', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     estado.consultas = [];
     estado.respostas = {
-      empresas_clientes: { data: { nome_abreviado: 'SAINT GOBAIN' }, error: null },
+      // Fase 7 (C4b): nome de empresas; tipo de contrato do legado em empresas_clientes
+      empresas: { data: { nome_abreviado: 'SAINT GOBAIN' }, error: null },
+      empresas_clientes: { data: {}, error: null },
       apontamentos_tickets_aranda: {
         data: [{ nro_solicitacao: '9175039', ticket_externo: ' RITMSD2242075 ' }],
         error: null,

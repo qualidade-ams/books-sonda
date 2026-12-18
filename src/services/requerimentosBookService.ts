@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '@/integrations/supabase/client';
+import { buscarParametrosLegado } from './empresaParametrosLegado';
 import type { RequerimentoDescontadoData, RequerimentoEmDesenvolvimentoData } from '@/types/books';
 
 /** Status que contam como requerimento faturado no mês (mesma regra dos Requerimentos Descontados do Consumo) */
@@ -245,13 +246,14 @@ async function formatarLinhas(
 
   const ticketsExternos = await buscarTicketsExternos(requerimentos.map((req) => req.chamado));
 
-  const { data: empresa } = await supabase
-    .from('empresas_clientes')
-    .select('nome_abreviado, tipo_contrato')
-    .eq('id', empresaId)
-    .single();
+  // Nome de `empresas`; tipo de contrato do banco antigo (Fase 7, P1)
+  const [{ data: empresa }, { tipo_contrato }] = await Promise.all([
+    supabase.from('empresas').select('nome_abreviado').eq('id', empresaId).single(),
+    // Como antes: falha ao ler o contrato cai no padrão, sem derrubar o Book
+    buscarParametrosLegado(empresaId, 'tipo_contrato').catch(() => ({}) as Record<string, any>),
+  ]);
   const nomeCliente = empresa?.nome_abreviado || '--';
-  const emTickets = contratoEmTickets(empresa?.tipo_contrato);
+  const emTickets = contratoEmTickets(tipo_contrato);
 
   return requerimentos.map((req) =>
     formatarRequerimentoParaBook(req, {

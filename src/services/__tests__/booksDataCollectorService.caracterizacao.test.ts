@@ -53,7 +53,8 @@ vi.mock('@/integrations/supabase/client', () => {
             const resposta = estado.respostas.find((r) => r.quando(consulta));
             const linhas = resposta
               ? resposta.linhas
-              : tabela === 'empresas_clientes'
+              : // Fase 7 (C4b): identidade em empresas, parâmetros do legado em empresas_clientes
+                tabela === 'empresas_clientes' || tabela === 'empresas'
                 ? [estado.empresa]
                 : [];
             const resultado =

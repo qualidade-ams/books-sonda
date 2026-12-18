@@ -10,14 +10,15 @@ export function useEmpresaProdutos(empresaId: string | null) {
     queryKey: ['empresa-produtos', empresaId],
     queryFn: async () => {
       console.log('🔍 useEmpresaProdutos - Buscando produtos para empresa:', empresaId);
-      
+
       if (!empresaId) {
         console.log('⚠️ useEmpresaProdutos - empresaId é null');
         return [];
       }
 
+      // Fase 7 (C4b): produtos derivados das soluções vigentes (no lugar de empresa_produtos)
       const { data, error } = await supabase
-        .from('empresa_produtos')
+        .from('empresas_produtos_derivados' as any)
         .select('produto')
         .eq('empresa_id', empresaId)
         .order('produto');
@@ -27,7 +28,7 @@ export function useEmpresaProdutos(empresaId: string | null) {
         throw error;
       }
 
-      const produtos = data.map(item => item.produto);
+      const produtos = (data as any[]).map((item) => item.produto);
       console.log('✅ useEmpresaProdutos - Produtos encontrados:', produtos);
 
       // Retornar apenas array de strings com os produtos

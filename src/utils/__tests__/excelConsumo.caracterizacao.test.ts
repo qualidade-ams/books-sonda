@@ -51,7 +51,11 @@ vi.mock('@/integrations/supabase/client', () => {
       {
         get(_alvo, prop: string) {
           if (prop === 'then') {
-            const configurado = estado.resultados[tabela];
+            // Fase 7 (C4b): o nome vem de empresas e o contrato de empresas_clientes;
+            // o cadastro configurado no teste responde pelas duas tabelas
+            const configurado =
+              estado.resultados[tabela] ??
+              (tabela === 'empresas' ? estado.resultados.empresas_clientes : undefined);
             let linhas: any[] =
               (typeof configurado === 'function' ? configurado(consulta) : configurado) ?? [];
             const limite = consulta.chamadas.find(([metodo]) => metodo === 'limit');
