@@ -10,7 +10,7 @@ export function useEmpresaProdutos(empresaId: string | null) {
     queryKey: ['empresa-produtos', empresaId],
     queryFn: async () => {
       console.log('🔍 useEmpresaProdutos - Buscando produtos para empresa:', empresaId);
-      
+
       if (!empresaId) {
         console.log('⚠️ useEmpresaProdutos - empresaId é null');
         return [];
@@ -27,7 +27,7 @@ export function useEmpresaProdutos(empresaId: string | null) {
         throw error;
       }
 
-      const produtos = data.map(item => item.produto);
+      const produtos = data.map((item) => item.produto);
       console.log('✅ useEmpresaProdutos - Produtos encontrados:', produtos);
 
       // Retornar apenas array de strings com os produtos

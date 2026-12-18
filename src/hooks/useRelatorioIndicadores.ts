@@ -22,14 +22,12 @@ import type { IndicadoresEmpresa, IndicadoresTotais } from '@/types/relatorioInd
 
 // ─── Fetch principal (dados do snapshot dos books) ────────────────────────────
 
-async function fetchIndicadoresDosBooks(
-  mes: number,
-  ano: number
-): Promise<IndicadoresEmpresa[]> {
+async function fetchIndicadoresDosBooks(mes: number, ano: number): Promise<IndicadoresEmpresa[]> {
   // Buscar todos os books gerados para o período com seus snapshots
   const { data: books, error } = await (supabase as any)
     .from('books')
-    .select(`
+    .select(
+      `
       id,
       empresa_id,
       dados_volumetria,
@@ -40,7 +38,8 @@ async function fetchIndicadoresDosBooks(
         nome_completo,
         nome_abreviado
       )
-    `)
+    `
+    )
     .eq('mes', mes)
     .eq('ano', ano)
     .in('status', ['gerado', 'enviado', 'desatualizado']);
@@ -55,14 +54,15 @@ async function fetchIndicadoresDosBooks(
     const pesquisa = book.dados_pesquisa || {};
 
     // Chamados abertos = solicitacao + incidente
-    const abertos = (volumetria.abertos_mes?.solicitacao || 0) + (volumetria.abertos_mes?.incidente || 0);
+    const abertos =
+      (volumetria.abertos_mes?.solicitacao || 0) + (volumetria.abertos_mes?.incidente || 0);
     // Chamados fechados = solicitacao + incidente
-    const fechados = (volumetria.fechados_mes?.solicitacao || 0) + (volumetria.fechados_mes?.incidente || 0);
+    const fechados =
+      (volumetria.fechados_mes?.solicitacao || 0) + (volumetria.fechados_mes?.incidente || 0);
 
     // SLA - usar valor do snapshot
-    const slaPercentual = sla.sla_percentual !== undefined && sla.sla_percentual !== null
-      ? sla.sla_percentual
-      : null;
+    const slaPercentual =
+      sla.sla_percentual !== undefined && sla.sla_percentual !== null ? sla.sla_percentual : null;
 
     // Violados - do snapshot do SLA
     const violados = sla.violados ?? 0;
@@ -77,7 +77,10 @@ async function fetchIndicadoresDosBooks(
 
     return {
       empresa_id: book.empresa_id,
-      empresa: book.empresas_clientes?.nome_abreviado || book.empresas_clientes?.nome_completo || book.empresa_id,
+      empresa:
+        book.empresas_clientes?.nome_abreviado ||
+        book.empresas_clientes?.nome_completo ||
+        book.empresa_id,
       empresa_nome_completo: book.empresas_clientes?.nome_completo || '',
       chamados_abertos: abertos,
       chamados_fechados: fechados,
@@ -100,10 +103,14 @@ async function fetchIndicadoresDosBooks(
  * Calcula totais consolidados
  */
 function calcularTotais(dados: IndicadoresEmpresa[]): IndicadoresTotais {
-  const empresasComSLA = dados.filter(d => d.sla_percentual !== null);
-  const slaMedio = empresasComSLA.length > 0
-    ? Math.round(empresasComSLA.reduce((acc, d) => acc + (d.sla_percentual || 0), 0) / empresasComSLA.length)
-    : null;
+  const empresasComSLA = dados.filter((d) => d.sla_percentual !== null);
+  const slaMedio =
+    empresasComSLA.length > 0
+      ? Math.round(
+          empresasComSLA.reduce((acc, d) => acc + (d.sla_percentual || 0), 0) /
+            empresasComSLA.length
+        )
+      : null;
 
   return {
     total_abertos: dados.reduce((acc, d) => acc + d.chamados_abertos, 0),

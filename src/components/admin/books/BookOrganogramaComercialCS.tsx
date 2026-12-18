@@ -19,7 +19,10 @@ interface BookOrganogramaComercialCSProps {
   empresaNome: string;
 }
 
-export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: BookOrganogramaComercialCSProps) {
+export default function BookOrganogramaComercialCS({
+  empresaId,
+  empresaNome,
+}: BookOrganogramaComercialCSProps) {
   const { t } = useTranslation();
   const [pessoas, setPessoas] = useState<PessoaComSubordinados[]>([]);
   const [pessoasTM, setPessoasTM] = useState<PessoaComSubordinados[]>([]);
@@ -56,7 +59,8 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
         // Buscar TODAS as pessoas dos produtos CUSTOMER_SUCCESS, COMERCIAL e T_M com hierarquia
         const { data: pessoasData, error: pessoasError } = await (supabase as any)
           .from('organizacao_estrutura')
-          .select(`
+          .select(
+            `
             id,
             nome,
             cargo,
@@ -72,7 +76,8 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
               produto,
               superior_id
             )
-          `)
+          `
+          )
           .in('organizacao_produto.produto', ['CUSTOMER_SUCCESS', 'COMERCIAL', 'T_M'])
           .order('cargo', { ascending: true })
           .order('ordem_exibicao', { ascending: true })
@@ -104,13 +109,13 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
             updated_at: pessoa.updated_at,
             produto: produtoData.produto as Produto,
             superior_id: produtoData.superior_id,
-            subordinados: []
+            subordinados: [],
           };
         });
 
         // Deduplicar pessoas (pode vir duplicada por ter múltiplos produtos)
         const pessoasMap = new Map<string, PessoaComSubordinados>();
-        pessoasRaw.forEach(pessoa => {
+        pessoasRaw.forEach((pessoa) => {
           if (!pessoasMap.has(pessoa.id)) {
             pessoasMap.set(pessoa.id, pessoa);
           }
@@ -123,7 +128,11 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
         // mas para CS, Comercial e T&M, mostrar apenas os vinculados à empresa
         const pessoasFiltradas = todasPessoas.filter((pessoa) => {
           // Manter todos os níveis hierárquicos (Diretor, Gerente, Coordenador, Central Escalação)
-          if (pessoa.cargo !== 'Customer Success' && pessoa.cargo !== 'Comercial' && pessoa.cargo !== 'T&M') {
+          if (
+            pessoa.cargo !== 'Customer Success' &&
+            pessoa.cargo !== 'Comercial' &&
+            pessoa.cargo !== 'T&M'
+          ) {
             return true;
           }
           // Customer Success: filtrar pelo email_gestor
@@ -144,9 +153,9 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
         console.log(`📊 [BookOrgComercialCS] Pessoas após filtro: ${pessoasFiltradas.length}`);
 
         // Construir árvore hierárquica (sem T&M, que fica separado)
-        const pessoasSemTM = pessoasFiltradas.filter(p => p.cargo !== 'T&M');
-        const pessoasTMFiltradas = pessoasFiltradas.filter(p => p.cargo === 'T&M');
-        
+        const pessoasSemTM = pessoasFiltradas.filter((p) => p.cargo !== 'T&M');
+        const pessoasTMFiltradas = pessoasFiltradas.filter((p) => p.cargo === 'T&M');
+
         const arvore = construirArvore(pessoasSemTM);
         console.log(`🌳 [BookOrgComercialCS] Árvore construída com ${arvore.length} raízes`);
         console.log(`🌳 [BookOrgComercialCS] Pessoas T&M separadas: ${pessoasTMFiltradas.length}`);
@@ -168,22 +177,22 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
   function construirArvore(pessoasList: PessoaComSubordinados[]): PessoaComSubordinados[] {
     const pessoasMap = new Map<string, PessoaComSubordinados>();
 
-    pessoasList.forEach(pessoa => {
+    pessoasList.forEach((pessoa) => {
       pessoasMap.set(pessoa.id, { ...pessoa, subordinados: [] });
     });
 
     const raizes: PessoaComSubordinados[] = [];
 
     // Separar cargos independentes (CS, Comercial) que vão como subordinados do coordenador
-    const cargosIndependentes = pessoasList.filter(p => 
-      p.cargo === 'Customer Success' || p.cargo === 'Comercial'
+    const cargosIndependentes = pessoasList.filter(
+      (p) => p.cargo === 'Customer Success' || p.cargo === 'Comercial'
     );
-    const cargosHierarquicos = pessoasList.filter(p => 
-      p.cargo !== 'Customer Success' && p.cargo !== 'Comercial'
+    const cargosHierarquicos = pessoasList.filter(
+      (p) => p.cargo !== 'Customer Success' && p.cargo !== 'Comercial'
     );
 
     // Construir árvore hierárquica normal (Diretor, Gerente, Coordenador)
-    cargosHierarquicos.forEach(pessoa => {
+    cargosHierarquicos.forEach((pessoa) => {
       const pessoaComSub = pessoasMap.get(pessoa.id)!;
 
       if (pessoa.superior_id) {
@@ -200,7 +209,7 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
     });
 
     // Adicionar cargos independentes (CS, Comercial) como subordinados do coordenador
-    cargosIndependentes.forEach(pessoa => {
+    cargosIndependentes.forEach((pessoa) => {
       const pessoaComSub = pessoasMap.get(pessoa.id)!;
 
       if (pessoa.superior_id) {
@@ -209,7 +218,7 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
           superior.subordinados = superior.subordinados || [];
           superior.subordinados.push(pessoaComSub);
         } else {
-          const coordenador = cargosHierarquicos.find(p => p.cargo === 'Coordenador');
+          const coordenador = cargosHierarquicos.find((p) => p.cargo === 'Coordenador');
           if (coordenador) {
             const coordNode = pessoasMap.get(coordenador.id)!;
             coordNode.subordinados = coordNode.subordinados || [];
@@ -219,7 +228,7 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
           }
         }
       } else {
-        const coordenador = cargosHierarquicos.find(p => p.cargo === 'Coordenador');
+        const coordenador = cargosHierarquicos.find((p) => p.cargo === 'Coordenador');
         if (coordenador) {
           const coordNode = pessoasMap.get(coordenador.id)!;
           coordNode.subordinados = coordNode.subordinados || [];
@@ -261,16 +270,15 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
     <div className="h-full w-full overflow-auto flex flex-col relative">
       <div className="p-6">
         <h2 className="text-xl font-bold mb-1">
-          {t('books.organogramaComercialTitle')} <span className="text-sonda-blue">{empresaNome}</span>
+          {t('books.organogramaComercialTitle')}{' '}
+          <span className="text-sonda-blue">{empresaNome}</span>
         </h2>
-        <p className="text-sm text-gray-500 mb-6">
-          {t('books.organogramaComercialSubtitle')}
-        </p>
+        <p className="text-sm text-gray-500 mb-6">{t('books.organogramaComercialSubtitle')}</p>
       </div>
       <div className="relative">
-        <OrganoTree 
-          pessoas={pessoas} 
-          onEdit={() => {}} 
+        <OrganoTree
+          pessoas={pessoas}
+          onEdit={() => {}}
           onDelete={() => {}}
           isFiltered={true}
           viewOnly={true}
@@ -278,8 +286,8 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
         {/* Card T&M posicionado no canto direito, alinhado com a linha da base (1º nível) */}
         {pessoasTM.length > 0 && (
           <div className="absolute right-[120px]" style={{ top: '505px' }}>
-            {pessoasTM.map(pessoa => (
-              <div 
+            {pessoasTM.map((pessoa) => (
+              <div
                 key={pessoa.id}
                 className="flex flex-col items-center space-y-1 bg-white rounded-lg"
                 style={{ width: '480px', transform: 'scale(0.7)', transformOrigin: 'top right' }}
@@ -287,10 +295,7 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
                 {/* Foto */}
                 <div>
                   {pessoa.foto_url ? (
-                    <div
-                      className="relative h-28 w-28 rounded-full"
-                      style={{ flexShrink: 0 }}
-                    >
+                    <div className="relative h-28 w-28 rounded-full" style={{ flexShrink: 0 }}>
                       <div className="h-full w-full rounded-full overflow-hidden">
                         <img
                           src={pessoa.foto_url}
@@ -310,8 +315,18 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
                     </div>
                   ) : (
                     <div className="h-28 w-28 rounded-full bg-gray-200 flex items-center justify-center border-4 border-gray-500">
-                      <svg className="h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      <svg
+                        className="h-12 w-12 text-gray-400"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={1.5}
+                          d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                        />
                       </svg>
                     </div>
                   )}
@@ -333,7 +348,7 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
 
                   {/* Cargo com imagem de fundo */}
                   <div className="relative inline-block min-h-[20px]">
-                    <div 
+                    <div
                       className="absolute inset-0"
                       style={{
                         backgroundImage: 'url(/images/fundo_organograma.png)',
@@ -349,9 +364,7 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
                   </div>
 
                   {/* Email */}
-                  <div className="text-base font-bold text-black min-h-[20px]">
-                    {pessoa.email}
-                  </div>
+                  <div className="text-base font-bold text-black min-h-[20px]">{pessoa.email}</div>
                 </div>
               </div>
             ))}
@@ -359,8 +372,8 @@ export default function BookOrganogramaComercialCS({ empresaId, empresaNome }: B
         )}
       </div>
       {/* Wrapper para imagem decorativa - colada nos cantos da página */}
-      <div 
-        className="absolute overflow-hidden pointer-events-none portfolio-bg-image" 
+      <div
+        className="absolute overflow-hidden pointer-events-none portfolio-bg-image"
         style={{ top: 0, left: 0, right: 0, bottom: 0 }}
       >
         <img
