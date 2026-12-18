@@ -18,6 +18,9 @@ describe('deteccaoAjustesRetroativosService', () => {
     vi.restoreAllMocks();
   });
 
+  const lerIdentidade = (chamadas: [string, any[]][]) =>
+    chamadas.some(([m, a]) => m === 'select' && /nome_completo|tipo_cobranca/.test(String(a[0])));
+
   function cenario(opcoes: {
     tipoCobranca?: string;
     ajusteResolvido?: boolean;
@@ -42,20 +45,23 @@ describe('deteccaoAjustesRetroativosService', () => {
         return { data: [{ empresa_id: EMPRESA, mes: 8, ano: 2026 }], error: null };
       }
       // Fase 5: empresas liberadas (modelo novo) ficam com a detecção do modelo novo
+      // Fase 7, C5: a identidade (nome, tipo de cobrança) vem do cadastro novo
       if (tabela === 'empresas') {
+        if (lerIdentidade(chamadas)) {
+          return {
+            data: {
+              tipo_cobranca: opcoes.tipoCobranca || 'banco_horas',
+              nome_completo: 'EMPRESA TESTE LTDA',
+              nome_abreviado: 'TESTE',
+            },
+            error: null,
+          };
+        }
         return { data: opcoes.liberada ? [{ id: EMPRESA }] : [], error: null };
       }
+      // Do cadastro antigo, só o período de apuração (parâmetro de banco do legado, P1)
       if (tabela === 'empresas_clientes') {
-        return {
-          data: {
-            tipo_cobranca: opcoes.tipoCobranca || 'banco_horas',
-            nome_completo: 'EMPRESA TESTE LTDA',
-            nome_abreviado: 'TESTE',
-            dia_inicio_apuracao: 1,
-            dia_fim_apuracao: 0,
-          },
-          error: null,
-        };
+        return { data: { dia_inicio_apuracao: 1, dia_fim_apuracao: 0 }, error: null };
       }
       if (tabela === 'apontamentos_aranda') {
         if (chamadas.some(([m, a]) => m === 'in' && a[0] === 'id_externo')) {
@@ -88,6 +94,29 @@ describe('deteccaoAjustesRetroativosService', () => {
       return { data: null, error: null };
     });
   }
+
+  it('Fase 7, C5: lê nome e tipo de cobrança de empresas; do cadastro antigo só a apuração', async () => {
+    const { cliente, consultas } = cenario({ tipoCobranca: 'ticket' });
+    await criarDeteccaoAjustesRetroativos(cliente).executarDeteccaoRecente(2);
+
+    const selectsLegado = consultas
+      .filter((c) => c.tabela === 'empresas_clientes')
+      .flatMap((c) => c.chamadas)
+      .filter(([m]) => m === 'select')
+      .map(([, a]) => String(a[0]));
+    expect(selectsLegado.length).toBeGreaterThan(0);
+    for (const s of selectsLegado) {
+      const colunas = s.split(',').map((c) => c.trim()).filter(Boolean);
+      expect(colunas.every((c) => ['dia_inicio_apuracao', 'dia_fim_apuracao'].includes(c))).toBe(true);
+    }
+    expect(consultas.some((c) => c.tabela === 'empresas' && lerIdentidade(c.chamadas))).toBe(true);
+    // Com o nome vindo de empresas, apontamentos e tickets continuam sendo filtrados pela organização
+    const filtroTickets = consultas
+      .filter((c) => c.tabela === 'apontamentos_tickets_aranda')
+      .flatMap((c) => c.chamadas)
+      .find(([m, a]) => m === 'ilike' && a[0] === 'organizacao');
+    expect(filtroTickets![1][1]).toBe('EMPRESA TESTE LTDA');
+  });
 
   it('busca fechamentos dos últimos N meses', async () => {
     const { cliente, consultas } = cenario();

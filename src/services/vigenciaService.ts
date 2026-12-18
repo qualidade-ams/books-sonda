@@ -48,18 +48,12 @@ class VigenciaService {
    */
   async consultarStatusVigencias(): Promise<VigenciaStatus[]> {
     try {
+      // Fase 7, C5: cadastro novo; o nome antigo volta por alias para quem consome
       const { data, error } = await supabase
-        .from('empresas_clientes')
-        .select(
-          `
-          id,
-          nome_completo,
-          vigencia_final,
-          status
-        `
-        )
-        .not('vigencia_final', 'is', null)
-        .order('vigencia_final', { ascending: true });
+        .from('empresas')
+        .select('id, nome_completo, vigencia_final:vigencia_fim, status')
+        .not('vigencia_fim', 'is', null)
+        .order('vigencia_fim', { ascending: true });
 
       if (error) throw error;
 
@@ -100,8 +94,8 @@ class VigenciaService {
   async obterEstatisticasVigencia(): Promise<VigenciaStats> {
     try {
       const { data: empresas, error } = await supabase
-        .from('empresas_clientes')
-        .select('id, status, vigencia_final, updated_at');
+        .from('empresas')
+        .select('id, status, vigencia_final:vigencia_fim, updated_at');
 
       if (error) throw error;
 

@@ -123,14 +123,23 @@ export function criarDeteccaoAjustesRetroativos(supabase: SupabaseClient) {
     return data as FechamentoPeriodo | null;
   }
 
+  /**
+   * Nome da empresa no cadastro novo e período de apuração no antigo: a apuração é parâmetro
+   * de banco do legado, congelado em empresas_clientes até a Fase 8 (Modelagem_Fase7.md, P1).
+   */
+  async function buscarEmpresaComApuracao(empresaId: string): Promise<any | null> {
+    const [{ data: empresa }, { data: apuracao }] = await Promise.all([
+      db.from('empresas').select('nome_abreviado, nome_completo').eq('id', empresaId).single(),
+      db.from('empresas_clientes').select('dia_inicio_apuracao, dia_fim_apuracao').eq('id', empresaId).maybeSingle(),
+    ]);
+    if (!empresa) return null;
+    return { ...(apuracao || {}), ...empresa };
+  }
+
   /** Extemporâneo = data_atividade no período, mas data_sistema em mês POSTERIOR */
   async function buscarIdsApontamentosExtemporaneos(empresaId: string, mes: number, ano: number): Promise<string[]> {
     try {
-      const { data: empresa } = await db
-        .from('empresas_clientes')
-        .select('nome_completo, dia_inicio_apuracao, dia_fim_apuracao')
-        .eq('id', empresaId)
-        .single();
+      const empresa = await buscarEmpresaComApuracao(empresaId);
 
       if (!empresa?.nome_completo) return [];
 
@@ -169,11 +178,7 @@ export function criarDeteccaoAjustesRetroativos(supabase: SupabaseClient) {
 
   async function buscarIdsTickets(empresaId: string, mes: number, ano: number): Promise<string[]> {
     try {
-      const { data: empresa } = await db
-        .from('empresas_clientes')
-        .select('nome_abreviado, nome_completo, dia_inicio_apuracao, dia_fim_apuracao')
-        .eq('id', empresaId)
-        .single();
+      const empresa = await buscarEmpresaComApuracao(empresaId);
 
       if (!empresa) return [];
 
@@ -342,7 +347,7 @@ export function criarDeteccaoAjustesRetroativos(supabase: SupabaseClient) {
     if (!fechamento) return [];
 
     const { data: empresa } = await db
-      .from('empresas_clientes')
+      .from('empresas')
       .select('tipo_cobranca')
       .eq('id', empresaId)
       .single();

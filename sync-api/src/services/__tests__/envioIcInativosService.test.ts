@@ -59,7 +59,8 @@ function criar(cenario: Cenario = {}) {
         error: null,
       };
     }
-    if (tabela === 'empresas_clientes') {
+    // Fase 7, C5: nome, CS e status vêm do cadastro novo
+    if (tabela === 'empresas') {
       return { data: cenario.empresas ?? EMPRESAS_PADRAO, error: null };
     }
     return { data: null, error: null };

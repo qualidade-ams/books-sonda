@@ -502,7 +502,7 @@ export default function InconsistenciaChamados({
     queryKey: ['empresas-nomes-cadastradas'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('empresas_clientes')
+        .from('empresas')
         .select('nome_abreviado, nome_completo, email_gestor')
         .order('nome_abreviado');
       if (error) throw error;

@@ -48,7 +48,8 @@ function criar(cenario: Cenario, executarEnvio = vi.fn(async () => ({ enviados: 
     if (tabela === 'banco_horas_envio_execucoes' && metodo('select')) {
       return { data: (cenario.jaRecebeuHoje ?? []).map(empresa_id => ({ empresa_id })), error: null };
     }
-    if (tabela === 'empresas_clientes') {
+    // Fase 7, C5: o CS vem do cadastro novo
+    if (tabela === 'empresas') {
       if (cenario.erroCs) return { data: null, error: { message: 'falha ao ler empresa' } };
       const empresa = chamadas.find(([m, a]) => m === 'eq' && a[0] === 'id')?.[1][1];
       return { data: { email_gestor: (cenario.csPorEmpresa ?? {})[empresa] ?? null }, error: null };
@@ -130,7 +131,8 @@ describe('agendadorSaldoParcial', () => {
 
     expect(executarEnvio).toHaveBeenCalledWith('emp-1', ['a@cliente.com'], ['qualidade@sonda.com', 'cs.um@sonda.com']);
     expect(executarEnvio).toHaveBeenCalledWith('emp-2', ['b@cliente.com'], ['qualidade@sonda.com', 'cs.dois@sonda.com']);
-    const consulta = fake.consultas.find(c => c.tabela === 'empresas_clientes')!;
+    const consulta = fake.consultas.find(c => c.tabela === 'empresas')!;
+    expect(fake.consultas.some(c => c.tabela === 'empresas_clientes')).toBe(false);
     expect(tem(consulta.chamadas, 'select', 'email_gestor')).toBe(true);
   });
 
