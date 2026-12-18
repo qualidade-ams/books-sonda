@@ -90,11 +90,11 @@ export function criarAgendadorSaldoParcial(deps: DependenciasAgendadorSaldoParci
 
   /**
    * Cópia do envio de uma empresa: o CC do agendamento + o Customer Success atual dela
-   * (empresas_clientes.email_gestor), lido na hora — trocar o CS no cadastro vale no
+   * (empresas.email_gestor, Fase 7), lido na hora — trocar o CS no cadastro vale no
    * próximo envio, e cada CS recebe só o saldo das suas empresas.
    */
   async function montarCopia(empresaId: string, emailsCc: string[]): Promise<string[]> {
-    const { data, error } = await db.from('empresas_clientes').select('email_gestor').eq('id', empresaId).maybeSingle();
+    const { data, error } = await db.from('empresas').select('email_gestor').eq('id', empresaId).maybeSingle();
     if (error) throw new Error(`Erro ao buscar o Customer Success da empresa: ${error.message}`);
     const cs = (data?.email_gestor || '').trim();
     if (!cs || emailsCc.some(e => e.trim().toLowerCase() === cs.toLowerCase())) return emailsCc;

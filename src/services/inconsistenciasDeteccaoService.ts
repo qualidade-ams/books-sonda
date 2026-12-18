@@ -93,9 +93,7 @@ class InconsistenciasDeteccaoService {
   private async buscarMapaEmpresas(): Promise<Map<string, string>> {
     if (this.cacheEmpresas) return this.cacheEmpresas;
 
-    const { data, error } = await supabase
-      .from('empresas_clientes')
-      .select('nome_completo, nome_abreviado');
+    const { data, error } = await supabase.from('empresas').select('nome_completo, nome_abreviado');
 
     if (error || !data) {
       console.error('❌ [DETECCAO] Erro ao buscar empresas:', error);

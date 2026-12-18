@@ -196,8 +196,9 @@ export class PerformanceOptimizationService {
       const empresasAtivas = await this.monitorQuery(
         'preload_empresas_ativas',
         async () => {
+          // Fase 7, C5: cadastro novo
           const { data } = await supabase
-            .from('empresas_clientes')
+            .from('empresas')
             .select('*')
             .eq('status', 'ativo')
             .order('nome_completo');
@@ -244,7 +245,7 @@ export class PerformanceOptimizationService {
             .select(
               `
               *,
-              empresas_clientes(nome_completo, status)
+              empresas_clientes:empresas(nome_completo, status)
             `
             )
             .eq('mes', mesAtual)

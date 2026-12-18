@@ -1014,7 +1014,7 @@ export class AuditService {
   private async getEmpresaNameById(empresaId: string): Promise<string | null> {
     try {
       const { data: empresa } = await supabase
-        .from('empresas_clientes')
+        .from('empresas')
         .select('nome_completo, nome_abreviado')
         .eq('id', empresaId)
         .single();
@@ -1028,13 +1028,13 @@ export class AuditService {
 
   /**
    * Get cliente name by ID
-   * Note: In requerimentos table, cliente_id references empresas_clientes, not clientes
+   * Note: In requerimentos table, cliente_id references the empresa (cadastro novo `empresas`, Fase 7), not clientes
    */
   private async getClienteNameById(clienteId: string): Promise<string | null> {
     try {
-      // First try empresas_clientes (used in requerimentos)
+      // First try empresas (used in requerimentos)
       const { data: empresa } = await supabase
-        .from('empresas_clientes')
+        .from('empresas')
         .select('nome_completo, nome_abreviado')
         .eq('id', clienteId)
         .single();

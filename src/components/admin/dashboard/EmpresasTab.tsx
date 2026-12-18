@@ -108,7 +108,6 @@ interface EmpresasTabProps {
 type FiltroEmpresaType =
   | 'ativas'
   | 'inativas'
-  | 'suspensas'
   | 'clientes_ativos'
   | 'em_projeto'
   | 'entraram_ano'
@@ -173,8 +172,6 @@ export const EmpresasTab: React.FC<EmpresasTabProps> = ({ hasPermission }) => {
         return t('dashboardEmpresas.activeCompanies');
       case 'inativas':
         return t('dashboardEmpresas.inactive');
-      case 'suspensas':
-        return t('dashboardEmpresas.suspended');
       case 'clientes_ativos':
         return t('dashboardEmpresas.activeClients');
       case 'em_projeto':
@@ -299,8 +296,6 @@ export const EmpresasTab: React.FC<EmpresasTabProps> = ({ hasPermission }) => {
         );
       case 'inativas':
         return empresas.filter((e) => e.status === 'inativo');
-      case 'suspensas':
-        return empresas.filter((e) => e.status === 'suspenso');
       case 'book_qualidade':
         return empresas.filter(
           (e) => e.status === 'ativo' && e.tem_ams === true && e.tipo_book === 'qualidade'
@@ -366,12 +361,6 @@ export const EmpresasTab: React.FC<EmpresasTabProps> = ({ hasPermission }) => {
       value: stats.empresasInativas,
       color: COLORS.danger,
       filtro: 'inativas' as FiltroEmpresaType,
-    },
-    {
-      name: t('dashboardEmpresas.suspended'),
-      value: stats.empresasSuspensas,
-      color: COLORS.warning,
-      filtro: 'suspensas' as FiltroEmpresaType,
     },
   ];
 
@@ -507,7 +496,7 @@ export const EmpresasTab: React.FC<EmpresasTabProps> = ({ hasPermission }) => {
       </div>
 
       {/* Cards de Movimentação Anual */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Card
           className={`bg-white dark:bg-gray-800 shadow-sm cursor-pointer transition-all hover:shadow-md ${filtroAtivo === 'entraram_ano' ? 'ring-2 ring-green-500' : ''}`}
           onClick={() => handleFiltrar('entraram_ano')}
@@ -538,23 +527,6 @@ export const EmpresasTab: React.FC<EmpresasTabProps> = ({ hasPermission }) => {
             </div>
             <div className="p-2 bg-red-100 dark:bg-red-900/20 rounded-lg">
               <AlertCircle className="h-4 w-4 text-red-600" />
-            </div>
-          </CardHeader>
-        </Card>
-
-        <Card
-          className={`bg-white dark:bg-gray-800 shadow-sm cursor-pointer transition-all hover:shadow-md ${filtroAtivo === 'suspensas' ? 'ring-2 ring-yellow-500' : ''}`}
-          onClick={() => handleFiltrar('suspensas')}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <div>
-              <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                {t('dashboardEmpresas.suspended')}
-              </p>
-              <p className="text-2xl font-bold text-yellow-600">{stats.empresasSuspensas}</p>
-            </div>
-            <div className="p-2 bg-yellow-100 dark:bg-yellow-900/20 rounded-lg">
-              <AlertCircle className="h-4 w-4 text-yellow-600" />
             </div>
           </CardHeader>
         </Card>

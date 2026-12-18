@@ -10,7 +10,6 @@ export interface EstatisticasEmpresas {
   empresasEmProjeto: number;
   empresasAtivas: number;
   empresasInativas: number;
-  empresasSuspensas: number;
 
   // Produtos
   empresasComFiscal: number;
@@ -52,22 +51,43 @@ export const useEstatisticasEmpresas = () => {
     queryKey: ['estatisticas-empresas'],
     queryFn: async (): Promise<EstatisticasEmpresas> => {
       try {
-        // Buscar todas as empresas com seus relacionamentos
-        const { data: empresas, error: empresasError } = await supabase.from('empresas_clientes')
-          .select(`
-            *,
-            produtos:empresa_produtos(produto),
-            clientes(id)
-          `);
+        // Fase 7, C5: cadastro novo (`empresas`); produtos da view derivada das soluções.
+        // A vigência volta com os nomes antigos por alias. Não há mais status `suspenso` (P5).
+        const [empresasRes, produtosRes] = await Promise.all([
+          supabase
+            .from('empresas')
+            .select(
+              'id, status, tem_ams, em_projeto, tipo_book, tipo_cobranca, ' +
+                'vigencia_inicial:vigencia_inicio, vigencia_final:vigencia_fim, clientes(id)'
+            ),
+          // View da C0, ainda fora dos tipos gerados
+          supabase.from('empresas_produtos_derivados' as any).select('empresa_id, produto'),
+        ]);
 
-        if (empresasError) {
-          console.error('Erro ao buscar empresas:', empresasError);
-          throw empresasError;
+        const erroLeitura = empresasRes.error || produtosRes.error;
+        if (erroLeitura) {
+          console.error('Erro ao buscar empresas:', erroLeitura.message);
+          throw erroLeitura;
         }
 
-        if (!empresas) {
+        if (!empresasRes.data) {
           throw new Error('Nenhuma empresa encontrada');
         }
+
+        const produtosPorEmpresa = new Map<string, { produto: string }[]>();
+        for (const p of (produtosRes.data || []) as unknown as {
+          empresa_id: string;
+          produto: string;
+        }[]) {
+          const lista = produtosPorEmpresa.get(p.empresa_id) ?? [];
+          lista.push({ produto: p.produto });
+          produtosPorEmpresa.set(p.empresa_id, lista);
+        }
+
+        const empresas = (empresasRes.data as any[]).map((e) => ({
+          ...e,
+          produtos: produtosPorEmpresa.get(e.id) ?? [],
+        }));
 
         // Filtrar apenas empresas ativas para os cálculos de produtos, AMS, etc.
         const empresasAtivas = empresas.filter((e) => e.status === 'ativo');
@@ -79,7 +99,7 @@ export const useEstatisticasEmpresas = () => {
           .eq('status', 'ativo');
 
         if (clientesError) {
-          console.error('Erro ao buscar clientes ativos:', clientesError);
+          console.error('Erro ao buscar clientes ativos:', clientesError.message);
           throw clientesError;
         }
 
@@ -101,7 +121,6 @@ export const useEstatisticasEmpresas = () => {
           empresasEmProjeto: empresas.filter((e) => e.em_projeto === true).length,
           empresasAtivas: empresas.filter((e) => e.status === 'ativo').length,
           empresasInativas: empresas.filter((e) => e.status === 'inativo').length,
-          empresasSuspensas: empresas.filter((e) => e.status === 'suspenso').length,
 
           // Produtos - usar apenas empresas ativas
           empresasComFiscal: empresasAtivas.filter(
@@ -215,7 +234,7 @@ export const useEstatisticasEmpresas = () => {
 
         return stats;
       } catch (error) {
-        console.error('Erro ao calcular estatísticas das empresas:', error);
+        console.error('Erro ao calcular estatísticas das empresas:', (error as Error)?.message);
         throw error;
       }
     },

@@ -212,7 +212,7 @@ export function criarEnvioIcInativos(deps: DependenciasEnvioIcInativos) {
         'as organizações do Aranda'
       ),
       consultar<{ id: string; nome_abreviado: string; email_gestor: string | null; status: string }[]>(
-        db.from('empresas_clientes').select('id, nome_abreviado, email_gestor, status'),
+        db.from('empresas').select('id, nome_abreviado, email_gestor, status'),
         'as empresas'
       ),
     ]);
