@@ -14841,6 +14841,18 @@ var MESES_ABREVIADOS = {
   12: "DEZ"
 };
 
+// src/services/empresaParametrosLegado.ts
+async function buscarParametrosLegado(empresaId, colunas) {
+  const { data, error } = await supabase.from("empresas_clientes").select(colunas).eq("id", empresaId).maybeSingle();
+  if (error) throw error;
+  return data ?? {};
+}
+async function buscarParametrosLegadoPorEmpresa(colunas) {
+  const { data, error } = await supabase.from("empresas_clientes").select(`id, ${colunas}`);
+  if (error) throw error;
+  return new Map((data ?? []).map((linha) => [linha.id, linha]));
+}
+
 // src/services/requerimentosBookService.ts
 var STATUS_FATURADOS = ["enviado_faturamento", "faturado", "concluido"];
 function paraMinutos(valor) {
@@ -14907,9 +14919,13 @@ async function buscarRequerimentosFaturadosParaBook(empresaId, mes, ano) {
 async function formatarLinhas(empresaId, requerimentos, status) {
   if (requerimentos.length === 0) return [];
   const ticketsExternos = await buscarTicketsExternos(requerimentos.map((req) => req.chamado));
-  const { data: empresa } = await supabase.from("empresas_clientes").select("nome_abreviado, tipo_contrato").eq("id", empresaId).single();
+  const [{ data: empresa }, { tipo_contrato }] = await Promise.all([
+    supabase.from("empresas").select("nome_abreviado").eq("id", empresaId).single(),
+    // Como antes: falha ao ler o contrato cai no padrão, sem derrubar o Book
+    buscarParametrosLegado(empresaId, "tipo_contrato").catch(() => ({}))
+  ]);
   const nomeCliente = empresa?.nome_abreviado || "--";
-  const emTickets = contratoEmTickets(empresa?.tipo_contrato);
+  const emTickets = contratoEmTickets(tipo_contrato);
   return requerimentos.map(
     (req) => formatarRequerimentoParaBook(req, {
       nomeCliente,
@@ -15593,13 +15609,21 @@ var BooksDataCollectorService = class {
   async coletarDadosCompletos(empresaId, mes, ano) {
     console.log("\u{1F680} INICIANDO COLETA DE DADOS DO BOOK:", { empresaId, mes, ano });
     try {
-      const { data: empresa, error: empresaError } = await supabase.from("empresas_clientes").select(
-        "nome_completo, nome_abreviado, meta_sla_percentual, tipo_contrato, quantidade_minima_chamados_sla, baseline_horas_mensal, baseline_tickets_mensal, dia_inicio_apuracao, dia_fim_apuracao"
-      ).eq("id", empresaId).single();
+      const [{ data: identidade, error: empresaError }, parametrosLegado] = await Promise.all([
+        supabase.from("empresas").select(
+          "nome_completo, nome_abreviado, meta_sla_percentual, quantidade_minima_chamados_sla"
+        ).eq("id", empresaId).single(),
+        buscarParametrosLegado(
+          empresaId,
+          "tipo_contrato, baseline_horas_mensal, baseline_tickets_mensal, dia_inicio_apuracao, dia_fim_apuracao"
+        )
+      ]);
       if (empresaError) {
-        console.error("\u274C Erro ao buscar empresa:", empresaError);
+        console.error("\u274C Erro ao buscar empresa:", empresaError.message);
         throw empresaError;
       }
+      const legado = parametrosLegado;
+      const empresa = identidade ? { ...identidade, ...legado } : null;
       if (!empresa) {
         console.error("\u274C Empresa n\xE3o encontrada:", empresaId);
         throw new Error("Empresa n\xE3o encontrada");
@@ -17302,7 +17326,12 @@ var BooksDataCollectorService = class {
           });
         }
       }
-      const { data: empresaData } = await supabase.from("empresas_clientes").select("nome_abreviado, tipo_contrato").eq("id", empresaId).single();
+      const [{ data: empresaNome }, { tipo_contrato }] = await Promise.all([
+        supabase.from("empresas").select("nome_abreviado").eq("id", empresaId).single(),
+        // Como antes: falha ao ler o contrato cai no padrão, sem derrubar o Book
+        buscarParametrosLegado(empresaId, "tipo_contrato").catch(() => ({}))
+      ]);
+      const empresaData = { nome_abreviado: empresaNome?.nome_abreviado, tipo_contrato };
       const nomeCliente = empresaData?.nome_abreviado || "--";
       const emTickets = contratoEmTickets(empresaData?.tipo_contrato);
       return requerimentosFiltrados.map((req) => {
@@ -17387,7 +17416,7 @@ var BooksDataCollectorService = class {
   async gerarDadosPesquisa(empresaId, mes, ano) {
     console.log("\u{1F4CA} Buscando dados de pesquisa:", { empresaId, mes, ano });
     try {
-      const { data: empresaData, error: empresaError } = await supabase.from("empresas_clientes").select("nome_completo").eq("id", empresaId).single();
+      const { data: empresaData, error: empresaError } = await supabase.from("empresas").select("nome_completo").eq("id", empresaId).single();
       if (empresaError || !empresaData) {
         console.error("\u274C Erro ao buscar empresa:", empresaError);
         return this.retornarDadosPesquisaVazios();
@@ -41949,6 +41978,23 @@ var GeracaoBookLiberada = class {
 var geracaoBookLiberada = new GeracaoBookLiberada();
 
 // src/services/booksService.ts
+async function buscarEmpresasComBook() {
+  const { data: empresas, error } = await supabase.from("empresas").select("id, nome_completo, nome_abreviado, status, tem_ams, tipo_book").eq("status", "ativo").eq("tem_ams", true).eq("tipo_book", "qualidade").order("nome_abreviado");
+  if (error) throw error;
+  if (!empresas || empresas.length === 0) return [];
+  const legado = await buscarParametrosLegadoPorEmpresa(
+    "dia_inicio_apuracao, dia_fim_apuracao, inicio_vigencia"
+  );
+  return empresas.map((empresa) => {
+    const parametros = legado.get(empresa.id) ?? {};
+    return {
+      ...empresa,
+      dia_inicio_apuracao: parametros.dia_inicio_apuracao ?? null,
+      dia_fim_apuracao: parametros.dia_fim_apuracao ?? null,
+      inicio_vigencia: parametros.inicio_vigencia ?? null
+    };
+  });
+}
 var BooksService = class {
   /**
    * Lista books com filtros
@@ -41962,7 +42008,7 @@ var BooksService = class {
    * Usada para escolher empresas na geração automática de books.
    */
   async listarEmpresasBook() {
-    const { data, error } = await supabase.from("empresas_clientes").select("id, nome_abreviado, nome_completo").eq("status", "ativo").eq("tem_ams", true).eq("tipo_book", "qualidade").order("nome_abreviado");
+    const { data, error } = await supabase.from("empresas").select("id, nome_abreviado, nome_completo").eq("status", "ativo").eq("tem_ams", true).eq("tipo_book", "qualidade").order("nome_abreviado");
     if (error) throw error;
     return (data || []).map((e) => ({ id: e.id, nome: e.nome_abreviado || e.nome_completo }));
   }
@@ -41972,11 +42018,11 @@ var BooksService = class {
    */
   async listarBooks(filtros, opcoes) {
     try {
-      const { data: empresas, error: empresasError } = await supabase.from("empresas_clientes").select(
-        "id, nome_completo, nome_abreviado, tem_ams, tipo_book, dia_inicio_apuracao, dia_fim_apuracao, inicio_vigencia"
-      ).eq("status", "ativo").eq("tem_ams", true).eq("tipo_book", "qualidade").order("nome_abreviado");
-      if (empresasError) {
-        console.error("Erro ao buscar empresas:", empresasError);
+      let empresas;
+      try {
+        empresas = await buscarEmpresasComBook();
+      } catch (empresasError) {
+        console.error("Erro ao buscar empresas:", empresasError?.message);
         throw empresasError;
       }
       if (!empresas || empresas.length === 0) {
@@ -42111,7 +42157,7 @@ var BooksService = class {
           dados_consumo_segmentado,
           dados_requerimentos_em_desenvolvimento,
           dados_requerimentos_faturados,
-          empresas_clientes (
+          empresas_clientes:empresas (
             nome_completo,
             nome_abreviado
           )
@@ -42212,9 +42258,14 @@ var BooksService = class {
     try {
       const { mes, ano } = filtros;
       console.log("\u{1F50D} [buscarEstatisticas] Iniciando busca:", { mes, ano });
-      const { data: empresas, error: empresasError } = await supabase.from("empresas_clientes").select("id, nome_completo, nome_abreviado, status, tipo_book, inicio_vigencia, tem_ams").eq("status", "ativo").eq("tem_ams", true).eq("tipo_book", "qualidade");
-      if (empresasError) {
-        console.error("\u274C [buscarEstatisticas] Erro ao buscar empresas:", empresasError);
+      let empresas;
+      try {
+        empresas = await buscarEmpresasComBook();
+      } catch (empresasError) {
+        console.error(
+          "\u274C [buscarEstatisticas] Erro ao buscar empresas:",
+          empresasError?.message
+        );
         throw empresasError;
       }
       const empresasFiltradas = (empresas || []).filter((empresa) => {
@@ -42286,7 +42337,7 @@ var BooksService = class {
       if (empresaIds.length === 0) {
         return { total_horas: "0h00min", valor_total: 0 };
       }
-      const { count: totalEmpresas } = await supabase.from("empresas_clientes").select("*", { count: "exact", head: true }).eq("status", "ativo");
+      const { count: totalEmpresas } = await supabase.from("empresas").select("id", { count: "exact", head: true }).eq("status", "ativo");
       const proporcao = empresaIds.length / (totalEmpresas || 1);
       return {
         total_horas: `${Math.round(455 * proporcao)}h20min`,
@@ -42305,7 +42356,7 @@ var BooksService = class {
       const resultados = [];
       for (const empresaId of config.empresa_ids) {
         try {
-          const { data: empresa } = await supabase.from("empresas_clientes").select("nome_completo, nome_abreviado").eq("id", empresaId).single();
+          const { data: empresa } = await supabase.from("empresas").select("nome_completo, nome_abreviado").eq("id", empresaId).single();
           if (!empresa) {
             resultados.push({
               sucesso: false,
@@ -43619,7 +43670,15 @@ async function gerarExcelDetalhadoBook(params) {
       mes,
       ano
     });
-    const { data: empresaData } = await supabase.from("empresas_clientes").select("nome_completo, tipo_contrato").eq("id", empresaId).single();
+    const [{ data: empresaNomeData }, { tipo_contrato: tipoContratoLegado }] = await Promise.all([
+      supabase.from("empresas").select("nome_completo").eq("id", empresaId).single(),
+      // Como antes: falha ao ler o contrato cai no padrão, sem derrubar o Book
+      buscarParametrosLegado(empresaId, "tipo_contrato").catch(() => ({}))
+    ]);
+    const empresaData = {
+      nome_completo: empresaNomeData?.nome_completo,
+      tipo_contrato: tipoContratoLegado
+    };
     const nomeCompleto = empresaData?.nome_completo || empresaNome;
     const tipoContratoEmpresa = tipoContrato || empresaData?.tipo_contrato || "horas";
     const { dataInicio, dataFim } = calcularPeriodo(mes, ano, diaInicioApuracao, diaFimApuracao);

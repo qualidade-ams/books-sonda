@@ -100,7 +100,7 @@ describe('booksService — snapshot de requerimentos faturados', () => {
   });
 
   it('gerarBooksLote grava os requerimentos faturados no snapshot do book novo', async () => {
-    estado.respostas['empresas_clientes:single'] = {
+    estado.respostas['empresas:single'] = {
       data: { nome_completo: 'SAINT GOBAIN CANALIZACAO LTDA', nome_abreviado: 'SAINT GOBAIN' },
       error: null,
     };
@@ -128,7 +128,7 @@ describe('booksService — snapshot de requerimentos faturados', () => {
   });
 
   it('gerarBooksLote grava null quando a coleta não trouxe os faturados (aba cai na busca em tempo real)', async () => {
-    estado.respostas['empresas_clientes:single'] = {
+    estado.respostas['empresas:single'] = {
       data: { nome_completo: 'X', nome_abreviado: 'X' },
       error: null,
     };
@@ -150,7 +150,7 @@ describe('booksService — snapshot de requerimentos faturados', () => {
   });
 
   it('gerarBooksLote atualiza o snapshot ao regenerar um book existente', async () => {
-    estado.respostas['empresas_clientes:single'] = {
+    estado.respostas['empresas:single'] = {
       data: { nome_completo: 'X', nome_abreviado: 'X' },
       error: null,
     };

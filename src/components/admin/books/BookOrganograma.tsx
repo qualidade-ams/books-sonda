@@ -48,7 +48,7 @@ export default function BookOrganograma({ empresaId, produto, empresaNome }: Boo
 
         console.log(`📧 [BookOrganograma] Buscando email_gestor para empresa ID: ${empresaId}`);
         const { data: empresaData, error: empresaError } = await supabase
-          .from('empresas_clientes')
+          .from('empresas')
           .select('email_gestor')
           .eq('id', empresaId)
           .single();

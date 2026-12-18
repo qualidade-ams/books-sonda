@@ -60,7 +60,7 @@ const SET = { mes: 9, ano: 2026 };
 const LINHAS = [{ banco_id: 'b1', ordem: 1 }];
 
 function cenario(book: { id: string; status: string } | null) {
-  estado.respostas['empresas_clientes:single'] = {
+  estado.respostas['empresas:single'] = {
     data: { nome_completo: 'EMPRESA ALFA LTDA', nome_abreviado: 'EMPRESA ALFA' },
     error: null,
   };

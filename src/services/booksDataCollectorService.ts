@@ -17,6 +17,7 @@ import type {
 } from '@/types/books';
 import { MESES_LABELS, MESES_ABREVIADOS } from '@/types/books';
 import type { Requerimento } from '@/types/requerimentos';
+import { buscarParametrosLegado } from './empresaParametrosLegado';
 import {
   buscarRequerimentosFaturadosParaBook,
   contratoEmTickets,
@@ -75,20 +76,35 @@ class BooksDataCollectorService {
     console.log('🚀 INICIANDO COLETA DE DADOS DO BOOK:', { empresaId, mes, ano });
 
     try {
-      // Buscar informações da empresa
-      const { data: empresa, error: empresaError } = await supabase
-        .from('empresas_clientes')
-        .select(
-          'nome_completo, nome_abreviado, meta_sla_percentual, tipo_contrato, quantidade_minima_chamados_sla, baseline_horas_mensal, baseline_tickets_mensal, dia_inicio_apuracao, dia_fim_apuracao'
-        )
-        .eq('id', empresaId)
-        .single();
+      // Buscar informações da empresa (Fase 7, C4b): identidade e SLA de `empresas`;
+      // contrato, baseline e apuração do banco antigo do cadastro antigo (P1)
+      const [{ data: identidade, error: empresaError }, parametrosLegado] = await Promise.all([
+        supabase
+          .from('empresas')
+          .select(
+            'nome_completo, nome_abreviado, meta_sla_percentual, quantidade_minima_chamados_sla'
+          )
+          .eq('id', empresaId)
+          .single(),
+        buscarParametrosLegado(
+          empresaId,
+          'tipo_contrato, baseline_horas_mensal, baseline_tickets_mensal, dia_inicio_apuracao, dia_fim_apuracao'
+        ),
+      ]);
 
       if (empresaError) {
-        console.error('❌ Erro ao buscar empresa:', empresaError);
+        console.error('❌ Erro ao buscar empresa:', empresaError.message);
         throw empresaError;
       }
 
+      const legado = parametrosLegado as {
+        tipo_contrato?: string | null;
+        baseline_horas_mensal?: unknown;
+        baseline_tickets_mensal?: number | null;
+        dia_inicio_apuracao?: number | null;
+        dia_fim_apuracao?: number | null;
+      };
+      const empresa = identidade ? { ...identidade, ...legado } : null;
       if (!empresa) {
         console.error('❌ Empresa não encontrada:', empresaId);
         throw new Error('Empresa não encontrada');
@@ -2549,12 +2565,13 @@ class BooksDataCollectorService {
         }
       }
 
-      // Buscar nome da empresa para exibir
-      const { data: empresaData } = await supabase
-        .from('empresas_clientes')
-        .select('nome_abreviado, tipo_contrato')
-        .eq('id', empresaId)
-        .single();
+      // Nome da empresa de `empresas`; tipo de contrato do banco antigo (Fase 7, P1)
+      const [{ data: empresaNome }, { tipo_contrato }] = await Promise.all([
+        supabase.from('empresas').select('nome_abreviado').eq('id', empresaId).single(),
+        // Como antes: falha ao ler o contrato cai no padrão, sem derrubar o Book
+        buscarParametrosLegado(empresaId, 'tipo_contrato').catch(() => ({}) as Record<string, any>),
+      ]);
+      const empresaData = { nome_abreviado: empresaNome?.nome_abreviado, tipo_contrato };
 
       const nomeCliente = empresaData?.nome_abreviado || '--';
       const emTickets = contratoEmTickets(empresaData?.tipo_contrato);
@@ -2664,7 +2681,7 @@ class BooksDataCollectorService {
     try {
       // 1. Buscar nome completo da empresa
       const { data: empresaData, error: empresaError } = await supabase
-        .from('empresas_clientes')
+        .from('empresas')
         .select('nome_completo')
         .eq('id', empresaId)
         .single();

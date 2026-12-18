@@ -74,7 +74,7 @@ describe('booksService.listarEmpresasBook', () => {
 
     const empresas = await booksService.listarEmpresasBook();
 
-    expect(supabase.from).toHaveBeenCalledWith('empresas_clientes');
+    expect(supabase.from).toHaveBeenCalledWith('empresas');
     expect(chamadas).toContainEqual(['eq', ['status', 'ativo']]);
     expect(chamadas).toContainEqual(['eq', ['tem_ams', true]]);
     expect(chamadas).toContainEqual(['eq', ['tipo_book', 'qualidade']]);

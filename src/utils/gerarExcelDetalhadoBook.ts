@@ -15,6 +15,7 @@
 
 import * as XLSX from 'xlsx-js-style';
 import { supabase } from '@/integrations/supabase/client';
+import { buscarParametrosLegado } from '@/services/empresaParametrosLegado';
 import { geracaoBookLiberada } from '@/services/geracaoBookLiberada';
 import { bookConsumoBancosService } from '@/services/bookConsumoBancosService';
 
@@ -1191,12 +1192,16 @@ export async function gerarExcelDetalhadoBook(
       ano,
     });
 
-    // Buscar nome completo e tipo de contrato da empresa
-    const { data: empresaData } = await supabase
-      .from('empresas_clientes')
-      .select('nome_completo, tipo_contrato')
-      .eq('id', empresaId)
-      .single();
+    // Nome completo de `empresas`; tipo de contrato do banco antigo (Fase 7, P1)
+    const [{ data: empresaNomeData }, { tipo_contrato: tipoContratoLegado }] = await Promise.all([
+      supabase.from('empresas').select('nome_completo').eq('id', empresaId).single(),
+      // Como antes: falha ao ler o contrato cai no padrão, sem derrubar o Book
+      buscarParametrosLegado(empresaId, 'tipo_contrato').catch(() => ({}) as Record<string, any>),
+    ]);
+    const empresaData = {
+      nome_completo: empresaNomeData?.nome_completo,
+      tipo_contrato: tipoContratoLegado,
+    };
 
     const nomeCompleto = empresaData?.nome_completo || empresaNome;
     const tipoContratoEmpresa = tipoContrato || empresaData?.tipo_contrato || 'horas';

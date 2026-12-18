@@ -2497,6 +2497,13 @@ export type Database = {
             referencedRelation: "empresas_clientes"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "book_generation_queue_empresa_id_empresas_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
         ]
       }
       books: {
@@ -2584,6 +2591,13 @@ export type Database = {
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas_clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "books_empresa_id_empresas_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
             referencedColumns: ["id"]
           },
         ]

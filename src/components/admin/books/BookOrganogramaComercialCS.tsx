@@ -35,7 +35,7 @@ export default function BookOrganogramaComercialCS({
 
         // Buscar emails da empresa
         const { data: empresaData, error: empresaError } = await supabase
-          .from('empresas_clientes')
+          .from('empresas')
           .select('email_gestor, email_comercial, email_tm')
           .eq('id', empresaId)
           .single();

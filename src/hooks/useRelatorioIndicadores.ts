@@ -34,7 +34,7 @@ async function fetchIndicadoresDosBooks(mes: number, ano: number): Promise<Indic
       dados_sla,
       dados_backlog,
       dados_pesquisa,
-      empresas_clientes (
+      empresas_clientes:empresas (
         nome_completo,
         nome_abreviado
       )
