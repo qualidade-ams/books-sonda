@@ -1,9 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
-import type { 
-  PermissionAuditLog, 
-  AuditLogWithUser, 
-  AuditLogFilters, 
-  AuditLogSummary 
+import type {
+  PermissionAuditLog,
+  AuditLogWithUser,
+  AuditLogFilters,
+  AuditLogSummary,
 } from '@/types/audit';
 
 export class AuditService {
@@ -32,7 +32,7 @@ export class AuditService {
         old_values: (entrada.old_values ?? null) as any,
         new_values: (entrada.new_values ?? null) as any,
         changed_by: entrada.changed_by,
-        changed_at: new Date().toISOString()
+        changed_at: new Date().toISOString(),
       });
 
       if (error) {
@@ -70,23 +70,23 @@ export class AuditService {
     if (filters.table_name) {
       query = query.eq('table_name', filters.table_name);
     }
-    
+
     if (filters.action) {
       query = query.eq('action', filters.action);
     }
-    
+
     if (filters.changed_by) {
       query = query.eq('changed_by', filters.changed_by);
     }
-    
+
     if (filters.record_id) {
       query = query.eq('record_id', filters.record_id);
     }
-    
+
     if (filters.date_from) {
       query = query.gte('changed_at', filters.date_from);
     }
-    
+
     if (filters.date_to) {
       query = query.lte('changed_at', filters.date_to);
     }
@@ -103,10 +103,10 @@ export class AuditService {
     }
 
     // Get unique user IDs to fetch user information
-    const userIds = [...new Set((data || []).map(log => log.changed_by).filter(Boolean))];
-    
+    const userIds = [...new Set((data || []).map((log) => log.changed_by).filter(Boolean))];
+
     // Fetch user information if we have user IDs
-    let usersMap: Record<string, any> = {};
+    const usersMap: Record<string, any> = {};
     if (userIds.length > 0) {
       try {
         // Try to get from profiles table first
@@ -116,20 +116,20 @@ export class AuditService {
           .in('id', userIds);
 
         if (profiles && profiles.length > 0) {
-          profiles.forEach(profile => {
+          profiles.forEach((profile) => {
             usersMap[profile.id] = {
               email: profile.email,
-              full_name: profile.full_name
+              full_name: profile.full_name,
             };
           });
         } else {
           // Se não há profiles, não tenta buscar auth.users (requer permissões admin)
           console.warn('⚠️ Profiles não encontrados para alguns usuários. Usando dados limitados.');
-          userIds.forEach(userId => {
+          userIds.forEach((userId) => {
             if (!usersMap[userId]) {
               usersMap[userId] = {
                 email: null,
-                full_name: null
+                full_name: null,
               };
             }
           });
@@ -140,19 +140,19 @@ export class AuditService {
     }
 
     // Transform data to include user information
-    const transformedData: AuditLogWithUser[] = (data || []).map(log => {
+    const transformedData: AuditLogWithUser[] = (data || []).map((log) => {
       const user = usersMap[log.changed_by];
       return {
         ...log,
         action: log.action as 'INSERT' | 'UPDATE' | 'DELETE',
         user_name: user?.full_name || user?.email?.split('@')[0] || 'Sistema',
-        user_email: user?.email
+        user_email: user?.email,
       };
     });
 
     return {
       data: transformedData,
-      count: count || 0
+      count: count || 0,
     };
   }
 
@@ -190,12 +190,12 @@ export class AuditService {
 
     // Process statistics
     const changesByTable: Record<string, number> = {};
-    tableStats?.forEach(stat => {
+    tableStats?.forEach((stat) => {
       changesByTable[stat.table_name] = (changesByTable[stat.table_name] || 0) + 1;
     });
 
     const changesByAction: Record<string, number> = {};
-    actionStats?.forEach(stat => {
+    actionStats?.forEach((stat) => {
       changesByAction[stat.action] = (changesByAction[stat.action] || 0) + 1;
     });
 
@@ -203,24 +203,25 @@ export class AuditService {
       total_changes: totalChanges || 0,
       changes_by_table: changesByTable,
       changes_by_action: changesByAction,
-      recent_changes: (recentChanges || []).map(change => ({
+      recent_changes: (recentChanges || []).map((change) => ({
         ...change,
-        action: change.action as 'INSERT' | 'UPDATE' | 'DELETE'
-      }))
+        action: change.action as 'INSERT' | 'UPDATE' | 'DELETE',
+      })),
     };
   }
 
   /**
    * Get audit logs for a specific record
    */
-  async getRecordAuditHistory(
-    tableName: string, 
-    recordId: string
-  ): Promise<AuditLogWithUser[]> {
-    const { data } = await this.getAuditLogs({
-      table_name: tableName,
-      record_id: recordId
-    }, 1, 100);
+  async getRecordAuditHistory(tableName: string, recordId: string): Promise<AuditLogWithUser[]> {
+    const { data } = await this.getAuditLogs(
+      {
+        table_name: tableName,
+        record_id: recordId,
+      },
+      1,
+      100
+    );
 
     return data;
   }
@@ -228,17 +229,18 @@ export class AuditService {
   /**
    * Get user activity logs
    */
-  async getUserActivity(
-    userId: string,
-    days = 30
-  ): Promise<AuditLogWithUser[]> {
+  async getUserActivity(userId: string, days = 30): Promise<AuditLogWithUser[]> {
     const dateFrom = new Date();
     dateFrom.setDate(dateFrom.getDate() - days);
 
-    const { data } = await this.getAuditLogs({
-      changed_by: userId,
-      date_from: dateFrom.toISOString()
-    }, 1, 100);
+    const { data } = await this.getAuditLogs(
+      {
+        changed_by: userId,
+        date_from: dateFrom.toISOString(),
+      },
+      1,
+      100
+    );
 
     return data;
   }
@@ -250,15 +252,15 @@ export class AuditService {
     if (log.action === 'INSERT') {
       return await this.formatInsertDetails(log);
     }
-    
+
     if (log.action === 'DELETE') {
       return await this.formatDeleteDetails(log);
     }
-    
+
     if (log.action === 'UPDATE' && log.old_values && log.new_values) {
       return await this.formatUpdateDetails(log);
     }
-    
+
     return 'Alteração desconhecida';
   }
 
@@ -274,27 +276,33 @@ export class AuditService {
         const groupName = this.getValueFromJson(values, 'name') || 'Sem nome';
         const groupDesc = this.getValueFromJson(values, 'description') || 'Sem descrição';
         return `Grupo criado: "${groupName}" - ${groupDesc}`;
-      
+
       case 'screen_permissions':
         const screenKey = this.getValueFromJson(values, 'screen_key');
         const permissionLevel = this.getValueFromJson(values, 'permission_level');
         const permGroupId = this.getValueFromJson(values, 'group_id');
-        
+
         if (screenKey) {
           const screenName = this.getScreenDisplayName(screenKey);
           const levelText = this.formatPermissionLevel(permissionLevel);
-          const permGroupName = permGroupId ? await this.getGroupNameById(permGroupId) : 'Grupo desconhecido';
+          const permGroupName = permGroupId
+            ? await this.getGroupNameById(permGroupId)
+            : 'Grupo desconhecido';
           return `Permissão criada para tela: "${screenName}" - Nível: ${levelText} - Grupo: ${permGroupName}`;
         }
         return 'Permissão de tela criada';
-      
+
       case 'user_group_assignments':
         const assignUserId = this.getValueFromJson(values, 'user_id');
         const assignGroupId = this.getValueFromJson(values, 'group_id');
-        
-        const assignUserName = assignUserId ? await this.getUserNameById(assignUserId) : 'Usuário desconhecido';
-        const assignGroupName = assignGroupId ? await this.getGroupNameById(assignGroupId) : 'Grupo desconhecido';
-        
+
+        const assignUserName = assignUserId
+          ? await this.getUserNameById(assignUserId)
+          : 'Usuário desconhecido';
+        const assignGroupName = assignGroupId
+          ? await this.getGroupNameById(assignGroupId)
+          : 'Grupo desconhecido';
+
         return `Usuário ${assignUserName} atribuído ao grupo ${assignGroupName}`;
 
       // Novos usuários (profiles)
@@ -305,11 +313,14 @@ export class AuditService {
 
       // Empresas clientes
       case 'empresas_clientes':
-        const empresaNome = this.getValueFromJson(values, 'nome_completo') || 
-                           this.getValueFromJson(values, 'nome_abreviado') || 'Sem nome';
+        const empresaNome =
+          this.getValueFromJson(values, 'nome_completo') ||
+          this.getValueFromJson(values, 'nome_abreviado') ||
+          'Sem nome';
         const empresaAbrev = this.getValueFromJson(values, 'nome_abreviado');
         const empresaStatus = this.getValueFromJson(values, 'status') || 'Sem status';
-        const empresaInfo = empresaAbrev && empresaAbrev !== empresaNome ? ` (${empresaAbrev})` : '';
+        const empresaInfo =
+          empresaAbrev && empresaAbrev !== empresaNome ? ` (${empresaAbrev})` : '';
         return `Empresa criada: "${empresaNome}"${empresaInfo} - Status: ${this.formatStatus(empresaStatus)}`;
 
       // Clientes (colaboradores)
@@ -317,14 +328,18 @@ export class AuditService {
         const clienteNome = this.getValueFromJson(values, 'nome_completo') || 'Sem nome';
         const clienteEmail = this.getValueFromJson(values, 'email') || 'Sem email';
         const clienteEmpresa = this.getValueFromJson(values, 'empresa_id');
-        const empresaClienteNome = clienteEmpresa ? await this.getEmpresaNameById(clienteEmpresa) : 'Empresa não informada';
+        const empresaClienteNome = clienteEmpresa
+          ? await this.getEmpresaNameById(clienteEmpresa)
+          : 'Empresa não informada';
         return `Cliente criado: "${clienteNome}" (${clienteEmail}) - Empresa: ${empresaClienteNome}`;
 
       // Grupos responsáveis
       case 'grupos_responsaveis':
         const grupoRespNome = this.getValueFromJson(values, 'nome') || 'Sem nome';
         const grupoRespDesc = this.getValueFromJson(values, 'descricao') || '';
-        return grupoRespDesc ? `Grupo responsável criado: "${grupoRespNome}" - ${grupoRespDesc}` : `Grupo responsável criado: "${grupoRespNome}"`;
+        return grupoRespDesc
+          ? `Grupo responsável criado: "${grupoRespNome}" - ${grupoRespDesc}`
+          : `Grupo responsável criado: "${grupoRespNome}"`;
 
       // Templates de email
       case 'email_templates':
@@ -338,7 +353,9 @@ export class AuditService {
         const dispEmpresa = this.getValueFromJson(values, 'empresa_id');
         const dispTipo = this.getValueFromJson(values, 'tipo_disparo') || 'padrão';
         const dispStatus = this.getValueFromJson(values, 'status') || 'enviado';
-        const empresaDispNome = dispEmpresa ? await this.getEmpresaNameById(dispEmpresa) : 'Empresa não informada';
+        const empresaDispNome = dispEmpresa
+          ? await this.getEmpresaNameById(dispEmpresa)
+          : 'Empresa não informada';
         return `Disparo ${this.formatTipoDisparo(dispTipo)} executado para empresa: "${empresaDispNome}" - Status: ${this.formatStatusDisparo(dispStatus)}`;
 
       // Requerimentos
@@ -352,29 +369,32 @@ export class AuditService {
           clienteReqNome = nomeCliente || '(não identificado)';
         }
         return `Requerimento criado: Chamado ${reqChamado} - Cliente: ${clienteReqNome} - Tipo: ${this.formatTipoCobranca(reqTipoCobranca)}`;
-      
+
       // Taxas de Clientes
       case 'taxas_clientes':
         const taxaClienteId = this.getValueFromJson(values, 'cliente_id');
         const taxaTipoProduto = this.getValueFromJson(values, 'tipo_produto') || 'Não especificado';
         const taxaVigenciaInicio = this.getValueFromJson(values, 'vigencia_inicio');
         const taxaVigenciaFim = this.getValueFromJson(values, 'vigencia_fim');
-        const taxaClienteNome = taxaClienteId ? await this.getEmpresaNameById(taxaClienteId) : 'Cliente não identificado';
-        const vigenciaTexto = taxaVigenciaFim 
+        const taxaClienteNome = taxaClienteId
+          ? await this.getEmpresaNameById(taxaClienteId)
+          : 'Cliente não identificado';
+        const vigenciaTexto = taxaVigenciaFim
           ? `${this.formatDate(taxaVigenciaInicio)} a ${this.formatDate(taxaVigenciaFim)}`
           : `a partir de ${this.formatDate(taxaVigenciaInicio)}`;
         return `Taxa criada para cliente "${taxaClienteNome}" - Produto: ${this.formatTipoProduto(taxaTipoProduto)} - Vigência: ${vigenciaTexto}`;
-      
+
       // Taxas Padrão
       case 'taxas_padrao':
-        const taxaPadraoTipoProduto = this.getValueFromJson(values, 'tipo_produto') || 'Não especificado';
+        const taxaPadraoTipoProduto =
+          this.getValueFromJson(values, 'tipo_produto') || 'Não especificado';
         const taxaPadraoVigenciaInicio = this.getValueFromJson(values, 'vigencia_inicio');
         const taxaPadraoVigenciaFim = this.getValueFromJson(values, 'vigencia_fim');
-        const vigenciaPadraoTexto = taxaPadraoVigenciaFim 
+        const vigenciaPadraoTexto = taxaPadraoVigenciaFim
           ? `${this.formatDate(taxaPadraoVigenciaInicio)} a ${this.formatDate(taxaPadraoVigenciaFim)}`
           : `a partir de ${this.formatDate(taxaPadraoVigenciaInicio)}`;
         return `Taxa padrão criada para produto ${this.formatTipoProduto(taxaPadraoTipoProduto)} - Vigência: ${vigenciaPadraoTexto}`;
-      
+
       // Valores de Taxas
       case 'valores_taxas_funcoes':
         const valorFuncao = this.getValueFromJson(values, 'funcao') || 'Função não especificada';
@@ -383,7 +403,7 @@ export class AuditService {
         const valorTaxaId = this.getValueFromJson(values, 'taxa_id');
         const tipoHoraTexto = valorTipoHora === 'remota' ? 'Remota' : 'Local';
         return `Valor ${tipoHoraTexto} adicionado para função "${valorFuncao}": R$ ${this.formatarMoeda(parseFloat(valorBase || '0'))}`;
-      
+
       default:
         return `Registro criado - ${this.getRecordIdentifier(values)}`;
     }
@@ -401,27 +421,33 @@ export class AuditService {
         const groupName = this.getValueFromJson(values, 'name') || 'Nome não disponível';
         const groupDesc = this.getValueFromJson(values, 'description') || 'Sem descrição';
         return `Grupo excluído: "${groupName}" - ${groupDesc}`;
-      
+
       case 'screen_permissions':
         const delScreenKey = this.getValueFromJson(values, 'screen_key');
         const delPermissionLevel = this.getValueFromJson(values, 'permission_level');
         const delGroupId = this.getValueFromJson(values, 'group_id');
-        
+
         if (delScreenKey) {
           const delScreenName = this.getScreenDisplayName(delScreenKey);
           const delLevelText = this.formatPermissionLevel(delPermissionLevel);
-          const delGroupName = delGroupId ? await this.getGroupNameById(delGroupId) : 'Grupo desconhecido';
+          const delGroupName = delGroupId
+            ? await this.getGroupNameById(delGroupId)
+            : 'Grupo desconhecido';
           return `Permissão excluída da tela: "${delScreenName}" - Nível: ${delLevelText} - Grupo: ${delGroupName}`;
         }
         return 'Permissão de tela excluída';
-      
+
       case 'user_group_assignments':
         const delUserId = this.getValueFromJson(values, 'user_id');
         const delGroupId2 = this.getValueFromJson(values, 'group_id');
-        
-        const delUserName = delUserId ? await this.getUserNameById(delUserId) : 'Usuário desconhecido';
-        const delGroupName2 = delGroupId2 ? await this.getGroupNameById(delGroupId2) : 'Grupo desconhecido';
-        
+
+        const delUserName = delUserId
+          ? await this.getUserNameById(delUserId)
+          : 'Usuário desconhecido';
+        const delGroupName2 = delGroupId2
+          ? await this.getGroupNameById(delGroupId2)
+          : 'Grupo desconhecido';
+
         return `Usuário ${delUserName} removido do grupo ${delGroupName2}`;
 
       // Usuários excluídos
@@ -432,12 +458,17 @@ export class AuditService {
 
       // Empresas excluídas
       case 'empresas_clientes':
-        const delEmpresaNome = this.getValueFromJson(values, 'nome_completo') || 
-                              this.getValueFromJson(values, 'nome_abreviado') || 'Sem nome';
+        const delEmpresaNome =
+          this.getValueFromJson(values, 'nome_completo') ||
+          this.getValueFromJson(values, 'nome_abreviado') ||
+          'Sem nome';
         const delEmpresaAbrev = this.getValueFromJson(values, 'nome_abreviado');
         const delEmpresaStatus = this.getValueFromJson(values, 'status');
-        const delEmpresaInfo = delEmpresaAbrev && delEmpresaAbrev !== delEmpresaNome ? ` (${delEmpresaAbrev})` : '';
-        const delStatusInfo = delEmpresaStatus ? ` - Status: ${this.formatStatus(delEmpresaStatus)}` : '';
+        const delEmpresaInfo =
+          delEmpresaAbrev && delEmpresaAbrev !== delEmpresaNome ? ` (${delEmpresaAbrev})` : '';
+        const delStatusInfo = delEmpresaStatus
+          ? ` - Status: ${this.formatStatus(delEmpresaStatus)}`
+          : '';
         return `Empresa excluída: "${delEmpresaNome}"${delEmpresaInfo}${delStatusInfo}`;
 
       // Clientes excluídos
@@ -445,14 +476,18 @@ export class AuditService {
         const delClienteNome = this.getValueFromJson(values, 'nome_completo') || 'Sem nome';
         const delClienteEmail = this.getValueFromJson(values, 'email') || 'Sem email';
         const delClienteEmpresa = this.getValueFromJson(values, 'empresa_id');
-        const delEmpresaClienteNome = delClienteEmpresa ? await this.getEmpresaNameById(delClienteEmpresa) : 'Empresa não informada';
+        const delEmpresaClienteNome = delClienteEmpresa
+          ? await this.getEmpresaNameById(delClienteEmpresa)
+          : 'Empresa não informada';
         return `Cliente excluído: "${delClienteNome}" (${delClienteEmail}) - Empresa: ${delEmpresaClienteNome}`;
 
       // Grupos responsáveis excluídos
       case 'grupos_responsaveis':
         const delGrupoRespNome = this.getValueFromJson(values, 'nome') || 'Sem nome';
         const delGrupoRespDesc = this.getValueFromJson(values, 'descricao') || '';
-        return delGrupoRespDesc ? `Grupo responsável excluído: "${delGrupoRespNome}" - ${delGrupoRespDesc}` : `Grupo responsável excluído: "${delGrupoRespNome}"`;
+        return delGrupoRespDesc
+          ? `Grupo responsável excluído: "${delGrupoRespNome}" - ${delGrupoRespDesc}`
+          : `Grupo responsável excluído: "${delGrupoRespNome}"`;
 
       // Templates excluídos
       case 'email_templates':
@@ -470,21 +505,25 @@ export class AuditService {
           delClienteReqNome = nomeDelCliente || '(não identificado)';
         }
         return `Requerimento excluído: Chamado ${delReqChamado} - Cliente: ${delClienteReqNome}`;
-      
+
       // Taxas de Clientes excluídas
       case 'taxas_clientes':
         const delTaxaClienteId = this.getValueFromJson(values, 'cliente_id');
-        const delTaxaTipoProduto = this.getValueFromJson(values, 'tipo_produto') || 'Não especificado';
+        const delTaxaTipoProduto =
+          this.getValueFromJson(values, 'tipo_produto') || 'Não especificado';
         const delTaxaVigenciaInicio = this.getValueFromJson(values, 'vigencia_inicio');
-        const delTaxaClienteNome = delTaxaClienteId ? await this.getEmpresaNameById(delTaxaClienteId) : 'Cliente não identificado';
+        const delTaxaClienteNome = delTaxaClienteId
+          ? await this.getEmpresaNameById(delTaxaClienteId)
+          : 'Cliente não identificado';
         return `Taxa excluída do cliente "${delTaxaClienteNome}" - Produto: ${this.formatTipoProduto(delTaxaTipoProduto)} - Vigência: ${this.formatDate(delTaxaVigenciaInicio)}`;
-      
+
       // Taxas Padrão excluídas
       case 'taxas_padrao':
-        const delTaxaPadraoTipoProduto = this.getValueFromJson(values, 'tipo_produto') || 'Não especificado';
+        const delTaxaPadraoTipoProduto =
+          this.getValueFromJson(values, 'tipo_produto') || 'Não especificado';
         const delTaxaPadraoVigenciaInicio = this.getValueFromJson(values, 'vigencia_inicio');
         return `Taxa padrão excluída do produto ${this.formatTipoProduto(delTaxaPadraoTipoProduto)} - Vigência: ${this.formatDate(delTaxaPadraoVigenciaInicio)}`;
-      
+
       // Valores de Taxas excluídos
       case 'valores_taxas_funcoes':
         const delValorFuncao = this.getValueFromJson(values, 'funcao') || 'Função não especificada';
@@ -492,7 +531,7 @@ export class AuditService {
         const delValorBase = this.getValueFromJson(values, 'valor_base');
         const delTipoHoraTexto = delValorTipoHora === 'remota' ? 'Remota' : 'Local';
         return `Valor ${delTipoHoraTexto} removido da função "${delValorFuncao}": R$ ${this.formatarMoeda(parseFloat(delValorBase || '0'))}`;
-      
+
       default:
         return `Registro excluído - ${this.getRecordIdentifier(values)}`;
     }
@@ -504,13 +543,13 @@ export class AuditService {
   private async formatUpdateDetails(log: PermissionAuditLog): Promise<string> {
     const changes: string[] = [];
     const fieldLabels = this.getFieldLabels(log.table_name);
-    
+
     for (const key of Object.keys(log.new_values || {})) {
       if (key === 'updated_at' || key === 'updated_by') continue;
-      
+
       const oldValue = log.old_values?.[key];
       const newValue = log.new_values?.[key];
-      
+
       if (oldValue !== newValue) {
         const fieldLabel = fieldLabels[key] || key;
         const formattedOldValue = await this.formatFieldValue(key, oldValue, log.table_name);
@@ -532,137 +571,141 @@ export class AuditService {
    */
   private getFieldLabels(tableName: string): Record<string, string> {
     const labels: Record<string, Record<string, string>> = {
-      'user_groups': {
-        'name': 'Nome',
-        'description': 'Descrição',
-        'active': 'Ativo'
+      user_groups: {
+        name: 'Nome',
+        description: 'Descrição',
+        active: 'Ativo',
       },
-      'screen_permissions': {
-        'screen_name': 'Tela',
-        'action': 'Ação',
-        'allowed': 'Permitido',
-        'group_id': 'Grupo'
+      screen_permissions: {
+        screen_name: 'Tela',
+        action: 'Ação',
+        allowed: 'Permitido',
+        group_id: 'Grupo',
       },
-      'user_group_assignments': {
-        'user_id': 'Usuário',
-        'group_id': 'Grupo'
+      user_group_assignments: {
+        user_id: 'Usuário',
+        group_id: 'Grupo',
       },
-      'profiles': {
-        'full_name': 'Nome Completo',
-        'email': 'Email',
-        'active': 'Ativo'
+      profiles: {
+        full_name: 'Nome Completo',
+        email: 'Email',
+        active: 'Ativo',
       },
-      'empresas_clientes': {
-        'nome_completo': 'Nome Completo',
-        'nome_abreviado': 'Nome Abreviado',
-        'cnpj': 'CNPJ',
-        'status': 'Status',
-        'email_gestor': 'Email Gestor',
-        'produtos': 'Produtos',
-        'link_sharepoint': 'Link SharePoint',
-        'tem_ams': 'Tem AMS',
-        'tipo_book': 'Tipo de Book',
-        'book_personalizado': 'Book Personalizado',
-        'template_padrao': 'Template Padrão',
-        'vigencia_inicial': 'Vigência Inicial',
-        'vigencia_final': 'Vigência Final'
+      empresas_clientes: {
+        nome_completo: 'Nome Completo',
+        nome_abreviado: 'Nome Abreviado',
+        cnpj: 'CNPJ',
+        status: 'Status',
+        email_gestor: 'Email Gestor',
+        produtos: 'Produtos',
+        link_sharepoint: 'Link SharePoint',
+        tem_ams: 'Tem AMS',
+        tipo_book: 'Tipo de Book',
+        book_personalizado: 'Book Personalizado',
+        template_padrao: 'Template Padrão',
+        vigencia_inicial: 'Vigência Inicial',
+        vigencia_final: 'Vigência Final',
       },
-      'clientes': {
-        'nome_completo': 'Nome Completo',
-        'email': 'Email',
-        'funcao': 'Função',
-        'empresa_id': 'Empresa',
-        'status': 'Status',
-        'principal_contato': 'Contato Principal'
+      clientes: {
+        nome_completo: 'Nome Completo',
+        email: 'Email',
+        funcao: 'Função',
+        empresa_id: 'Empresa',
+        status: 'Status',
+        principal_contato: 'Contato Principal',
       },
-      'grupos_responsaveis': {
-        'nome': 'Nome',
-        'descricao': 'Descrição'
+      grupos_responsaveis: {
+        nome: 'Nome',
+        descricao: 'Descrição',
       },
-      'email_templates': {
-        'nome': 'Nome',
-        'assunto': 'Assunto',
-        'corpo': 'Corpo do Email',
-        'ativo': 'Ativo',
-        'tipo': 'Tipo'
+      email_templates: {
+        nome: 'Nome',
+        assunto: 'Assunto',
+        corpo: 'Corpo do Email',
+        ativo: 'Ativo',
+        tipo: 'Tipo',
       },
-      'historico_disparos': {
-        'empresa_id': 'Empresa',
-        'tipo_disparo': 'Tipo de Disparo',
-        'status': 'Status',
-        'data_disparo': 'Data do Disparo',
-        'anexo_id': 'Anexo',
-        'anexo_processado': 'Anexo Processado'
+      historico_disparos: {
+        empresa_id: 'Empresa',
+        tipo_disparo: 'Tipo de Disparo',
+        status: 'Status',
+        data_disparo: 'Data do Disparo',
+        anexo_id: 'Anexo',
+        anexo_processado: 'Anexo Processado',
       },
-      'requerimentos': {
-        'chamado': 'Chamado',
-        'cliente_id': 'Empresa Cliente',
-        'modulo': 'Módulo',
-        'linguagem': 'Linguagem',
-        'tipo_cobranca': 'Tipo de Cobrança',
-        'descricao': 'Descrição',
-        'horas_funcional': 'Horas Funcionais',
-        'horas_tecnico': 'Horas Técnicas',
-        'horas_total': 'Total de Horas',
-        'valor_total_geral': 'Valor Total Geral',
-        'valor_hora_tecnico': 'Valor/Hora Técnico',
-        'valor_hora_funcional': 'Valor/Hora Funcional',
-        'valor_total_tecnico': 'Valor Total Técnico',
-        'valor_total_funcional': 'Valor Total Funcional',
-        'data_aprovacao': 'Data de Aprovação',
-        'data_envio': 'Data de Envio',
-        'status': 'Status',
-        'enviado_faturamento': 'Enviado para Faturamento',
-        'data_envio_faturamento': 'Data de Envio para Faturamento',
-        'data_faturamento': 'Data de Faturamento',
-        'mes_cobranca': 'Período de Cobrança',
-        'quantidade_tickets': 'Quantidade de Tickets',
-        'observacao': 'Observação',
-        'autor_id': 'Autor',
-        'autor_nome': 'Autor'
+      requerimentos: {
+        chamado: 'Chamado',
+        cliente_id: 'Empresa Cliente',
+        modulo: 'Módulo',
+        linguagem: 'Linguagem',
+        tipo_cobranca: 'Tipo de Cobrança',
+        descricao: 'Descrição',
+        horas_funcional: 'Horas Funcionais',
+        horas_tecnico: 'Horas Técnicas',
+        horas_total: 'Total de Horas',
+        valor_total_geral: 'Valor Total Geral',
+        valor_hora_tecnico: 'Valor/Hora Técnico',
+        valor_hora_funcional: 'Valor/Hora Funcional',
+        valor_total_tecnico: 'Valor Total Técnico',
+        valor_total_funcional: 'Valor Total Funcional',
+        data_aprovacao: 'Data de Aprovação',
+        data_envio: 'Data de Envio',
+        status: 'Status',
+        enviado_faturamento: 'Enviado para Faturamento',
+        data_envio_faturamento: 'Data de Envio para Faturamento',
+        data_faturamento: 'Data de Faturamento',
+        mes_cobranca: 'Período de Cobrança',
+        quantidade_tickets: 'Quantidade de Tickets',
+        observacao: 'Observação',
+        autor_id: 'Autor',
+        autor_nome: 'Autor',
       },
-      'taxas_clientes': {
-        'cliente_id': 'Cliente',
-        'tipo_produto': 'Tipo de Produto',
-        'vigencia_inicio': 'Vigência Início',
-        'vigencia_fim': 'Vigência Fim',
-        'tipo_calculo_adicional': 'Tipo de Cálculo Adicional',
-        'valores_remota': 'Valores Hora Remota',
-        'valores_local': 'Valores Hora Local'
+      taxas_clientes: {
+        cliente_id: 'Cliente',
+        tipo_produto: 'Tipo de Produto',
+        vigencia_inicio: 'Vigência Início',
+        vigencia_fim: 'Vigência Fim',
+        tipo_calculo_adicional: 'Tipo de Cálculo Adicional',
+        valores_remota: 'Valores Hora Remota',
+        valores_local: 'Valores Hora Local',
       },
-      'taxas_padrao': {
-        'tipo_produto': 'Tipo de Produto',
-        'vigencia_inicio': 'Vigência Início',
-        'vigencia_fim': 'Vigência Fim',
-        'tipo_calculo_adicional': 'Tipo de Cálculo Adicional',
-        'valores_remota': 'Valores Hora Remota',
-        'valores_local': 'Valores Hora Local'
+      taxas_padrao: {
+        tipo_produto: 'Tipo de Produto',
+        vigencia_inicio: 'Vigência Início',
+        vigencia_fim: 'Vigência Fim',
+        tipo_calculo_adicional: 'Tipo de Cálculo Adicional',
+        valores_remota: 'Valores Hora Remota',
+        valores_local: 'Valores Hora Local',
       },
-      'valores_taxas_funcoes': {
-        'taxa_id': 'Taxa',
-        'funcao': 'Função',
-        'tipo_hora': 'Tipo de Hora',
-        'valor_base': 'Valor Base'
-      }
+      valores_taxas_funcoes: {
+        taxa_id: 'Taxa',
+        funcao: 'Função',
+        tipo_hora: 'Tipo de Hora',
+        valor_base: 'Valor Base',
+      },
     };
-    
+
     return labels[tableName] || {};
   }
 
   /**
    * Format field values for better display
    */
-  private async formatFieldValue(fieldName: string, value: any, tableName?: string): Promise<string> {
+  private async formatFieldValue(
+    fieldName: string,
+    value: any,
+    tableName?: string
+  ): Promise<string> {
     if (value === null || value === undefined) return '(vazio)';
     if (typeof value === 'boolean') return this.formatBoolean(value);
     if (typeof value === 'string' && value.trim() === '') return '(vazio)';
-    
+
     // Handle special field types that need name resolution
     if (fieldName === 'user_id' && typeof value === 'string') {
       const userName = await this.getUserNameById(value);
       return userName || 'Usuário não identificado';
     }
-    
+
     if (fieldName === 'group_id' && typeof value === 'string') {
       const groupName = await this.getGroupNameById(value);
       return groupName || 'Grupo não identificado';
@@ -682,11 +725,11 @@ export class AuditService {
         return clienteName || '(não identificado)';
       }
     }
-    
+
     if (fieldName === 'screen_key' && typeof value === 'string') {
       return this.getScreenDisplayName(value);
     }
-    
+
     if (fieldName === 'permission_level' && typeof value === 'string') {
       return this.formatPermissionLevel(value);
     }
@@ -716,16 +759,23 @@ export class AuditService {
     }
 
     // Format valores_remota and valores_local (JSON objects)
-    if ((fieldName === 'valores_remota' || fieldName === 'valores_local') && typeof value === 'object' && value !== null) {
+    if (
+      (fieldName === 'valores_remota' || fieldName === 'valores_local') &&
+      typeof value === 'object' &&
+      value !== null
+    ) {
       const valores = value as Record<string, number>;
       const partes: string[] = [];
-      
-      if (valores.funcional !== undefined) partes.push(`Funcional: R$ ${this.formatarMoeda(valores.funcional)}`);
-      if (valores.tecnico !== undefined) partes.push(`Técnico: R$ ${this.formatarMoeda(valores.tecnico)}`);
+
+      if (valores.funcional !== undefined)
+        partes.push(`Funcional: R$ ${this.formatarMoeda(valores.funcional)}`);
+      if (valores.tecnico !== undefined)
+        partes.push(`Técnico: R$ ${this.formatarMoeda(valores.tecnico)}`);
       if (valores.abap !== undefined) partes.push(`ABAP: R$ ${this.formatarMoeda(valores.abap)}`);
       if (valores.dba !== undefined) partes.push(`DBA: R$ ${this.formatarMoeda(valores.dba)}`);
-      if (valores.gestor !== undefined) partes.push(`Gestor: R$ ${this.formatarMoeda(valores.gestor)}`);
-      
+      if (valores.gestor !== undefined)
+        partes.push(`Gestor: R$ ${this.formatarMoeda(valores.gestor)}`);
+
       return partes.join(', ');
     }
 
@@ -736,7 +786,13 @@ export class AuditService {
       if (typeof value === 'string') {
         const lowerValue = value.toLowerCase();
         if (lowerValue === 'true' || lowerValue === 'sim' || lowerValue === 't') return 'Sim';
-        if (lowerValue === 'false' || lowerValue === 'nao' || lowerValue === 'não' || lowerValue === 'f') return 'Não';
+        if (
+          lowerValue === 'false' ||
+          lowerValue === 'nao' ||
+          lowerValue === 'não' ||
+          lowerValue === 'f'
+        )
+          return 'Não';
       }
       return String(value);
     }
@@ -744,12 +800,12 @@ export class AuditService {
     // Format status de requerimento
     if (fieldName === 'status' && tableName === 'requerimentos' && typeof value === 'string') {
       const statusMap: Record<string, string> = {
-        'lancado': 'Lançado',
-        'enviado': 'Enviado para Faturamento',
-        'faturado': 'Faturado',
-        'aprovado': 'Aprovado',
-        'reprovado': 'Reprovado',
-        'pendente': 'Pendente'
+        lancado: 'Lançado',
+        enviado: 'Enviado para Faturamento',
+        faturado: 'Faturado',
+        aprovado: 'Aprovado',
+        reprovado: 'Reprovado',
+        pendente: 'Pendente',
       };
       return statusMap[value] || value;
     }
@@ -762,7 +818,7 @@ export class AuditService {
 
     // Format arrays (like produtos)
     if (Array.isArray(value)) {
-      return value.map(v => this.formatProduto(v)).join(', ');
+      return value.map((v) => this.formatProduto(v)).join(', ');
     }
 
     // Format horas (hours)
@@ -782,7 +838,7 @@ export class AuditService {
     if (fieldName.includes('valor') && typeof value === 'number') {
       return new Intl.NumberFormat('pt-BR', {
         style: 'currency',
-        currency: 'BRL'
+        currency: 'BRL',
       }).format(value);
     }
 
@@ -792,7 +848,7 @@ export class AuditService {
       if (!isNaN(numValue)) {
         return new Intl.NumberFormat('pt-BR', {
           style: 'currency',
-          currency: 'BRL'
+          currency: 'BRL',
         }).format(numValue);
       }
     }
@@ -811,7 +867,7 @@ export class AuditService {
         return String(value);
       }
     }
-    
+
     return String(value);
   }
 
@@ -840,21 +896,24 @@ export class AuditService {
       case 'user_groups':
         const name = this.getValueFromJson(values, 'name');
         return name ? `Grupo "${name}"` : 'Grupo';
-      
+
       case 'screen_permissions':
         const screenKey = this.getValueFromJson(values, 'screen_key');
         const screenName = screenKey ? this.getScreenDisplayName(screenKey) : 'Tela desconhecida';
         return `Permissão da tela "${screenName}"`;
-      
+
       case 'user_group_assignments':
         return 'Atribuição de usuário';
 
       case 'profiles':
-        const userName = this.getValueFromJson(values, 'full_name') || this.getValueFromJson(values, 'email');
+        const userName =
+          this.getValueFromJson(values, 'full_name') || this.getValueFromJson(values, 'email');
         return userName ? `Usuário "${userName}"` : 'Usuário';
 
       case 'empresas_clientes':
-        const empresaNome = this.getValueFromJson(values, 'nome_completo') || this.getValueFromJson(values, 'nome_abreviado');
+        const empresaNome =
+          this.getValueFromJson(values, 'nome_completo') ||
+          this.getValueFromJson(values, 'nome_abreviado');
         return empresaNome ? `Empresa "${empresaNome}"` : 'Empresa';
 
       case 'clientes':
@@ -875,16 +934,18 @@ export class AuditService {
       case 'requerimentos':
         const chamado = this.getValueFromJson(values, 'chamado');
         return chamado ? `Requerimento "${chamado}"` : 'Requerimento';
-      
+
       case 'taxas_clientes':
         const taxaClienteId = this.getValueFromJson(values, 'cliente_id');
         const taxaClienteNome = taxaClienteId ? await this.getEmpresaNameById(taxaClienteId) : null;
         return taxaClienteNome ? `Taxa do cliente "${taxaClienteNome}"` : 'Taxa de cliente';
-      
+
       case 'taxas_padrao':
         const taxaPadraoTipo = this.getValueFromJson(values, 'tipo_produto');
-        return taxaPadraoTipo ? `Taxa padrão ${this.formatTipoProduto(taxaPadraoTipo)}` : 'Taxa padrão';
-      
+        return taxaPadraoTipo
+          ? `Taxa padrão ${this.formatTipoProduto(taxaPadraoTipo)}`
+          : 'Taxa padrão';
+
       default:
         return '';
     }
@@ -895,12 +956,12 @@ export class AuditService {
    */
   private getValueFromJson(json: any, key: string): string | null {
     if (!json || typeof json !== 'object') return null;
-    
+
     const value = json[key];
     if (value === null || value === undefined) return null;
     if (typeof value === 'string') return value;
     if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-    
+
     return null;
   }
 
@@ -1019,22 +1080,22 @@ export class AuditService {
    */
   private getScreenDisplayName(screenKey: string): string {
     const screenNames: Record<string, string> = {
-      'dashboard': 'Dashboard',
+      dashboard: 'Dashboard',
       'user-groups': 'Grupos de Usuários',
       'user-assignment': 'Atribuir Usuários',
       'email-config': 'Configuração de Email',
       'user-config': 'Configuração de Usuários',
       'audit-logs': 'Logs de Auditoria',
-      'empresas_clientes': 'Empresas Clientes',
-      'clientes': 'Cadastro de Clientes',
-      'grupos_responsaveis': 'Grupos Responsáveis',
-      'controle_disparos': 'Disparos',
-      'historico_books': 'Histórico de Books',
-      'monitoramento_vigencias': 'Monitoramento de Vigências',
-      'lancar_requerimentos': 'Lançar Requerimentos',
-      'faturar_requerimentos': 'Enviar Requerimentos'
+      empresas_clientes: 'Empresas Clientes',
+      clientes: 'Cadastro de Clientes',
+      grupos_responsaveis: 'Grupos Responsáveis',
+      controle_disparos: 'Disparos',
+      historico_books: 'Histórico de Books',
+      monitoramento_vigencias: 'Monitoramento de Vigências',
+      lancar_requerimentos: 'Lançar Requerimentos',
+      faturar_requerimentos: 'Enviar Requerimentos',
     };
-    
+
     return screenNames[screenKey] || screenKey;
   }
 
@@ -1043,11 +1104,11 @@ export class AuditService {
    */
   private formatPermissionLevel(level: string | null): string {
     const levels: Record<string, string> = {
-      'none': 'Nenhum',
-      'view': 'Visualizar',
-      'edit': 'Editar'
+      none: 'Nenhum',
+      view: 'Visualizar',
+      edit: 'Editar',
     };
-    
+
     return levels[level || ''] || level || 'Desconhecido';
   }
 
@@ -1056,11 +1117,11 @@ export class AuditService {
    */
   private formatStatus(status: string | null): string {
     const statuses: Record<string, string> = {
-      'ativo': 'Ativo',
-      'inativo': 'Inativo',
-      'suspenso': 'Suspenso'
+      ativo: 'Ativo',
+      inativo: 'Inativo',
+      suspenso: 'Suspenso',
     };
-    
+
     return statuses[status || ''] || status || 'Desconhecido';
   }
 
@@ -1069,11 +1130,11 @@ export class AuditService {
    */
   private formatProduto(produto: string | null): string {
     const produtos: Record<string, string> = {
-      'COMEX': 'Comércio Exterior',
-      'FISCAL': 'Fiscal',
-      'GALLERY': 'Gallery'
+      COMEX: 'Comércio Exterior',
+      FISCAL: 'Fiscal',
+      GALLERY: 'Gallery',
     };
-    
+
     return produtos[produto || ''] || produto || 'Desconhecido';
   }
 
@@ -1082,10 +1143,10 @@ export class AuditService {
    */
   private formatTipoDisparo(tipo: string | null): string {
     const tipos: Record<string, string> = {
-      'padrao': 'Padrão',
-      'personalizado': 'Personalizado'
+      padrao: 'Padrão',
+      personalizado: 'Personalizado',
     };
-    
+
     return tipos[tipo || ''] || tipo || 'Padrão';
   }
 
@@ -1094,12 +1155,12 @@ export class AuditService {
    */
   private formatStatusDisparo(status: string | null): string {
     const statuses: Record<string, string> = {
-      'enviado': 'Enviado',
-      'falha': 'Falha',
-      'pendente': 'Pendente',
-      'processando': 'Processando'
+      enviado: 'Enviado',
+      falha: 'Falha',
+      pendente: 'Pendente',
+      processando: 'Processando',
     };
-    
+
     return statuses[status || ''] || status || 'Desconhecido';
   }
 
@@ -1112,7 +1173,13 @@ export class AuditService {
     if (typeof value === 'string') {
       const lowerValue = value.toLowerCase();
       if (lowerValue === 'true' || lowerValue === 'sim' || lowerValue === 't') return 'Sim';
-      if (lowerValue === 'false' || lowerValue === 'nao' || lowerValue === 'não' || lowerValue === 'f') return 'Não';
+      if (
+        lowerValue === 'false' ||
+        lowerValue === 'nao' ||
+        lowerValue === 'não' ||
+        lowerValue === 'f'
+      )
+        return 'Não';
     }
     return String(value);
   }
@@ -1122,16 +1189,16 @@ export class AuditService {
    */
   private formatTipoCobranca(tipo: string | null): string {
     const tipos: Record<string, string> = {
-      'banco_horas': 'Banco de Horas',
-      'cobro_interno': 'Cobro Interno',
-      'contrato': 'Contrato',
-      'faturado': 'Faturado',
-      'hora_extra': 'Hora Extra',
-      'sobreaviso': 'Sobreaviso',
-      'reprovado': 'Reprovado',
-      'bolsao_enel': 'Bolsão Enel'
+      banco_horas: 'Banco de Horas',
+      cobro_interno: 'Cobro Interno',
+      contrato: 'Contrato',
+      faturado: 'Faturado',
+      hora_extra: 'Hora Extra',
+      sobreaviso: 'Sobreaviso',
+      reprovado: 'Reprovado',
+      bolsao_enel: 'Bolsão Enel',
     };
-    
+
     return tipos[tipo || ''] || tipo || 'Desconhecido';
   }
 
@@ -1164,7 +1231,7 @@ export class AuditService {
   private formatarMoeda(valor: number): string {
     return valor.toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2
+      maximumFractionDigits: 2,
     });
   }
 
@@ -1173,21 +1240,21 @@ export class AuditService {
    */
   getTableDisplayName(tableName: string): string {
     const tableNames: Record<string, string> = {
-      'user_groups': 'Grupos de Usuários',
-      'screen_permissions': 'Permissões de Tela',
-      'user_group_assignments': 'Atribuições de Usuários',
-      'profiles': 'Usuários do Sistema',
-      'empresas_clientes': 'Empresas Clientes',
-      'clientes': 'Cadastro de Clientes',
-      'grupos_responsaveis': 'Grupos Responsáveis',
-      'email_templates': 'Templates de Email',
-      'historico_disparos': 'Disparos de Books',
-      'requerimentos': 'Requerimentos',
-      'taxas_clientes': 'Taxas de Clientes',
-      'taxas_padrao': 'Taxas Padrão',
-      'valores_taxas_funcoes': 'Valores de Taxas'
+      user_groups: 'Grupos de Usuários',
+      screen_permissions: 'Permissões de Tela',
+      user_group_assignments: 'Atribuições de Usuários',
+      profiles: 'Usuários do Sistema',
+      empresas_clientes: 'Empresas Clientes',
+      clientes: 'Cadastro de Clientes',
+      grupos_responsaveis: 'Grupos Responsáveis',
+      email_templates: 'Templates de Email',
+      historico_disparos: 'Disparos de Books',
+      requerimentos: 'Requerimentos',
+      taxas_clientes: 'Taxas de Clientes',
+      taxas_padrao: 'Taxas Padrão',
+      valores_taxas_funcoes: 'Valores de Taxas',
     };
-    
+
     return tableNames[tableName] || tableName;
   }
 }

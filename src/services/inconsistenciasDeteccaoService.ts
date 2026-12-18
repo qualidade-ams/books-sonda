@@ -1,12 +1,12 @@
 /**
  * Serviço de Detecção e Persistência de Inconsistências
- * 
+ *
  * Este serviço é chamado após a sincronização com o SQL Server para:
  * 1. Detectar inconsistências nos dados sincronizados (apontamentos e tickets)
  * 2. Comparar com inconsistências já persistidas na tabela
  * 3. Inserir novas inconsistências detectadas
  * 4. Marcar como 'resolvida' as que não existem mais (analista corrigiu)
- * 
+ *
  * Substitui a detecção em tempo real que era feita no frontend.
  */
 
@@ -114,7 +114,10 @@ class InconsistenciasDeteccaoService {
   /**
    * Retorna nome abreviado da empresa ou o nome original
    */
-  private obterNomeAbreviado(nomeCompleto: string | null, mapa: Map<string, string>): string | null {
+  private obterNomeAbreviado(
+    nomeCompleto: string | null,
+    mapa: Map<string, string>
+  ): string | null {
     if (!nomeCompleto) return null;
     const abreviado = mapa.get(nomeCompleto.toUpperCase().trim());
     return abreviado || nomeCompleto;
@@ -122,11 +125,11 @@ class InconsistenciasDeteccaoService {
 
   /**
    * Gera chave única para uma inconsistência (evita duplicatas)
-   * 
+   *
    * Para tickets com tipos "por ticket" (ic_999999, sem_atualizacao), a chave NÃO inclui
    * a data, pois a inconsistência é UMA por ticket, independente da data de abertura.
    * Isso evita duplicatas quando data_abertura muda de null para um valor real entre syncs.
-   * 
+   *
    * Para apontamentos e tipos "por apontamento" (mes_diferente, tempo_excessivo), a chave
    * inclui a data normalizada (apenas YYYY-MM-DD) para diferenciar múltiplos apontamentos
    * do mesmo chamado em datas diferentes.
@@ -180,7 +183,7 @@ class InconsistenciasDeteccaoService {
       resolvidas: 0,
       mantidas: 0,
       total_detectadas: 0,
-      mensagens: []
+      mensagens: [],
     };
 
     try {
@@ -200,10 +203,13 @@ class InconsistenciasDeteccaoService {
       resultado.mensagens.push(`Apontamentos: ${apontamentos.length} inconsistências detectadas`);
 
       // Contagem por tipo em apontamentos
-      const tiposAp = apontamentos.reduce((acc, a) => {
-        acc[a.tipo_inconsistencia] = (acc[a.tipo_inconsistencia] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>);
+      const tiposAp = apontamentos.reduce(
+        (acc, a) => {
+          acc[a.tipo_inconsistencia] = (acc[a.tipo_inconsistencia] || 0) + 1;
+          return acc;
+        },
+        {} as Record<string, number>
+      );
       console.log(`   📋 Apontamentos: ${apontamentos.length} inconsistências`);
       if (apontamentos.length > 0) {
         Object.entries(tiposAp).forEach(([tipo, qtd]) => {
@@ -222,10 +228,13 @@ class InconsistenciasDeteccaoService {
       resultado.mensagens.push(`Tickets: ${tickets.length} inconsistências detectadas`);
 
       // Contagem por tipo em tickets
-      const tiposTk = tickets.reduce((acc, t) => {
-        acc[t.tipo_inconsistencia] = (acc[t.tipo_inconsistencia] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>);
+      const tiposTk = tickets.reduce(
+        (acc, t) => {
+          acc[t.tipo_inconsistencia] = (acc[t.tipo_inconsistencia] || 0) + 1;
+          return acc;
+        },
+        {} as Record<string, number>
+      );
       console.log(`   📋 Tickets: ${tickets.length} inconsistências`);
       if (tickets.length > 0) {
         Object.entries(tiposTk).forEach(([tipo, qtd]) => {
@@ -240,10 +249,11 @@ class InconsistenciasDeteccaoService {
       // 2. Buscar TODAS as inconsistências ativas existentes na tabela (com paginação)
       console.log('📊 [DETECCAO] Comparando com banco de dados...');
       const ativasExistentes = await this.buscarTodosPaginado<any>(
-        () => supabase
-          .from('inconsistencias_chamados' as any)
-          .select('id, chave_unica')
-          .eq('status', 'ativa'),
+        () =>
+          supabase
+            .from('inconsistencias_chamados' as any)
+            .select('id, chave_unica')
+            .eq('status', 'ativa'),
         'id'
       );
 
@@ -256,10 +266,11 @@ class InconsistenciasDeteccaoService {
 
       // 2.1 Buscar chaves de inconsistências arquivadas manualmente (NÃO devem ser reinseridas)
       const arquivadasManualmente = await this.buscarTodosPaginado<any>(
-        () => supabase
-          .from('inconsistencias_chamados' as any)
-          .select('chave_unica')
-          .eq('arquivado_manualmente', true),
+        () =>
+          supabase
+            .from('inconsistencias_chamados' as any)
+            .select('chave_unica')
+            .eq('arquivado_manualmente', true),
         'chave_unica'
       );
 
@@ -298,7 +309,7 @@ class InconsistenciasDeteccaoService {
             cod_resolucao: inc.cod_resolucao,
             chave_unica: inc.chave_unica,
             status: 'ativa',
-            data_deteccao: new Date().toISOString()
+            data_deteccao: new Date().toISOString(),
           });
         }
       }
@@ -319,17 +330,23 @@ class InconsistenciasDeteccaoService {
       if (candidatasResolvidas.length > 0) {
         const resolvidasValidadas = await this.validarResolucao(candidatasResolvidas);
         chavesResolvidas.push(...resolvidasValidadas);
-        
+
         const naoResolvidas = candidatasResolvidas.length - resolvidasValidadas.length;
         if (naoResolvidas > 0) {
-          console.log(`⚠️ [DETECCAO] ${naoResolvidas} inconsistências NÃO foram resolvidas (dados originais ainda inconsistentes)`);
-          resultado.mensagens.push(`${naoResolvidas} inconsistências mantidas (dados ainda inconsistentes)`);
+          console.log(
+            `⚠️ [DETECCAO] ${naoResolvidas} inconsistências NÃO foram resolvidas (dados originais ainda inconsistentes)`
+          );
+          resultado.mensagens.push(
+            `${naoResolvidas} inconsistências mantidas (dados ainda inconsistentes)`
+          );
         }
       }
 
       // 5. Inserir novas inconsistências (em lotes de 100)
       if (novasInconsistencias.length > 0) {
-        console.log(`📊 [DETECCAO] Persistindo ${novasInconsistencias.length} novas inconsistências...`);
+        console.log(
+          `📊 [DETECCAO] Persistindo ${novasInconsistencias.length} novas inconsistências...`
+        );
         // Deduplicar por chave_unica para evitar erro "ON CONFLICT DO UPDATE cannot affect row a second time"
         const mapaDeduplicado = new Map<string, any>();
         for (const item of novasInconsistencias) {
@@ -350,7 +367,9 @@ class InconsistenciasDeteccaoService {
           }
         }
         resultado.novas = inconsistenciasDeduplicadas.length;
-        console.log(`✅ [DETECCAO] ${inconsistenciasDeduplicadas.length} novas inconsistências inseridas (${novasInconsistencias.length - inconsistenciasDeduplicadas.length} duplicatas removidas)`);
+        console.log(
+          `✅ [DETECCAO] ${inconsistenciasDeduplicadas.length} novas inconsistências inseridas (${novasInconsistencias.length - inconsistenciasDeduplicadas.length} duplicatas removidas)`
+        );
       }
 
       // 6. Marcar resolvidas (em lotes de 100)
@@ -363,7 +382,7 @@ class InconsistenciasDeteccaoService {
             .from('inconsistencias_chamados' as any)
             .update({
               status: 'resolvida',
-              data_resolucao: new Date().toISOString()
+              data_resolucao: new Date().toISOString(),
             })
             .in('id', batch);
 
@@ -373,7 +392,9 @@ class InconsistenciasDeteccaoService {
           }
         }
         resultado.resolvidas = chavesResolvidas.length;
-        console.log(`✅ [DETECCAO] ${chavesResolvidas.length} inconsistências marcadas como resolvidas`);
+        console.log(
+          `✅ [DETECCAO] ${chavesResolvidas.length} inconsistências marcadas como resolvidas`
+        );
       }
 
       // 7. Calcular mantidas
@@ -401,10 +422,11 @@ class InconsistenciasDeteccaoService {
       console.log('✅ [DETECCAO] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       console.log('');
       return resultado;
-
     } catch (error) {
       console.error('❌ [DETECCAO] Erro na detecção:', error);
-      resultado.mensagens.push(`Erro: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
+      resultado.mensagens.push(
+        `Erro: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
+      );
       return resultado;
     }
   }
@@ -423,10 +445,13 @@ class InconsistenciasDeteccaoService {
 
       // Buscar TODOS os registros com paginação
       const data = await this.buscarTodosPaginado<any>(
-        () => supabase
-          .from('apontamentos_aranda' as any)
-          .select('id, nro_chamado, nro_tarefa, tipo_chamado, data_abertura, data_atividade, data_sistema, tempo_gasto_horas, tempo_gasto_minutos, org_us_final, analista_tarefa, item_configuracao, cod_resolucao')
-          .gte('data_atividade', dataInicio),
+        () =>
+          supabase
+            .from('apontamentos_aranda' as any)
+            .select(
+              'id, nro_chamado, nro_tarefa, tipo_chamado, data_abertura, data_atividade, data_sistema, tempo_gasto_horas, tempo_gasto_minutos, org_us_final, analista_tarefa, item_configuracao, cod_resolucao'
+            )
+            .gte('data_atividade', dataInicio),
         'id'
       );
 
@@ -467,15 +492,22 @@ class InconsistenciasDeteccaoService {
             data_abertura: apt.data_abertura || null,
             data_atividade: apt.data_atividade,
             data_sistema: apt.data_sistema,
-            tempo_gasto_horas: apt.tempo_gasto_minutos != null
-              ? `${String(Math.floor(apt.tempo_gasto_minutos / 60)).padStart(2, '0')}:${String(apt.tempo_gasto_minutos % 60).padStart(2, '0')}`
-              : apt.tempo_gasto_horas,
+            tempo_gasto_horas:
+              apt.tempo_gasto_minutos != null
+                ? `${String(Math.floor(apt.tempo_gasto_minutos / 60)).padStart(2, '0')}:${String(apt.tempo_gasto_minutos % 60).padStart(2, '0')}`
+                : apt.tempo_gasto_horas,
             tempo_gasto_minutos: apt.tempo_gasto_minutos,
             empresa: empresaAbreviada,
             analista: apt.analista_tarefa,
             status_chamado: null, // Apontamentos não têm status próprio
             cod_resolucao: apt.cod_resolucao || null,
-            chave_unica: this.gerarChaveUnica('apontamentos', nroFormatado, tipo, apt.data_atividade, apt.nro_tarefa)
+            chave_unica: this.gerarChaveUnica(
+              'apontamentos',
+              nroFormatado,
+              tipo,
+              apt.data_atividade,
+              apt.nro_tarefa
+            ),
           });
         }
       }
@@ -503,12 +535,15 @@ class InconsistenciasDeteccaoService {
       // Excluir apenas tickets Cancelled e Closed (finalizados definitivamente).
       // Tickets "Resolved" são mantidos pois ainda podem ter IC 999999 pendente de correção.
       const data = await this.buscarTodosPaginado<any>(
-        () => supabase
-          .from('apontamentos_tickets_aranda' as any)
-          .select('id, nro_solicitacao, cod_tipo, data_abertura, organizacao, nome_responsavel, item_configuracao, nome_grupo, status, data_ultimo_comentario, cod_resolucao')
-          .gte('data_abertura', dataInicio)
-          .neq('nome_grupo', 'CA SDM')
-          .not('status', 'in', '("Cancelled","Closed")'),
+        () =>
+          supabase
+            .from('apontamentos_tickets_aranda' as any)
+            .select(
+              'id, nro_solicitacao, cod_tipo, data_abertura, organizacao, nome_responsavel, item_configuracao, nome_grupo, status, data_ultimo_comentario, cod_resolucao'
+            )
+            .gte('data_abertura', dataInicio)
+            .neq('nome_grupo', 'CA SDM')
+            .not('status', 'in', '("Cancelled","Closed")'),
         'id'
       );
 
@@ -579,7 +614,7 @@ class InconsistenciasDeteccaoService {
             analista: ticket.nome_responsavel || null,
             status_chamado: ticket.status || null,
             cod_resolucao: ticket.cod_resolucao || null,
-            chave_unica: this.gerarChaveUnica('tickets', nroFormatado, tipo, ticket.data_abertura)
+            chave_unica: this.gerarChaveUnica('tickets', nroFormatado, tipo, ticket.data_abertura),
           });
         }
       }
@@ -595,7 +630,9 @@ class InconsistenciasDeteccaoService {
    * Enriquece inconsistências de apontamentos com o status do ticket correspondente.
    * Apontamentos não possuem campo 'status' próprio, mas o ticket associado (por nro_chamado) sim.
    */
-  private async enriquecerStatusApontamentos(apontamentos: InconsistenciaDetectada[]): Promise<void> {
+  private async enriquecerStatusApontamentos(
+    apontamentos: InconsistenciaDetectada[]
+  ): Promise<void> {
     if (apontamentos.length === 0) return;
 
     try {
@@ -647,7 +684,9 @@ class InconsistenciasDeteccaoService {
         }
       }
 
-      console.log(`✅ [DETECCAO] ${enriched}/${apontamentos.length} apontamentos enriquecidos com status do ticket`);
+      console.log(
+        `✅ [DETECCAO] ${enriched}/${apontamentos.length} apontamentos enriquecidos com status do ticket`
+      );
     } catch (error) {
       console.error('❌ [DETECCAO] Erro ao enriquecer status de apontamentos:', error);
     }
@@ -710,19 +749,35 @@ class InconsistenciasDeteccaoService {
   ): Promise<void> {
     try {
       // Mapear chave_unica -> tempo_gasto e cod_resolucao dos dados detectados
-      const dadosPorChave = new Map<string, { tempo_gasto_horas: string | null; tempo_gasto_minutos: number | null; cod_resolucao: string | null }>();
+      const dadosPorChave = new Map<
+        string,
+        {
+          tempo_gasto_horas: string | null;
+          tempo_gasto_minutos: number | null;
+          cod_resolucao: string | null;
+        }
+      >();
       for (const inc of inconsistenciasDetectadas) {
-        if (inc.tempo_gasto_minutos != null || inc.tempo_gasto_horas != null || inc.cod_resolucao != null) {
+        if (
+          inc.tempo_gasto_minutos != null ||
+          inc.tempo_gasto_horas != null ||
+          inc.cod_resolucao != null
+        ) {
           dadosPorChave.set(inc.chave_unica, {
             tempo_gasto_horas: inc.tempo_gasto_horas,
             tempo_gasto_minutos: inc.tempo_gasto_minutos,
-            cod_resolucao: inc.cod_resolucao
+            cod_resolucao: inc.cod_resolucao,
           });
         }
       }
 
       // Atualizar apenas as que têm chave no ativasMap (existiam antes)
-      const updates: { id: string; tempo_gasto_horas: string | null; tempo_gasto_minutos: number | null; cod_resolucao: string | null }[] = [];
+      const updates: {
+        id: string;
+        tempo_gasto_horas: string | null;
+        tempo_gasto_minutos: number | null;
+        cod_resolucao: string | null;
+      }[] = [];
       for (const [chave, id] of ativasMap.entries()) {
         const dados = dadosPorChave.get(chave);
         if (dados) {
@@ -742,7 +797,7 @@ class InconsistenciasDeteccaoService {
             .update({
               tempo_gasto_horas: item.tempo_gasto_horas,
               tempo_gasto_minutos: item.tempo_gasto_minutos,
-              cod_resolucao: item.cod_resolucao
+              cod_resolucao: item.cod_resolucao,
             })
             .eq('id', item.id);
         }
@@ -757,7 +812,7 @@ class InconsistenciasDeteccaoService {
   /**
    * Valida se as inconsistências realmente foram resolvidas verificando os dados originais.
    * Retorna apenas os IDs das inconsistências que realmente foram corrigidas.
-   * 
+   *
    * Para cada tipo de inconsistência, verifica no registro original se a condição
    * que gerou a inconsistência ainda existe:
    * - mes_diferente: verifica se data_atividade e data_sistema agora estão no mesmo mês
@@ -777,7 +832,9 @@ class InconsistenciasDeteccaoService {
         const batch = idsCandidata.slice(i, i + batchSize);
         const { data, error } = await supabase
           .from('inconsistencias_chamados' as any)
-          .select('id, origem, nro_chamado, nro_tarefa, tipo_inconsistencia, data_atividade, data_sistema, tempo_gasto_horas, item_configuracao, chave_unica')
+          .select(
+            'id, origem, nro_chamado, nro_tarefa, tipo_inconsistencia, data_atividade, data_sistema, tempo_gasto_horas, item_configuracao, chave_unica'
+          )
           .in('id', batch);
 
         if (error) {
@@ -793,7 +850,9 @@ class InconsistenciasDeteccaoService {
         if (resolvida) {
           idsConfirmados.push(candidata.id);
         } else {
-          console.log(`⚠️ [DETECCAO] Inconsistência ${candidata.nro_chamado} (${candidata.tipo_inconsistencia}) NÃO resolvida - dados originais ainda inconsistentes`);
+          console.log(
+            `⚠️ [DETECCAO] Inconsistência ${candidata.nro_chamado} (${candidata.tipo_inconsistencia}) NÃO resolvida - dados originais ainda inconsistentes`
+          );
         }
       }
     } catch (error) {
@@ -837,7 +896,9 @@ class InconsistenciasDeteccaoService {
 
             if (!errChamado && chamadoExiste && chamadoExiste.length > 0) {
               // O chamado existe mas a tarefa específica foi removida → RESOLVIDA
-              console.log(`✅ [DETECCAO] Tarefa ${nro_tarefa} do chamado ${nro_chamado} foi excluída do sistema de origem - marcando como resolvida`);
+              console.log(
+                `✅ [DETECCAO] Tarefa ${nro_tarefa} do chamado ${nro_chamado} foi excluída do sistema de origem - marcando como resolvida`
+              );
               return true;
             }
             // Se nem o chamado existe, pode ser problema de sync - mantém conservador
@@ -851,15 +912,18 @@ class InconsistenciasDeteccaoService {
         // === VERIFICAÇÃO 2: Busca padrão por chamado + data_atividade ===
         let query = supabase
           .from('apontamentos_aranda' as any)
-          .select('data_atividade, data_sistema, tempo_gasto_horas, tempo_gasto_minutos, item_configuracao')
+          .select(
+            'data_atividade, data_sistema, tempo_gasto_horas, tempo_gasto_minutos, item_configuracao'
+          )
           .eq('nro_chamado', nroLimpo);
 
         // Se temos data_atividade, usar para filtrar o registro específico
         if (data_atividade) {
           const dtAtividade = new Date(data_atividade);
           const dataStr = dtAtividade.toISOString().split('T')[0];
-          query = query.gte('data_atividade', `${dataStr}T00:00:00`)
-                       .lt('data_atividade', `${dataStr}T23:59:59`);
+          query = query
+            .gte('data_atividade', `${dataStr}T00:00:00`)
+            .lt('data_atividade', `${dataStr}T23:59:59`);
         }
 
         const { data: registros, error } = await query.limit(1);
@@ -884,22 +948,25 @@ class InconsistenciasDeteccaoService {
 
             if (!errGeral && chamadoExisteGeral && chamadoExisteGeral.length > 0) {
               // O chamado existe mas não para esta data - possível exclusão de apontamento → RESOLVIDA
-              console.log(`✅ [DETECCAO] Apontamento do chamado ${nro_chamado} na data ${data_atividade} não existe mais - marcando como resolvida`);
+              console.log(
+                `✅ [DETECCAO] Apontamento do chamado ${nro_chamado} na data ${data_atividade} não existe mais - marcando como resolvida`
+              );
               return true;
             }
           }
 
-          console.log(`⚠️ [DETECCAO] Apontamento ${nro_chamado} não encontrado no banco - mantém ativa`);
+          console.log(
+            `⚠️ [DETECCAO] Apontamento ${nro_chamado} não encontrado no banco - mantém ativa`
+          );
           return false;
         }
 
         const registro = registros[0] as any;
         return this.verificarCorrecao(tipo_inconsistencia, registro);
-
       } else if (origem === 'tickets') {
         // Extrair número da solicitação
         const nroLimpo = nro_chamado.replace(/^(RF|IM|PM)\s*/, '');
-        
+
         const { data: registros, error } = await supabase
           .from('apontamentos_tickets_aranda' as any)
           .select('data_abertura, item_configuracao, data_ultimo_comentario, status, nome_grupo')
@@ -936,7 +1003,13 @@ class InconsistenciasDeteccaoService {
    */
   private verificarCorrecao(
     tipoInconsistencia: string,
-    registro: { data_atividade: string | null; data_sistema: string | null; tempo_gasto_horas: string | null; tempo_gasto_minutos: number | null; item_configuracao: string | null }
+    registro: {
+      data_atividade: string | null;
+      data_sistema: string | null;
+      tempo_gasto_horas: string | null;
+      tempo_gasto_minutos: number | null;
+      item_configuracao: string | null;
+    }
   ): boolean {
     switch (tipoInconsistencia) {
       case 'mes_diferente': {
@@ -944,8 +1017,10 @@ class InconsistenciasDeteccaoService {
         const dtAtividade = new Date(registro.data_atividade);
         const dtSistema = new Date(registro.data_sistema);
         // Resolvida se agora estão no mesmo mês/ano
-        return dtAtividade.getMonth() === dtSistema.getMonth() &&
-               dtAtividade.getFullYear() === dtSistema.getFullYear();
+        return (
+          dtAtividade.getMonth() === dtSistema.getMonth() &&
+          dtAtividade.getFullYear() === dtSistema.getFullYear()
+        );
       }
 
       case 'tempo_excessivo': {
@@ -971,7 +1046,13 @@ class InconsistenciasDeteccaoService {
    */
   private verificarCorrecaoTicket(
     tipoInconsistencia: string,
-    registro: { data_abertura: string | null; item_configuracao: string | null; data_ultimo_comentario: string | null; status: string | null; nome_grupo?: string | null }
+    registro: {
+      data_abertura: string | null;
+      item_configuracao: string | null;
+      data_ultimo_comentario: string | null;
+      status: string | null;
+      nome_grupo?: string | null;
+    }
   ): boolean {
     // Tickets Cancelled/Closed são sempre considerados resolvidos (para qualquer tipo)
     const statusDefinitivamenteFinalizados = ['Cancelled', 'Closed'];
@@ -1092,7 +1173,9 @@ class InconsistenciasDeteccaoService {
       case 'sem_atualizacao': {
         const dtComentario = dataUltimoComentario ? new Date(dataUltimoComentario) : null;
         const hoje = new Date();
-        const dias = dtComentario ? Math.floor((hoje.getTime() - dtComentario.getTime()) / (1000 * 60 * 60 * 24)) : 0;
+        const dias = dtComentario
+          ? Math.floor((hoje.getTime() - dtComentario.getTime()) / (1000 * 60 * 60 * 24))
+          : 0;
         const dataFormatada = dtComentario ? dtComentario.toLocaleDateString('pt-BR') : '-';
         return `Chamado com status "${status || '-'}" sem atualização há ${dias} dia(s). Último comentário: ${dataFormatada}`;
       }

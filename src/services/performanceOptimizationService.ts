@@ -31,7 +31,7 @@ export class PerformanceOptimizationService {
       ttl: 10 * 60, // 10 minutos
       preloadStrategy: 'eager',
       indexHints: ['idx_empresas_clientes_status_nome'],
-      batchSize: 50
+      batchSize: 50,
     });
 
     // Otimizações para consultas de clientes
@@ -40,7 +40,7 @@ export class PerformanceOptimizationService {
       ttl: 5 * 60, // 5 minutos
       preloadStrategy: 'lazy',
       indexHints: ['idx_clientes_empresa_status'],
-      batchSize: 100
+      batchSize: 100,
     });
 
     // Otimizações para histórico
@@ -49,7 +49,7 @@ export class PerformanceOptimizationService {
       ttl: 30 * 60, // 30 minutos
       preloadStrategy: 'background',
       indexHints: ['idx_historico_disparos_mes_ano'],
-      batchSize: 200
+      batchSize: 200,
     });
   }
 
@@ -95,7 +95,6 @@ export class PerformanceOptimizationService {
       this.checkOptimizationNeeded(queryName, duration);
 
       return result;
-
     } catch (error) {
       const duration = performance.now() - startTime;
       this.recordMetric(queryName, duration, false, error as Error);
@@ -140,7 +139,7 @@ export class PerformanceOptimizationService {
         cacheHits: fromCache ? 1 : 0,
         errors: error ? 1 : 0,
         lastExecution: new Date(),
-        optimizationSuggestions: []
+        optimizationSuggestions: [],
       });
     }
   }
@@ -155,14 +154,17 @@ export class PerformanceOptimizationService {
     const suggestions: string[] = [];
 
     // Consulta muito lenta
-    if (duration > 2000) { // 2 segundos
+    if (duration > 2000) {
+      // 2 segundos
       suggestions.push('Consulta muito lenta - considere adicionar índices ou otimizar query');
     }
 
     // Baixa taxa de cache hit
     const cacheHitRate = metric.cacheHits / metric.totalExecutions;
     if (cacheHitRate < 0.3 && metric.totalExecutions > 10) {
-      suggestions.push('Baixa taxa de cache hit - considere aumentar TTL ou melhorar estratégia de cache');
+      suggestions.push(
+        'Baixa taxa de cache hit - considere aumentar TTL ou melhorar estratégia de cache'
+      );
     }
 
     // Muitos erros
@@ -204,7 +206,7 @@ export class PerformanceOptimizationService {
         {
           enableCache: true,
           cacheKey: 'empresas_ativas_preload',
-          ttl: 15 * 60 // 15 minutos
+          ttl: 15 * 60, // 15 minutos
         }
       );
 
@@ -214,17 +216,19 @@ export class PerformanceOptimizationService {
         async () => {
           const { data } = await supabase
             .from('grupos_responsaveis')
-            .select(`
+            .select(
+              `
               *,
               emails:grupo_emails(*)
-            `)
+            `
+            )
             .order('nome');
           return data || [];
         },
         {
           enableCache: true,
           cacheKey: 'grupos_responsaveis_preload',
-          ttl: 30 * 60 // 30 minutos
+          ttl: 30 * 60, // 30 minutos
         }
       );
 
@@ -237,10 +241,12 @@ export class PerformanceOptimizationService {
         async () => {
           const { data } = await supabase
             .from('controle_mensal')
-            .select(`
+            .select(
+              `
               *,
               empresas_clientes(nome_completo, status)
-            `)
+            `
+            )
             .eq('mes', mesAtual)
             .eq('ano', anoAtual);
           return data || [];
@@ -248,12 +254,11 @@ export class PerformanceOptimizationService {
         {
           enableCache: true,
           cacheKey: `controle_mensal_${anoAtual}_${mesAtual}`,
-          ttl: 10 * 60 // 10 minutos
+          ttl: 10 * 60, // 10 minutos
         }
       );
 
       console.info('✅ Pré-carregamento concluído com sucesso');
-
     } catch (error) {
       console.error('❌ Erro no pré-carregamento:', error);
     }
@@ -267,28 +272,28 @@ export class PerformanceOptimizationService {
 
     // Identificar consultas mais frequentes
     const frequentQueries = metrics
-      .filter(m => m.totalExecutions > 50)
+      .filter((m) => m.totalExecutions > 50)
       .sort((a, b) => b.totalExecutions - a.totalExecutions)
       .slice(0, 10);
 
     // Identificar consultas mais lentas
     const slowQueries = metrics
-      .filter(m => m.averageDuration > 1000)
+      .filter((m) => m.averageDuration > 1000)
       .sort((a, b) => b.averageDuration - a.averageDuration)
       .slice(0, 5);
 
     console.info('📊 Análise de performance:', {
       totalQueries: metrics.length,
-      frequentQueries: frequentQueries.map(q => ({
+      frequentQueries: frequentQueries.map((q) => ({
         name: q.queryName,
         executions: q.totalExecutions,
-        avgDuration: Math.round(q.averageDuration)
+        avgDuration: Math.round(q.averageDuration),
       })),
-      slowQueries: slowQueries.map(q => ({
+      slowQueries: slowQueries.map((q) => ({
         name: q.queryName,
         avgDuration: Math.round(q.averageDuration),
-        suggestions: q.optimizationSuggestions
-      }))
+        suggestions: q.optimizationSuggestions,
+      })),
     });
 
     // Aplicar otimizações automáticas
@@ -335,11 +340,11 @@ export class PerformanceOptimizationService {
       // Limpar cache de consultas com baixo hit rate
       const metrics = Array.from(this.performanceMetrics.values());
       const lowHitRateQueries = metrics
-        .filter(m => {
+        .filter((m) => {
           const hitRate = m.cacheHits / m.totalExecutions;
           return hitRate < 0.2 && m.totalExecutions > 10;
         })
-        .map(m => m.queryName);
+        .map((m) => m.queryName);
 
       for (const queryName of lowHitRateQueries) {
         cacheManager.invalidatePattern(queryName);
@@ -368,16 +373,12 @@ export class PerformanceOptimizationService {
         overallCacheHitRate: totalExecutions > 0 ? (totalCacheHits / totalExecutions) * 100 : 0,
         overallErrorRate: totalExecutions > 0 ? (totalErrors / totalExecutions) * 100 : 0,
         averageQueryDuration: avgDuration,
-        cacheStats
+        cacheStats,
       },
-      topQueries: metrics
-        .sort((a, b) => b.totalExecutions - a.totalExecutions)
-        .slice(0, 10),
-      slowestQueries: metrics
-        .sort((a, b) => b.averageDuration - a.averageDuration)
-        .slice(0, 5),
-      queriesWithIssues: metrics.filter(m => m.optimizationSuggestions.length > 0),
-      recommendations: this.generateRecommendations(metrics)
+      topQueries: metrics.sort((a, b) => b.totalExecutions - a.totalExecutions).slice(0, 10),
+      slowestQueries: metrics.sort((a, b) => b.averageDuration - a.averageDuration).slice(0, 5),
+      queriesWithIssues: metrics.filter((m) => m.optimizationSuggestions.length > 0),
+      recommendations: this.generateRecommendations(metrics),
     };
   }
 
@@ -389,25 +390,33 @@ export class PerformanceOptimizationService {
 
     const totalExecutions = metrics.reduce((sum, m) => sum + m.totalExecutions, 0);
     const totalCacheHits = metrics.reduce((sum, m) => sum + m.cacheHits, 0);
-    const overallCacheHitRate = totalExecutions > 0 ? (totalCacheHits / totalExecutions) : 0;
+    const overallCacheHitRate = totalExecutions > 0 ? totalCacheHits / totalExecutions : 0;
 
     if (overallCacheHitRate < 0.4) {
-      recommendations.push('Taxa geral de cache hit baixa - considere revisar estratégias de cache');
+      recommendations.push(
+        'Taxa geral de cache hit baixa - considere revisar estratégias de cache'
+      );
     }
 
-    const slowQueries = metrics.filter(m => m.averageDuration > 1500);
+    const slowQueries = metrics.filter((m) => m.averageDuration > 1500);
     if (slowQueries.length > 0) {
-      recommendations.push(`${slowQueries.length} consultas lentas identificadas - revisar índices e otimizações`);
+      recommendations.push(
+        `${slowQueries.length} consultas lentas identificadas - revisar índices e otimizações`
+      );
     }
 
-    const errorProneQueries = metrics.filter(m => (m.errors / m.totalExecutions) > 0.05);
+    const errorProneQueries = metrics.filter((m) => m.errors / m.totalExecutions > 0.05);
     if (errorProneQueries.length > 0) {
-      recommendations.push(`${errorProneQueries.length} consultas com alta taxa de erro - revisar lógica`);
+      recommendations.push(
+        `${errorProneQueries.length} consultas com alta taxa de erro - revisar lógica`
+      );
     }
 
     const cacheStats = cacheManager.getStats();
     if (cacheStats.totalEntries > cacheStats.maxSize * 0.9) {
-      recommendations.push('Cache próximo do limite - considere aumentar tamanho ou melhorar limpeza');
+      recommendations.push(
+        'Cache próximo do limite - considere aumentar tamanho ou melhorar limpeza'
+      );
     }
 
     return recommendations;
@@ -442,7 +451,6 @@ export class PerformanceOptimizationService {
       // await supabase.rpc('refresh_client_books_stats');
 
       console.info('✅ Manutenção automática concluída');
-
     } catch (error) {
       console.error('❌ Erro na manutenção automática:', error);
     }
@@ -506,9 +514,12 @@ export const performanceOptimizationService = PerformanceOptimizationService.get
 // Inicializar manutenção automática
 if (typeof window !== 'undefined') {
   // Executar manutenção a cada 30 minutos
-  setInterval(() => {
-    performanceOptimizationService.runAutomaticMaintenance();
-  }, 30 * 60 * 1000);
+  setInterval(
+    () => {
+      performanceOptimizationService.runAutomaticMaintenance();
+    },
+    30 * 60 * 1000
+  );
 
   // Pré-carregar dados críticos na inicialização
   setTimeout(() => {
