@@ -129,16 +129,40 @@ export function resultadoDoPayload(p: PayloadFechamento): ResultadoBancoMes[] {
 }
 
 /**
- * O repositório do motor com os meses já recalculados no lugar dos gravados e, sem a carga,
- * os requerimentos dela sem banco gravado (como estavam antes)
+ * Cenário do cálculo. Sem opção, o banco como está hoje.
+ *   semCarga         os requerimentos da carga sem banco gravado (como antes dela)
+ *   reajustesNoBanco reajuste → banco em que ele estava (antes de mudar de banco)
+ */
+export interface OpcoesCenario {
+  semCarga?: Set<string>;
+  reajustesNoBanco?: Map<string, string>;
+}
+
+/**
+ * O repositório do motor com os meses já recalculados no lugar dos gravados e o cenário
+ * pedido (opcoes). bancosDaEmpresa: para achar o reajuste que hoje está noutro banco.
  */
 function repositorioDoRecalculo(
   motor: RepositorioFechamento,
   recalculados: ResultadoBancoMes[],
-  semCarga?: Set<string>
+  opcoes: OpcoesCenario,
+  bancosDaEmpresa: string[]
 ): RepositorioFechamento {
+  const { semCarga, reajustesNoBanco } = opcoes;
   return {
     ...motor,
+    async reajustes(bancoIds, de, ate) {
+      if (!reajustesNoBanco || reajustesNoBanco.size === 0) {
+        return motor.reajustes(bancoIds, de, ate);
+      }
+      const todos = await motor.reajustes([...new Set([...bancoIds, ...bancosDaEmpresa])], de, ate);
+      return todos
+        .map((r) => {
+          const antes = r.id ? reajustesNoBanco.get(r.id) : undefined;
+          return antes ? { ...r, bancoId: antes } : r;
+        })
+        .filter((r) => bancoIds.includes(r.bancoId));
+    },
     async fechamentos(bancoIds, de, ate) {
       const trocados = new Set(recalculados.map((r) => chave(r.bancoId, r.mes)));
       const gravados = (await motor.fechamentos(bancoIds, de, ate)).filter(
@@ -167,12 +191,15 @@ export async function recalcularCadeia(
   deps: DependenciasRecalculo,
   empresaId: string,
   meses: MesARefazer[],
-  opcoes: { semCarga?: Set<string> } = {}
+  opcoes: OpcoesCenario = {}
 ): Promise<PayloadFechamento[]> {
   const recalculados: ResultadoBancoMes[] = [];
   const payloads: PayloadFechamento[] = [];
+  const bancosDaEmpresa = opcoes.reajustesNoBanco?.size
+    ? (await deps.motor.bancos(empresaId)).map((b) => b.bancoId)
+    : [];
   for (const m of [...meses].sort((a, b) => indice(a.mes) - indice(b.mes))) {
-    const repo = repositorioDoRecalculo(deps.motor, recalculados, opcoes.semCarga);
+    const repo = repositorioDoRecalculo(deps.motor, recalculados, opcoes, bancosDaEmpresa);
     let payload: PayloadFechamento | null;
     if (m.transicao) {
       // O legado pode ter fechado meses depois da liberação: a transição é o mês dela
@@ -279,13 +306,17 @@ export function diferencas(
   return lista;
 }
 
-/** Calcula a empresa e decide se ela entra no SQL */
+/**
+ * Calcula a empresa e decide se ela entra no SQL. antes: o cenário de quando os meses foram
+ * fechados (um Set são os requerimentos da carga, que antes não tinham banco gravado)
+ */
 export async function avaliarEmpresa(
   deps: DependenciasRecalculo,
   empresa: { id: string; nome: string },
   meses: MesARefazer[],
-  carga: Set<string>
+  antes: Set<string> | OpcoesCenario
 ): Promise<AvaliacaoEmpresa> {
+  const cenarioAntes: OpcoesCenario = antes instanceof Set ? { semCarga: antes } : antes;
   const ordenados = [...meses].sort((a, b) => indice(a.mes) - indice(b.mes));
   const base = {
     empresaId: empresa.id,
@@ -297,7 +328,7 @@ export async function avaliarEmpresa(
   };
   try {
     const bancoIds = (await deps.motor.bancos(empresa.id)).map((b) => b.bancoId);
-    const semCarga = await recalcularCadeia(deps, empresa.id, ordenados, { semCarga: carga });
+    const semCarga = await recalcularCadeia(deps, empresa.id, ordenados, cenarioAntes);
     const comCarga = await recalcularCadeia(deps, empresa.id, ordenados);
 
     const efeito: Diferenca[] = [];
@@ -360,12 +391,20 @@ function jsonDoPayload(p: PayloadFechamento): string {
  * ainda são as do cálculo, depois grava cada mês na ordem. A transição só é aceita com a
  * marca da liberação (app.liberacao), ligada só em volta dela.
  */
-export function gerarSql(avaliacoes: AvaliacaoEmpresa[]): string {
+export function gerarSql(
+  avaliacoes: AvaliacaoEmpresa[],
+  opcoes: { motivo?: string; titulo?: string; script?: string } = {}
+): string {
+  const {
+    motivo = MOTIVO_RECALCULO,
+    titulo = 'Recálculo dos fechamentos depois da carga retroativa de Produto/Módulo',
+    script = 'executar.ts',
+  } = opcoes;
   const incluidas = avaliacoes.filter((a) => VAI_PARA_O_SQL.includes(a.situacao));
   const cabecalho = [
     '-- =====================================================================',
-    '-- Recálculo dos fechamentos depois da carga retroativa de Produto/Módulo',
-    '-- (gerado por scripts/recalculo-fechamentos/executar.ts — não editar à mão).',
+    `-- ${titulo}`,
+    `-- (gerado por scripts/recalculo-fechamentos/${script} — não editar à mão).`,
     '--',
     '-- Grava uma nova versão dos meses fechados de cada empresa abaixo; a anterior',
     '-- fica no histórico. Não gera Book nem envia e-mail. Se alguma versão vigente',
@@ -417,7 +456,7 @@ export function gerarSql(avaliacoes: AvaliacaoEmpresa[]): string {
     ...cabecalho,
     'BEGIN;',
     '',
-    `SELECT set_config('app.origem', 'carga', true), set_config('app.motivo', ${texto(MOTIVO_RECALCULO)}, true);`,
+    `SELECT set_config('app.origem', 'carga', true), set_config('app.motivo', ${texto(motivo)}, true);`,
     '',
     'DO $conferencia$',
     'DECLARE',

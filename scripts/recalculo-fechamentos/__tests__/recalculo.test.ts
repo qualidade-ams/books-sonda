@@ -14,6 +14,7 @@ import type { RepositorioLiberacao } from '@/services/bancosHoras/liberacao';
 import type {
   BancoCadastro,
   LinhaRequerimento,
+  ReajusteBanco,
   ResultadoBancoMes,
 } from '@/services/bancosHoras/motorBancosHoras';
 import type { FechamentoLegado } from '@/services/bancosHoras/sombra';
@@ -23,6 +24,7 @@ import {
   diferencas,
   gerarRelatorio,
   gerarSql,
+  MOTIVO_RECALCULO,
   recalcularCadeia,
   resultadoDoPayload,
   type AvaliacaoEmpresa,
@@ -482,6 +484,101 @@ describe('gerarRelatorio', () => {
 
     expect(linhas).toContain('SEM;sem_efeito;;;;;;;');
     expect(linhas).toContain('ERR;erro;falhou, de novo;;;;;;');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Reajustes do legado movidos do Banco padrão (b1) para o banco por solução (b2)
+// (migration 20261221000002). j1: entrada de 3h em Jan, hoje no Comex.
+// ---------------------------------------------------------------------------
+
+const REAJUSTES: ReajusteBanco[] = [
+  { id: 'j1', bancoId: 'b2', mes: 1, ano: 2026, tipo: 'entrada', minutos: 180, tickets: 0 },
+];
+/** Antes da migration, j1 estava no padrão */
+const ANTES_DA_MUDANCA = { reajustesNoBanco: new Map([['j1', 'b1']]) };
+
+function motorComReajustes(gravados: ResultadoBancoMes[] = []): RepositorioFechamento {
+  return {
+    ...motor(gravados),
+    reajustes: vi.fn(async (ids: string[], de: MesAno, ate: MesAno) =>
+      REAJUSTES.filter(
+        (r) =>
+          ids.includes(r.bancoId) &&
+          r.ano * 12 + r.mes >= de.ano * 12 + de.mes &&
+          r.ano * 12 + r.mes <= ate.ano * 12 + ate.mes
+      )
+    ),
+  };
+}
+
+/** Os fechamentos como estavam gravados antes da mudança (j1 no padrão) */
+async function gravadosAntesDaMudanca(): Promise<ResultadoBancoMes[]> {
+  const payloads = await recalcularCadeia(
+    { motor: motorComReajustes(), legado: legado() },
+    EMPRESA.id,
+    MESES,
+    ANTES_DA_MUDANCA
+  );
+  return payloads.flatMap(resultadoDoPayload);
+}
+
+describe('reajustes movidos de banco', () => {
+  it('recalcularCadeia conta o reajuste no banco de hoje e, no cenário antes, no banco de antes', async () => {
+    const deps = { motor: motorComReajustes(), legado: legado() };
+    const [depois] = await recalcularCadeia(deps, EMPRESA.id, MESES.slice(0, 1));
+    const [antes] = await recalcularCadeia(deps, EMPRESA.id, MESES.slice(0, 1), ANTES_DA_MUDANCA);
+
+    expect(doBanco(depois, 'b2').horas.reajustes).toBe(180);
+    expect(doBanco(depois, 'b1').horas.reajustes).toBe(0);
+    expect(doBanco(antes, 'b1').horas.reajustes).toBe(180);
+    expect(doBanco(antes, 'b2').horas.reajustes).toBe(0);
+  });
+
+  it('o banco de antes recebe o reajuste mesmo quando o motor pede só os reajustes dele', async () => {
+    const m = motorComReajustes();
+    const repo = { motor: m, legado: legado() };
+    await recalcularCadeia(repo, EMPRESA.id, MESES.slice(0, 1), ANTES_DA_MUDANCA);
+
+    // A consulta vai a todos os bancos da empresa, e o filtro pelo banco pedido vem depois
+    for (const [ids] of vi.mocked(m.reajustes).mock.calls) {
+      expect(ids).toEqual(expect.arrayContaining(['b1', 'b2']));
+    }
+  });
+
+  it('avaliarEmpresa inclui a empresa quando o cenário antes bate com o gravado', async () => {
+    const deps = { motor: motorComReajustes(await gravadosAntesDaMudanca()), legado: legado() };
+    const r = await avaliarEmpresa(deps, EMPRESA, MESES, ANTES_DA_MUDANCA);
+
+    expect(r.situacao).toBe('incluida');
+    expect(r.divergencias).toEqual([]);
+    expect(r.efeito).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ mes: JAN, bancoId: 'b1', campo: 'reajustes', de: 180, para: 0 }),
+        expect.objectContaining({ mes: JAN, bancoId: 'b2', campo: 'reajustes', de: 0, para: 180 }),
+      ])
+    );
+  });
+
+  it('a transição continua com o total do legado: o reajuste só muda a divisão entre os bancos', async () => {
+    const deps = { motor: motorComReajustes(await gravadosAntesDaMudanca()), legado: legado() };
+    const r = await avaliarEmpresa(deps, EMPRESA, MESES, ANTES_DA_MUDANCA);
+    const fev = r.payloads[1];
+
+    expect(fev.motivo).toBe('transicao');
+    const total = fev.bancos.reduce((s, b: Record<string, any>) => s + b.horas.saldo_final, 0);
+    expect(total).toBe(1320);
+  });
+
+  it('gerarSql grava com o motivo informado', async () => {
+    const deps = { motor: motorComReajustes(await gravadosAntesDaMudanca()), legado: legado() };
+    const r = await avaliarEmpresa(deps, EMPRESA, MESES, ANTES_DA_MUDANCA);
+    const sql = gerarSql([r], { motivo: 'Reajustes do legado no banco por solução' });
+
+    expect(sql).toContain(
+      "set_config('app.motivo', 'Reajustes do legado no banco por solução', true)"
+    );
+    expect(sql).not.toContain(MOTIVO_RECALCULO);
   });
 });
 

@@ -13,7 +13,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { MesAno } from '@/services/bancosHoras/calculo';
 import { comCache } from '@/services/bancosHoras/cache';
@@ -30,6 +30,7 @@ import {
   type AvaliacaoEmpresa,
   type MesARefazer,
 } from './recalculo';
+import { consultar, indice, mesesARefazer, PASTA_SAIDA, urlDoProjeto } from './comum';
 
 const MOTIVO_CARGA = 'Carga retroativa de produto/módulo (planilha de 21/12/2026)';
 /**
@@ -42,38 +43,6 @@ const MOTIVO_CARGA = 'Carga retroativa de produto/módulo (planilha de 21/12/202
  * Ficam de fora SUZANO e VALFILM (retroativos pendentes) e KLABIN (sem efeito da carga).
  */
 const DIVERGENTES_APROVADAS = ['BRFOODS', 'EXXONMOBIL'];
-
-const PASTA_SAIDA = resolve(process.cwd(), 'scripts', 'recalculo-fechamentos', 'saida');
-
-type Linha = Record<string, any>;
-
-function urlDoProjeto(): string {
-  if (process.env.SUPABASE_URL) return process.env.SUPABASE_URL;
-  for (const arquivo of ['.env.local', '.env']) {
-    const caminho = resolve(process.cwd(), arquivo);
-    if (!existsSync(caminho)) continue;
-    const linha = readFileSync(caminho, 'utf8')
-      .split(/\r?\n/)
-      .find((l) => l.startsWith('VITE_SUPABASE_URL='));
-    if (linha)
-      return linha
-        .slice('VITE_SUPABASE_URL='.length)
-        .trim()
-        .replace(/^["']|["']$/g, '');
-  }
-  throw new Error('Defina SUPABASE_URL (ou VITE_SUPABASE_URL no .env).');
-}
-
-async function consultar(
-  promessa: PromiseLike<{ data: unknown; error: { message: string } | null }>,
-  oQue: string
-) {
-  const { data, error } = await promessa;
-  if (error) throw new Error(`Falha ao ler ${oQue}: ${error.message}`);
-  return (data ?? []) as Linha[];
-}
-
-const indice = (m: MesAno) => m.ano * 12 + (m.mes - 1);
 
 async function main() {
   const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -138,22 +107,10 @@ async function main() {
     ).filter((f) => indice(f as MesAno) >= indice(desde));
     if (fechamentos.length === 0) continue;
 
-    const porMes = new Map<number, MesARefazer>();
-    for (const f of fechamentos) {
-      const i = indice(f as MesAno);
-      const m = porMes.get(i) ?? {
-        mes: { mes: f.mes, ano: f.ano },
-        transicao: false,
-        vigentes: [],
-      };
-      m.vigentes.push(f.id);
-      if (f.motivo === 'transicao') m.transicao = true;
-      porMes.set(i, m);
-    }
     aRefazer.push({
       id: empresaId,
       nome: nomes.get(empresaId) ?? empresaId,
-      meses: [...porMes.values()],
+      meses: mesesARefazer(fechamentos as Parameters<typeof mesesARefazer>[0]),
     });
   }
   aRefazer.sort((a, b) => a.nome.localeCompare(b.nome));
