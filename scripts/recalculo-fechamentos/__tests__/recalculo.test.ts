@@ -582,6 +582,44 @@ describe('reajustes movidos de banco', () => {
   });
 });
 
+describe('reajustes novos (acerto com o legado)', () => {
+  /** j1 é um reajuste gravado depois dos fechamentos: no cenário antes, ele não existia */
+  const SEM_O_ACERTO = { semReajustes: new Set(['j1']) };
+
+  it('recalcularCadeia ignora, no cenário antes, os reajustes pedidos', async () => {
+    const deps = { motor: motorComReajustes(), legado: legado() };
+    const [depois] = await recalcularCadeia(deps, EMPRESA.id, MESES.slice(0, 1));
+    const [antes] = await recalcularCadeia(deps, EMPRESA.id, MESES.slice(0, 1), SEM_O_ACERTO);
+
+    expect(doBanco(depois, 'b2').horas.reajustes).toBe(180);
+    expect(doBanco(antes, 'b2').horas.reajustes).toBe(0);
+  });
+
+  it('avaliarEmpresa inclui a empresa quando o gravado é o cálculo sem os reajustes novos', async () => {
+    const gravados = (
+      await recalcularCadeia(
+        { motor: motorComReajustes(), legado: legado() },
+        EMPRESA.id,
+        MESES,
+        SEM_O_ACERTO
+      )
+    ).flatMap(resultadoDoPayload);
+    const r = await avaliarEmpresa(
+      { motor: motorComReajustes(gravados), legado: legado() },
+      EMPRESA,
+      MESES,
+      SEM_O_ACERTO
+    );
+
+    expect(r.situacao).toBe('incluida');
+    expect(r.efeito).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ mes: JAN, bancoId: 'b2', campo: 'reajustes', de: 0, para: 180 }),
+      ])
+    );
+  });
+});
+
 describe('incluirDivergentes', () => {
   async function divergente(): Promise<AvaliacaoEmpresa> {
     const itens = [...ITENS, item('a3', 'G-OUTRO', 45)];

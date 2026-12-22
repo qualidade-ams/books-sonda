@@ -132,10 +132,12 @@ export function resultadoDoPayload(p: PayloadFechamento): ResultadoBancoMes[] {
  * Cenário do cálculo. Sem opção, o banco como está hoje.
  *   semCarga         os requerimentos da carga sem banco gravado (como antes dela)
  *   reajustesNoBanco reajuste → banco em que ele estava (antes de mudar de banco)
+ *   semReajustes     reajustes gravados depois dos fechamentos (como se não existissem)
  */
 export interface OpcoesCenario {
   semCarga?: Set<string>;
   reajustesNoBanco?: Map<string, string>;
+  semReajustes?: Set<string>;
 }
 
 /**
@@ -148,12 +150,13 @@ function repositorioDoRecalculo(
   opcoes: OpcoesCenario,
   bancosDaEmpresa: string[]
 ): RepositorioFechamento {
-  const { semCarga, reajustesNoBanco } = opcoes;
+  const { semCarga, reajustesNoBanco, semReajustes } = opcoes;
+  const existe = (r: { id?: string }) => !semReajustes || !r.id || !semReajustes.has(r.id);
   return {
     ...motor,
     async reajustes(bancoIds, de, ate) {
       if (!reajustesNoBanco || reajustesNoBanco.size === 0) {
-        return motor.reajustes(bancoIds, de, ate);
+        return (await motor.reajustes(bancoIds, de, ate)).filter(existe);
       }
       const todos = await motor.reajustes([...new Set([...bancoIds, ...bancosDaEmpresa])], de, ate);
       return todos
@@ -161,7 +164,7 @@ function repositorioDoRecalculo(
           const antes = r.id ? reajustesNoBanco.get(r.id) : undefined;
           return antes ? { ...r, bancoId: antes } : r;
         })
-        .filter((r) => bancoIds.includes(r.bancoId));
+        .filter((r) => bancoIds.includes(r.bancoId) && existe(r));
     },
     async fechamentos(bancoIds, de, ate) {
       const trocados = new Set(recalculados.map((r) => chave(r.bancoId, r.mes)));
