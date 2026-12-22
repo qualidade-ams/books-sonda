@@ -6,6 +6,7 @@ const controleBancoHoras = {
   carregando: 'Cargando el banco de horas',
   erro: 'No fue posible cargar el banco de horas',
   semEmpresas: 'Ninguna empresa activa con banco de horas',
+  escolhaEmpresa: 'Seleccione una empresa para ver sus bancos de horas',
   vazioTitulo: 'Esta empresa aún no tiene bancos de horas',
   vazioDescricao: 'Los bancos se registran en la pantalla de Empresas, pestaña Bancos de Horas.',
   modelo: {

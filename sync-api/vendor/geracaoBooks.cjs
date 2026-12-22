@@ -34968,6 +34968,7 @@ var controleBancoHoras = {
   carregando: "Carregando o banco de horas",
   erro: "N\xE3o foi poss\xEDvel carregar o banco de horas",
   semEmpresas: "Nenhuma empresa ativa com banco de horas",
+  escolhaEmpresa: "Selecione uma empresa para ver os bancos de horas",
   vazioTitulo: "Esta empresa ainda n\xE3o tem bancos de horas",
   vazioDescricao: "Os bancos s\xE3o cadastrados na tela de Empresas, aba Bancos de Horas.",
   modelo: {
@@ -37737,6 +37738,7 @@ var controleBancoHoras2 = {
   carregando: "Loading the hour bank",
   erro: "Could not load the hour bank",
   semEmpresas: "No active company with an hour bank",
+  escolhaEmpresa: "Select a company to see its hour banks",
   vazioTitulo: "This company has no hour bank yet",
   vazioDescricao: "Banks are registered in the Companies screen, Hour Banks tab.",
   modelo: {
@@ -40503,6 +40505,7 @@ var controleBancoHoras3 = {
   carregando: "Cargando el banco de horas",
   erro: "No fue posible cargar el banco de horas",
   semEmpresas: "Ninguna empresa activa con banco de horas",
+  escolhaEmpresa: "Seleccione una empresa para ver sus bancos de horas",
   vazioTitulo: "Esta empresa a\xFAn no tiene bancos de horas",
   vazioDescricao: "Los bancos se registran en la pantalla de Empresas, pesta\xF1a Bancos de Horas.",
   modelo: {

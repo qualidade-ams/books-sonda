@@ -6,6 +6,7 @@ const controleBancoHoras = {
   carregando: 'Loading the hour bank',
   erro: 'Could not load the hour bank',
   semEmpresas: 'No active company with an hour bank',
+  escolhaEmpresa: 'Select a company to see its hour banks',
   vazioTitulo: 'This company has no hour bank yet',
   vazioDescricao: 'Banks are registered in the Companies screen, Hour Banks tab.',
   modelo: {
