@@ -36,6 +36,15 @@ import { consultar, PASTA_SAIDA, urlDoProjeto } from './comum';
  */
 const LIMITE = { minutos: 100 * 60, tickets: 50 };
 
+/**
+ * Divergência alta já analisada (22/12/2026): entram no acerto mesmo acima do LIMITE. Apontamentos
+ * com mais de 24h (o legado lê o texto HH:MM, que perde os dias) e, na SUPERGASBRAS, o código
+ * Alocação, que o legado não contava. O usuário autorizou os reajustes.
+ */
+const ANALISADAS = ['ABBOTT', 'ANGLO', 'CPFL ENERGIA', 'SHELL', 'SONDA', 'SUPERGASBRAS', 'SUZANO'];
+const acimaDoLimite = (r: LevantamentoEmpresa) =>
+  ANALISADAS.includes(r.empresa.nome) ? [] : mesesAcimaDoLimite(r, LIMITE);
+
 /** Empresa com mais de um banco por solução: banco que recebe o acerto (nome → banco) */
 const BANCO_ESCOLHIDO: Record<string, string> = {
   // 21/12/2026: os reajustes do legado da MOSAIC foram para o GALLERY
@@ -154,7 +163,7 @@ async function main() {
     u.consumo + u.requerimentos - u.reajustes;
 
   for (const r of resultados) {
-    const acimaDoLimite = mesesAcimaDoLimite(r, LIMITE);
+    const acima = acimaDoLimite(r);
     const soma = (tipo: 'entrada' | 'saida', campo: 'minutos' | 'tickets') =>
       r.reajustes.filter((x) => x.tipo === tipo).reduce((s, x) => s + x[campo], 0);
     const difere = r.meses.filter((m) => m.acerto.horas || m.acerto.tickets);
@@ -162,8 +171,8 @@ async function main() {
     const semBanco = r.meses.filter((m) => m.semBanco);
     const aDecidir = r.meses.filter((m) => !m.semBanco && !m.bancoId);
     const situacao =
-      acimaDoLimite.length > 0
-        ? `fora: divergência alta em ${acimaDoLimite.map((m) => mesTexto(m.mes)).join(', ')}`
+      acima.length > 0
+        ? `fora: divergência alta em ${acima.map((m) => mesTexto(m.mes)).join(', ')}`
         : aDecidir.length > 0
           ? 'escolher banco'
           : naoBatem.length > 0
@@ -232,19 +241,28 @@ async function main() {
     meses: resolve(PASTA_SAIDA, 'acerto_legado_meses.csv'),
     reajustes: resolve(PASTA_SAIDA, 'acerto_legado_reajustes.json'),
   };
-  writeFileSync(arquivos.resumo, csv(resumo), 'utf8');
-  writeFileSync(arquivos.meses, csv(meses), 'utf8');
-  writeFileSync(
+  // O JSON (base do SQL) vai primeiro; um CSV aberto no Excel (EBUSY) só gera aviso
+  const gravar = (caminho: string, conteudo: string) => {
+    try {
+      writeFileSync(caminho, conteudo, 'utf8');
+    } catch (e) {
+      console.error(
+        `NÃO GRAVADO (feche o arquivo e rode de novo): ${caminho} — ${e.code ?? e.message}`
+      );
+    }
+  };
+  gravar(
     arquivos.reajustes,
     JSON.stringify(
       resultados
-        .filter((r) => mesesAcimaDoLimite(r, LIMITE).length === 0)
+        .filter((r) => acimaDoLimite(r).length === 0)
         .map((r) => ({ empresa: r.empresa, reajustes: r.reajustes })),
       null,
       1
-    ),
-    'utf8'
+    )
   );
+  gravar(arquivos.resumo, csv(resumo));
+  gravar(arquivos.meses, csv(meses));
 
   const contagem = new Map<string, number>();
   for (const linha of resumo.slice(1)) {

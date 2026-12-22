@@ -430,4 +430,15 @@ describe('gerarSqlAcerto', () => {
     expect(sql).toContain("ARRAY['b2']::uuid[]");
     expect(sql).toContain('-- Esperado: 2 reajustes');
   });
+
+  it('sem nenhum reajuste não gera SQL (o INSERT ficaria sem valores)', () => {
+    expect(() => gerarSqlAcerto([{ empresa: { id: 'e2', nome: 'VAZIA' }, reajustes: [] }])).toThrow(
+      'Nenhum reajuste para gravar'
+    );
+  });
+
+  it('confere e conta só os bancos do lote: outro lote pode ser gravado depois', () => {
+    const doLote = `justificativa LIKE '${PREFIXO_JUSTIFICATIVA}%' AND banco_id = ANY (ARRAY['b2']::uuid[])`;
+    expect(sql.split(doLote)).toHaveLength(3); // na conferência e na contagem do fim
+  });
 });

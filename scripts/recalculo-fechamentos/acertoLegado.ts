@@ -261,8 +261,11 @@ export function gerarSqlAcerto(
 ): string {
   const comReajuste = itens.filter((i) => i.reajustes.length > 0);
   const total = comReajuste.reduce((s, i) => s + i.reajustes.length, 0);
+  if (total === 0) throw new Error('Nenhum reajuste para gravar: confira o levantamento.');
   const bancos = [...new Set(comReajuste.flatMap((i) => i.reajustes.map((r) => r.bancoId)))];
   const gatilho = 'trg_bancos_horas_reajustes_retificacao';
+  // Só os bancos deste lote: um lote novo (empresas liberadas depois) não esbarra no anterior
+  const doLote = `justificativa LIKE ${sqlTexto(`${PREFIXO_JUSTIFICATIVA}%`)} AND banco_id = ANY (ARRAY[${bancos.map(sqlTexto).join(', ')}]::uuid[])`;
 
   const valores = comReajuste.flatMap((i) => [
     `  -- ${i.empresa.nome.replace(/'/g, "''")}`,
@@ -288,7 +291,7 @@ export function gerarSqlAcerto(
     '',
     'DO $conferencia$',
     'BEGIN',
-    `  IF EXISTS (SELECT 1 FROM bancos_horas_reajustes WHERE justificativa LIKE ${sqlTexto(`${PREFIXO_JUSTIFICATIVA}%`)}) THEN`,
+    `  IF EXISTS (SELECT 1 FROM bancos_horas_reajustes WHERE ${doLote}) THEN`,
     "    RAISE EXCEPTION 'Os reajustes do acerto já foram gravados. Nada foi feito.';",
     '  END IF;',
     `  IF (SELECT count(*) FROM bancos_horas WHERE ativo AND id = ANY (ARRAY[${bancos.map(sqlTexto).join(', ')}]::uuid[])) <> ${bancos.length} THEN`,
@@ -308,7 +311,7 @@ export function gerarSqlAcerto(
     '',
     `-- Esperado: ${total} reajustes`,
     'SELECT count(*) AS reajustes_do_acerto FROM bancos_horas_reajustes',
-    ` WHERE justificativa LIKE ${sqlTexto(`${PREFIXO_JUSTIFICATIVA}%`)};`,
+    ` WHERE ${doLote};`,
     '',
   ].join('\n');
 }
