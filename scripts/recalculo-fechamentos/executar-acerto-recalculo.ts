@@ -56,6 +56,20 @@ const MOTIVO = `Recálculo dos fechamentos: ${MOTIVO_ACERTO}`;
  *   5ª: MOTIVA — em 18/12 o requerimento RF-9179351 (20h, 08/2026) foi do padrão para o Comex
  *     e entraram duas saídas manuais no Comex (0:40 em 07/2026 e 1:10 em 08/2026); o Comex
  *     passa a bater mês a mês com o legado e o padrão zera em 11/2026.
+ *   6ª: lote 2 do acerto (as 7 de divergência alta, acerto_legado_reajustes_lote2.sql);
+ *     SUZANO divergente e aprovada (requerimento de 7h de 10/2026 foi do padrão para o
+ *     Comex+Fiscal na carga de 21/12); SUPERGASBRAS sem efeito depois do baseline de 2025.
+ *   7ª: lote 3 do acerto (as 8 que passaram a acertar depois da correção do cadastro,
+ *     acerto_legado_reajustes_lote3.sql); BOEHRINGER, CBMM, SOUZA CRUZ e VYLOR sem efeito;
+ *     TK ELEVADORES e UMICORE divergentes e aprovadas: o repasse do banco por solução foi
+ *     corrigido em 22/12 (TK 70% entre períodos; UMICORE 50%, era 15%), como no legado.
+ *   8ª: lote 4 do acerto (as 15 que só diferem em 06/2026, acerto_legado_reajustes_lote4.sql);
+ *     9 sem efeito; VALFILM divergente e aprovada: o chamado 9655466 passou a Banco=N
+ *     (Melhoria ou Desenv Legal Standard) em 18/12 — 02:30 em 10/2026 e 01:00 em 11/2026,
+ *     que as saídas do acerto devolvem.
+ *   9ª: lote 5 do acerto (SHINAGAWA, depois do cadastro corrigido para trimestral e repasse
+ *     50%, acerto_legado_reajustes_lote5.sql); divergente e aprovada: com o período trimestral
+ *     o repasse de 07/2026 (08:53) passa do padrão para o Comex+Fiscal em 08/2026, como no legado.
  */
 const DIVERGENTES_APROVADAS: string[] = [];
 
