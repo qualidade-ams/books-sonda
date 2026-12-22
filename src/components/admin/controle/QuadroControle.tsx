@@ -140,7 +140,7 @@ export function QuadroControle({
 
   const linhas: LinhaMatriz[] = [
     linha('baseline', q('baseline')),
-    linha('repasseAnterior', q('repasseAnterior')),
+    linha('repasseAnterior', q('repasseAnterior'), {}, { cor: 'saldo' }),
     linha('saldoAUtilizar', q('disponivel'), { enfase: 'total' }),
     linha('consumo', q('chamados')),
     linha('requerimentos', q('requerimentos')),
