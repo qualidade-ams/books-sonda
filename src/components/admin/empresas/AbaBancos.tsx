@@ -2,7 +2,16 @@
 // classificação das horas. O Banco padrão também entra na ordem (decisão de 15/10/2026).
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowUp, CheckCircle2, Clock, Pencil, Plus, XCircle } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Clock,
+  Pencil,
+  Plus,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
 import { Button } from '@/components/ds/Button';
 import { Callout } from '@/components/ds/Callout';
 import { ConfirmDialog } from '@/components/ds/ConfirmDialog';
@@ -44,6 +53,7 @@ function CartaoBanco({
   onEditar,
   onInativar,
   onReativar,
+  onExcluir,
 }: {
   banco: BancoCadastro;
   catalogo: Catalogo;
@@ -57,6 +67,7 @@ function CartaoBanco({
   onEditar: () => void;
   onInativar: () => void;
   onReativar: () => void;
+  onExcluir: () => void;
 }) {
   const { t } = useTranslation();
   const b = (chave: string, valores?: Record<string, unknown>) =>
@@ -189,14 +200,26 @@ function CartaoBanco({
               <XCircle />
             </Button>
           ) : (
-            <Button
-              tamanho="sm"
-              variante="fantasma"
-              aria-label={b('reativar', { nome: banco.nome })}
-              onClick={onReativar}
-            >
-              <CheckCircle2 />
-            </Button>
+            <>
+              <Button
+                tamanho="sm"
+                variante="fantasma"
+                aria-label={b('reativar', { nome: banco.nome })}
+                onClick={onReativar}
+              >
+                <CheckCircle2 />
+              </Button>
+              {/* Cadastrado por engano: o banco recusa se já houver histórico */}
+              <Button
+                tamanho="sm"
+                variante="fantasma"
+                aria-label={b('excluir', { nome: banco.nome })}
+                onClick={onExcluir}
+                className="text-ds-danger-fg hover:bg-ds-danger-bg"
+              >
+                <Trash2 />
+              </Button>
+            </>
           )}
         </div>
       )}
@@ -215,6 +238,7 @@ export function AbaBancos({
   onReordenar,
   onInativar,
   onReativar,
+  onExcluir,
   onTentarNovamente,
 }: {
   bancos: BancoCadastro[];
@@ -227,6 +251,7 @@ export function AbaBancos({
   onReordenar: (ids: string[]) => Promise<void>;
   onInativar: (b: BancoCadastro, motivo: string) => Promise<void>;
   onReativar: (b: BancoCadastro) => Promise<void>;
+  onExcluir: (b: BancoCadastro, motivo: string) => Promise<void>;
   onTentarNovamente: () => void;
 }) {
   const { t } = useTranslation();
@@ -234,6 +259,7 @@ export function AbaBancos({
     t(`empresasCadastro.bancos.${chave}`, valores);
   const [inativar, setInativar] = useState<BancoCadastro | null>(null);
   const [reativar, setReativar] = useState<BancoCadastro | null>(null);
+  const [excluir, setExcluir] = useState<BancoCadastro | null>(null);
   const [processando, setProcessando] = useState(false);
 
   const mover = (i: number, delta: number) => {
@@ -312,6 +338,7 @@ export function AbaBancos({
           onEditar={() => onEditar(banco)}
           onInativar={() => setInativar(banco)}
           onReativar={() => setReativar(banco)}
+          onExcluir={() => setExcluir(banco)}
         />
       ))}
 
@@ -344,6 +371,23 @@ export function AbaBancos({
           executar(
             () => onReativar(reativar),
             () => setReativar(null)
+          )
+        }
+      />
+      <ConfirmDialog
+        aberto={!!excluir}
+        onOpenChange={(v) => !v && setExcluir(null)}
+        titulo={b('excluirTitulo', { nome: excluir?.nome ?? '' })}
+        consequencias={[b('excluirConfiguracao'), b('excluirSemHistorico')]}
+        rotuloConfirmar={t('fase3Comum.excluir')}
+        tom="perigo"
+        justificativa={{ rotulo: b('motivo'), placeholder: b('excluirMotivoPlaceholder') }}
+        processando={processando}
+        onConfirmar={(motivo) =>
+          excluir &&
+          executar(
+            () => onExcluir(excluir, motivo ?? ''),
+            () => setExcluir(null)
           )
         }
       />

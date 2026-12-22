@@ -11,6 +11,8 @@ const avisos = {
     erroInativar: 'No fue posible inactivar el banco',
     reativado: 'Banco reactivado',
     erroReativar: 'No fue posible reactivar el banco',
+    excluido: 'Banco eliminado',
+    erroExcluir: 'No fue posible eliminar el banco',
     vigenciaRegistrada: 'Vigencia registrada',
     erroVigencia: 'No fue posible registrar la vigencia',
     vigenciaEditada: 'Vigencia corregida',

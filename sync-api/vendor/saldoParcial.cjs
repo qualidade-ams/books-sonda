@@ -34428,7 +34428,12 @@ var empresasCadastro = {
     motivo: "Motivo",
     motivoPlaceholder: "Ex.: fim do contrato COMEX",
     reativarTitulo: "Reativar {{nome}}?",
-    reativarHoras: "A partir do pr\xF3ximo m\xEAs aberto, ele volta a receber as horas do escopo"
+    reativarHoras: "A partir do pr\xF3ximo m\xEAs aberto, ele volta a receber as horas do escopo",
+    excluir: "Excluir {{nome}}",
+    excluirTitulo: "Excluir {{nome}}?",
+    excluirConfiguracao: "O banco sai da empresa junto com o escopo, o baseline e o repasse",
+    excluirSemHistorico: "S\xF3 para banco cadastrado por engano: com fechamento, reajuste, requerimento ou Book, ele continua inativo",
+    excluirMotivoPlaceholder: "Ex.: cadastrado por engano"
   },
   edicaoBanco: {
     novo: "Novo banco",
@@ -35907,6 +35912,8 @@ var avisos = {
     erroInativar: "Erro ao inativar o banco",
     reativado: "Banco reativado",
     erroReativar: "Erro ao reativar o banco",
+    excluido: "Banco exclu\xEDdo",
+    erroExcluir: "Erro ao excluir o banco",
     vigenciaRegistrada: "Vig\xEAncia registrada",
     erroVigencia: "Erro ao registrar a vig\xEAncia",
     vigenciaEditada: "Vig\xEAncia corrigida",
@@ -36157,6 +36164,7 @@ var erros = {
     incluirORamo: "Falha ao incluir o ramo: {{detalhe}}",
     moverOModulo: "Falha ao mover o m\xF3dulo: {{detalhe}}",
     reativarOBanco: "Falha ao reativar o banco: {{detalhe}}",
+    excluirOBanco: "Falha ao excluir o banco: {{detalhe}}",
     registrarAVigencia: "Falha ao registrar a vig\xEAncia: {{detalhe}}",
     corrigirAVigencia: "Falha ao corrigir a vig\xEAncia: {{detalhe}}",
     excluirAVigencia: "Falha ao excluir a vig\xEAncia: {{detalhe}}",
@@ -37198,7 +37206,12 @@ var empresasCadastro2 = {
     motivo: "Reason",
     motivoPlaceholder: "E.g.: end of the COMEX contract",
     reativarTitulo: "Reactivate {{nome}}?",
-    reativarHoras: "From the next open month, it receives the hours of its scope again"
+    reativarHoras: "From the next open month, it receives the hours of its scope again",
+    excluir: "Delete {{nome}}",
+    excluirTitulo: "Delete {{nome}}?",
+    excluirConfiguracao: "The bank leaves the company together with its scope, baseline and carryover",
+    excluirSemHistorico: "Only for a bank registered by mistake: with a closing, adjustment, request or Book, it stays inactive",
+    excluirMotivoPlaceholder: "E.g.: registered by mistake"
   },
   edicaoBanco: {
     novo: "New bank",
@@ -38677,6 +38690,8 @@ var avisos2 = {
     erroInativar: "Could not deactivate the bank",
     reativado: "Bank reactivated",
     erroReativar: "Could not reactivate the bank",
+    excluido: "Bank deleted",
+    erroExcluir: "Could not delete the bank",
     vigenciaRegistrada: "Validity period registered",
     erroVigencia: "Could not register the validity period",
     vigenciaEditada: "Validity period corrected",
@@ -38927,6 +38942,7 @@ var erros2 = {
     incluirORamo: "Could not add the sector: {{detalhe}}",
     moverOModulo: "Could not move the module: {{detalhe}}",
     reativarOBanco: "Could not reactivate the bank: {{detalhe}}",
+    excluirOBanco: "Could not delete the bank: {{detalhe}}",
     registrarAVigencia: "Could not register the validity period: {{detalhe}}",
     corrigirAVigencia: "Could not correct the validity period: {{detalhe}}",
     excluirAVigencia: "Could not delete the validity period: {{detalhe}}",
@@ -39965,7 +39981,12 @@ var empresasCadastro3 = {
     motivo: "Motivo",
     motivoPlaceholder: "Ej.: fin del contrato COMEX",
     reativarTitulo: "\xBFReactivar {{nome}}?",
-    reativarHoras: "A partir del pr\xF3ximo mes abierto, vuelve a recibir las horas de su alcance"
+    reativarHoras: "A partir del pr\xF3ximo mes abierto, vuelve a recibir las horas de su alcance",
+    excluir: "Eliminar {{nome}}",
+    excluirTitulo: "\xBFEliminar {{nome}}?",
+    excluirConfiguracao: "El banco sale de la empresa junto con su alcance, baseline y traspaso",
+    excluirSemHistorico: "Solo para un banco registrado por error: con cierre, reajuste, requerimiento o Book, sigue inactivo",
+    excluirMotivoPlaceholder: "Ej.: registrado por error"
   },
   edicaoBanco: {
     novo: "Nuevo banco",
@@ -41444,6 +41465,8 @@ var avisos3 = {
     erroInativar: "No fue posible inactivar el banco",
     reativado: "Banco reactivado",
     erroReativar: "No fue posible reactivar el banco",
+    excluido: "Banco eliminado",
+    erroExcluir: "No fue posible eliminar el banco",
     vigenciaRegistrada: "Vigencia registrada",
     erroVigencia: "No fue posible registrar la vigencia",
     vigenciaEditada: "Vigencia corregida",
@@ -41694,6 +41717,7 @@ var erros3 = {
     incluirORamo: "No fue posible incluir el ramo: {{detalhe}}",
     moverOModulo: "No fue posible mover el m\xF3dulo: {{detalhe}}",
     reativarOBanco: "No fue posible reactivar el banco: {{detalhe}}",
+    excluirOBanco: "No fue posible eliminar el banco: {{detalhe}}",
     registrarAVigencia: "No fue posible registrar la vigencia: {{detalhe}}",
     corrigirAVigencia: "No fue posible corregir la vigencia: {{detalhe}}",
     excluirAVigencia: "No fue posible eliminar la vigencia: {{detalhe}}",

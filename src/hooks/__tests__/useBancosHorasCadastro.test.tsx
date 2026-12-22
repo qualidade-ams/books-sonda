@@ -27,6 +27,7 @@ vi.mock('@/services/bancosHorasCadastroService', () => ({
     novaVigencia: vi.fn(),
     editarVigencia: vi.fn(),
     excluirVigencia: vi.fn(),
+    excluir: vi.fn(),
     encerrarEscopo: vi.fn(),
     novaVigenciaEscopo: vi.fn(),
   },
@@ -166,6 +167,34 @@ describe('useBancosHorasCadastro', () => {
     expect(service.excluirVigencia).toHaveBeenCalledWith(exclusao);
     expect(toast).toHaveBeenCalledWith({ title: 'avisos.bancos.vigenciaExcluida' });
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['bancos-horas-cadastro', 'e1'] });
+  });
+
+  it('excluir banco grava pelo service, avisa e recarrega os bancos e a empresa', async () => {
+    service.excluir.mockResolvedValue(undefined);
+    const { client, wrapper } = criarWrapper();
+    const invalidar = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useBancosHorasCadastro('e1'), { wrapper });
+
+    await act(() => result.current.excluir({ bancoId: 'b1', motivo: 'Cadastrado errado' }));
+
+    expect(service.excluir).toHaveBeenCalledWith('b1', 'Cadastrado errado');
+    expect(toast).toHaveBeenCalledWith({ title: 'avisos.bancos.excluido' });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['bancos-horas-cadastro', 'e1'] });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['empresas-cadastro'] });
+  });
+
+  it('erro ao excluir banco aparece no aviso', async () => {
+    service.excluir.mockRejectedValue(new Error('O banco "X" já tem histórico'));
+    const { wrapper } = criarWrapper();
+    const { result } = renderHook(() => useBancosHorasCadastro('e1'), { wrapper });
+
+    await act(() => result.current.excluir({ bancoId: 'b1', motivo: 'x' }).catch(() => undefined));
+
+    expect(toast).toHaveBeenCalledWith({
+      title: 'avisos.bancos.erroExcluir',
+      description: 'O banco "X" já tem histórico',
+      variant: 'destructive',
+    });
   });
 
   it('encerrar e reabrir item do escopo gravam pelo service, avisam e recarregam', async () => {
