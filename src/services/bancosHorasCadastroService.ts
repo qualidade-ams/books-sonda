@@ -390,6 +390,17 @@ export class BancosHorasCadastroService {
     if (error) throw falha('inativar o banco', error);
   }
 
+  /** Exclui banco inativo e sem histórico, cadastrado por engano (função do banco) */
+  async excluir(bancoId: string, motivo: string): Promise<void> {
+    const limpo = motivo.trim();
+    if (!limpo) throw new ErroTraduzivel('erros.motivo', {}, 'Informe o motivo da alteração.');
+    const { error } = await this.cliente.rpc('bancos_horas_excluir', {
+      p_banco_id: bancoId,
+      p_motivo: limpo,
+    });
+    if (error) throw falha('excluir o banco', error);
+  }
+
   async reativar(bancoId: string): Promise<void> {
     const { error } = await this.cliente
       .from('bancos_horas')

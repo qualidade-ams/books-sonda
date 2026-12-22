@@ -329,6 +329,13 @@ const empresasCadastro = {
     motivoPlaceholder: 'E.g.: end of the COMEX contract',
     reativarTitulo: 'Reactivate {{nome}}?',
     reativarHoras: 'From the next open month, it receives the hours of its scope again',
+    excluir: 'Delete {{nome}}',
+    excluirTitulo: 'Delete {{nome}}?',
+    excluirConfiguracao:
+      'The bank leaves the company together with its scope, baseline and carryover',
+    excluirSemHistorico:
+      'Only for a bank registered by mistake: with a closing, adjustment, request or Book, it stays inactive',
+    excluirMotivoPlaceholder: 'E.g.: registered by mistake',
   },
   edicaoBanco: {
     novo: 'New bank',

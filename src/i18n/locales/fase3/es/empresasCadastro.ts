@@ -330,6 +330,12 @@ const empresasCadastro = {
     motivoPlaceholder: 'Ej.: fin del contrato COMEX',
     reativarTitulo: '¿Reactivar {{nome}}?',
     reativarHoras: 'A partir del próximo mes abierto, vuelve a recibir las horas de su alcance',
+    excluir: 'Eliminar {{nome}}',
+    excluirTitulo: '¿Eliminar {{nome}}?',
+    excluirConfiguracao: 'El banco sale de la empresa junto con su alcance, baseline y traspaso',
+    excluirSemHistorico:
+      'Solo para un banco registrado por error: con cierre, reajuste, requerimiento o Book, sigue inactivo',
+    excluirMotivoPlaceholder: 'Ej.: registrado por error',
   },
   edicaoBanco: {
     novo: 'Nuevo banco',

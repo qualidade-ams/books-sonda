@@ -79,6 +79,14 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
     onSettled: recarregar,
   });
 
+  const excluir = useMutation({
+    mutationFn: ({ bancoId, motivo }: { bancoId: string; motivo: string }) =>
+      bancosHorasCadastroService.excluir(bancoId, motivo),
+    onSuccess: () => toast({ title: t('avisos.bancos.excluido') }),
+    onError: avisarErro(t('avisos.bancos.erroExcluir')),
+    onSettled: recarregar,
+  });
+
   const novaVigencia = useMutation({
     mutationFn: (input: NovaVigenciaInput) => bancosHorasCadastroService.novaVigencia(input),
     onSuccess: () => toast({ title: t('avisos.bancos.vigenciaRegistrada') }),
@@ -125,6 +133,7 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
     reordenar: reordenar.mutateAsync,
     inativar: inativar.mutateAsync,
     reativar: reativar.mutateAsync,
+    excluir: excluir.mutateAsync,
     novaVigencia: novaVigencia.mutateAsync,
     editarVigencia: editarVigencia.mutateAsync,
     excluirVigencia: excluirVigencia.mutateAsync,
@@ -136,6 +145,7 @@ export function useBancosHorasCadastro(empresaId: string | undefined) {
       reordenar.isPending ||
       inativar.isPending ||
       reativar.isPending ||
+      excluir.isPending ||
       novaVigencia.isPending ||
       editarVigencia.isPending ||
       excluirVigencia.isPending ||

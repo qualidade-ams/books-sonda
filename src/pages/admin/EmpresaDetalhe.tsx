@@ -468,6 +468,7 @@ export default function EmpresaDetalhe() {
                 onReordenar={bancosHook.reordenar}
                 onInativar={(banco, motivo) => bancosHook.inativar({ bancoId: banco.id, motivo })}
                 onReativar={(banco) => bancosHook.reativar(banco.id)}
+                onExcluir={(banco, motivo) => bancosHook.excluir({ bancoId: banco.id, motivo })}
                 onTentarNovamente={bancosHook.recarregar}
               />
             ) : aba === 'contatos' ? (

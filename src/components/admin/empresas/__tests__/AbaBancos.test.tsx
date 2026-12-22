@@ -112,6 +112,7 @@ const props = {
   onReordenar: vi.fn(async () => undefined),
   onInativar: vi.fn(async () => undefined),
   onReativar: vi.fn(async () => undefined),
+  onExcluir: vi.fn(async () => undefined),
   onTentarNovamente: vi.fn(),
 };
 const renderizar = (extra = {}) =>
@@ -188,6 +189,31 @@ describe('AbaBancos', () => {
       ).getByRole('button', { name: 'fase3Comum.reativar' })
     );
     await waitFor(() => expect(onReativar).toHaveBeenCalledWith(BANCOS[2]));
+  });
+
+  it('só o banco inativo tem a lixeira, que pede o motivo antes de excluir', async () => {
+    const onExcluir = vi.fn(async () => undefined);
+    renderizar({ onExcluir });
+    expect(cartao('COMEX').queryByRole('button', { name: /bancos.excluir/ })).toBeNull();
+    expect(cartao('PADRAO').queryByRole('button', { name: /bancos.excluir/ })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'empresasCadastro.bancos.excluir {"nome":"ANTIGO"}' })
+    );
+    const dialogo = screen.getByRole('alertdialog', {
+      name: 'empresasCadastro.bancos.excluirTitulo {"nome":"ANTIGO"}',
+    });
+    expect(
+      within(dialogo).getByText('empresasCadastro.bancos.excluirConfiguracao')
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText('empresasCadastro.bancos.excluirSemHistorico')
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialogo).getByLabelText(/empresasCadastro.bancos.motivo/), {
+      target: { value: 'Cadastrado errado' },
+    });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'fase3Comum.excluir' }));
+    await waitFor(() => expect(onExcluir).toHaveBeenCalledWith(BANCOS[2], 'Cadastrado errado'));
   });
 
   it('editar e novo banco chamam a tela; só visualiza mostra a prioridade sem botões', () => {

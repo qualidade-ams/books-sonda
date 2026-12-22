@@ -106,6 +106,7 @@ const erros = {
     incluirORamo: 'No fue posible incluir el ramo: {{detalhe}}',
     moverOModulo: 'No fue posible mover el módulo: {{detalhe}}',
     reativarOBanco: 'No fue posible reactivar el banco: {{detalhe}}',
+    excluirOBanco: 'No fue posible eliminar el banco: {{detalhe}}',
     registrarAVigencia: 'No fue posible registrar la vigencia: {{detalhe}}',
     corrigirAVigencia: 'No fue posible corregir la vigencia: {{detalhe}}',
     excluirAVigencia: 'No fue posible eliminar la vigencia: {{detalhe}}',

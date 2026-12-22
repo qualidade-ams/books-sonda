@@ -11,6 +11,8 @@ const avisos = {
     erroInativar: 'Could not deactivate the bank',
     reativado: 'Bank reactivated',
     erroReativar: 'Could not reactivate the bank',
+    excluido: 'Bank deleted',
+    erroExcluir: 'Could not delete the bank',
     vigenciaRegistrada: 'Validity period registered',
     erroVigencia: 'Could not register the validity period',
     vigenciaEditada: 'Validity period corrected',

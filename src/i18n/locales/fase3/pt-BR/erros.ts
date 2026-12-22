@@ -105,6 +105,7 @@ const erros = {
     incluirORamo: 'Falha ao incluir o ramo: {{detalhe}}',
     moverOModulo: 'Falha ao mover o módulo: {{detalhe}}',
     reativarOBanco: 'Falha ao reativar o banco: {{detalhe}}',
+    excluirOBanco: 'Falha ao excluir o banco: {{detalhe}}',
     registrarAVigencia: 'Falha ao registrar a vigência: {{detalhe}}',
     corrigirAVigencia: 'Falha ao corrigir a vigência: {{detalhe}}',
     excluirAVigencia: 'Falha ao excluir a vigência: {{detalhe}}',

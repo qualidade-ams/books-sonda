@@ -136,6 +136,7 @@ function cenario() {
       bancos_horas_nova_vigencia: () => 'v-novo',
       bancos_horas_editar_vigencia: () => null,
       bancos_horas_excluir_vigencia: () => null,
+      bancos_horas_excluir: () => null,
       bancos_horas_escopo_encerrar: () => null,
     }
   );
@@ -437,6 +438,38 @@ describe('BancosHorasCadastroService — ordem, situação e vigências', () => 
       new BancosHorasCadastroService(fake as any).inativar('b-edocs', ' ')
     ).rejects.toMatchObject({ message: 'Informe o motivo da alteração.', chave: 'erros.motivo' });
     expect(fake.chamadasRpc).toHaveLength(0);
+  });
+
+  it('exclui o banco pela função do banco, com o motivo limpo', async () => {
+    const fake = cenario();
+    await new BancosHorasCadastroService(fake as any).excluir('b-antigo', ' Cadastrado errado ');
+    expect(fake.chamadasRpc).toEqual([
+      {
+        nome: 'bancos_horas_excluir',
+        args: { p_banco_id: 'b-antigo', p_motivo: 'Cadastrado errado' },
+      },
+    ]);
+  });
+
+  it('excluir exige motivo', async () => {
+    const fake = cenario();
+    await expect(
+      new BancosHorasCadastroService(fake as any).excluir('b-antigo', ' ')
+    ).rejects.toMatchObject({ message: 'Informe o motivo da alteração.', chave: 'erros.motivo' });
+    expect(fake.chamadasRpc).toHaveLength(0);
+  });
+
+  it('excluir repassa a recusa do banco (banco com histórico)', async () => {
+    const fake = cenario();
+    fake.rpc = async () => ({
+      data: null,
+      error: {
+        message: 'O banco "X" já tem histórico e não pode ser excluído: mantenha-o inativo.',
+      },
+    });
+    await expect(
+      new BancosHorasCadastroService(fake as any).excluir('b-antigo', 'x')
+    ).rejects.toThrow('O banco "X" já tem histórico e não pode ser excluído: mantenha-o inativo.');
   });
 
   it('reativar limpa quando e quem inativou', async () => {

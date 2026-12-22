@@ -105,6 +105,7 @@ const erros = {
     incluirORamo: 'Could not add the sector: {{detalhe}}',
     moverOModulo: 'Could not move the module: {{detalhe}}',
     reativarOBanco: 'Could not reactivate the bank: {{detalhe}}',
+    excluirOBanco: 'Could not delete the bank: {{detalhe}}',
     registrarAVigencia: 'Could not register the validity period: {{detalhe}}',
     corrigirAVigencia: 'Could not correct the validity period: {{detalhe}}',
     excluirAVigencia: 'Could not delete the validity period: {{detalhe}}',
