@@ -39,8 +39,28 @@ import { consultar, indice, mesesARefazer, PASTA_SAIDA, urlDoProjeto, type Linha
 
 const MOTIVO = `Recálculo dos fechamentos: ${MOTIVO_ACERTO}`;
 
-/** Divergentes que o usuário aprovar incluir (o recálculo completo leva também o que mudou) */
+/**
+ * Divergentes que o usuário aprovar incluir (o recálculo completo leva também o que mudou).
+ * Gravações feitas em 22/12/2026:
+ *   1ª: 20 incluídas, nenhuma divergente.
+ *   2ª: AXALTA — o De-para de 15/12 (COMPLY › Fiscal nos grupos COMPLY/SATI -
+ *     INVENTÁRIO/INDUSTRIALIZAÇÃO) moveu 15 min de 08/2026 do padrão para o Fiscal depois do
+ *     fechamento de 10/2026.
+ *   3ª: FORTLEV — o mesmo De-para (grupo SPED FISCAL/PRIS) moveu 2:05 de 10/2026 (chamado
+ *     9610358) do padrão para o Comex + Fiscal depois do fechamento de 09/12; o recálculo leva
+ *     também a saída de 05:40 do acerto em 10/2026 (chamados 9475932 e 9607214, contados pelo
+ *     legado e hoje Banco=N).
+ *   4ª: KLABIN — o chamado 9278570 trocou de Erro Programa Standard (Banco=N) para Erro de
+ *     programa especifico (Banco=S) em 18/12 e passou a contar 8:30 em 09/2026 e 10:30 em
+ *     11/2026; as entradas do acerto compensam (consumo de 11/2026 sobe, saldo igual).
+ *   5ª: MOTIVA — em 18/12 o requerimento RF-9179351 (20h, 08/2026) foi do padrão para o Comex
+ *     e entraram duas saídas manuais no Comex (0:40 em 07/2026 e 1:10 em 08/2026); o Comex
+ *     passa a bater mês a mês com o legado e o padrão zera em 11/2026.
+ */
 const DIVERGENTES_APROVADAS: string[] = [];
+
+/** Só estas empresas são calculadas (vazio: todas as do acerto) */
+const SOMENTE: string[] = [];
 
 const LOTE = 1000;
 
@@ -108,6 +128,7 @@ async function main() {
       )
     ).filter((f) => indice(f as MesAno) >= indice(desde));
     if (fechamentos.length === 0) continue;
+    if (SOMENTE.length > 0 && !SOMENTE.includes(nomes.get(empresaId) ?? '')) continue;
     aRefazer.push({
       id: empresaId,
       nome: nomes.get(empresaId) ?? empresaId,
