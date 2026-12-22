@@ -59,6 +59,7 @@ const bancosPorEmpresa: Record<string, BancoCadastro[]> = {
   beta: [],
 };
 const mesesPedidos: string[][] = [];
+const bancosPedidos: (string | undefined)[] = [];
 const buscarQuadro = vi.fn().mockResolvedValue({});
 const lancamentos = {
   reajustes: [],
@@ -150,11 +151,14 @@ vi.mock('@/hooks/useControleBancoHoras', () => ({
   },
   useControleEmpresas: () => empresas,
   useBuscarQuadro: () => buscarQuadro,
-  useControleBancos: (empresaId: string) => ({
-    bancos: bancosPorEmpresa[empresaId] ?? [],
-    isLoading: false,
-    error: null,
-  }),
+  useControleBancos: (empresaId: string) => (
+    bancosPedidos.push(empresaId),
+    {
+      bancos: bancosPorEmpresa[empresaId] ?? [],
+      isLoading: false,
+      error: null,
+    }
+  ),
   useQuadroControle: (_empresaId: string, meses: { ano: number; mes: number }[]) => {
     mesesPedidos.push(meses.map((m) => `${m.ano}-${m.mes}`));
     return { quadro: {}, isLoading: false, error: null, recarregar: vi.fn() };
@@ -179,7 +183,7 @@ beforeEach(() => {
   saldoPedido.length = 0;
 });
 
-const renderizar = (rota = '/admin/bancos-horas') =>
+const renderizar = (rota = '/admin/bancos-horas?empresa=alfa') =>
   render(
     <MemoryRouter initialEntries={[rota]}>
       <TooltipProvider>
@@ -195,7 +199,22 @@ const periodoEscolhido = () =>
     .querySelector('[aria-hidden="false"]')?.textContent;
 
 describe('ControleBancosHoras', () => {
-  it('abre na primeira empresa, no primeiro banco e no período atual', () => {
+  it('abre sem empresa escolhida: pede para o usuário escolher e não busca bancos', async () => {
+    bancosPedidos.length = 0;
+    renderizar('/admin/bancos-horas');
+    expect(screen.getByRole('combobox', { name: 'controleBancoHoras.empresa' })).toHaveTextContent(
+      'fase3Comum.selecione'
+    );
+    expect(screen.getByText('controleBancoHoras.escolhaEmpresa')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'BANCO COMEX' })).not.toBeInTheDocument();
+    expect(screen.queryByText('controleBancoHoras.modelo.liberada')).not.toBeInTheDocument();
+    expect(bancosPedidos.every((id) => id === undefined)).toBe(true);
+    await userEvent.click(screen.getByRole('combobox', { name: 'controleBancoHoras.empresa' }));
+    await userEvent.click(screen.getByRole('option', { name: 'ALFA' }));
+    expect(screen.getByRole('heading', { name: 'BANCO COMEX' })).toBeInTheDocument();
+  });
+
+  it('com a empresa escolhida, abre no primeiro banco e no período atual', () => {
     renderizar();
     expect(screen.getByRole('combobox', { name: 'controleBancoHoras.empresa' })).toHaveTextContent(
       'ALFA'

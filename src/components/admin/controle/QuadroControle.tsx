@@ -110,7 +110,15 @@ export function QuadroControle({
     unidade === 'horas' ? (
       <HoursValue minutos={n} cor={opcoes.cor} sinal={opcoes.sinal} />
     ) : (
-      <span className={cn('tabular-nums', opcoes.cor && n < 0 && 'text-ds-danger-fg')}>{n}</span>
+      <span
+        className={cn(
+          'tabular-nums',
+          opcoes.cor && n < 0 && 'text-ds-danger-fg',
+          opcoes.cor && n > 0 && 'text-ds-success-fg'
+        )}
+      >
+        {n}
+      </span>
     );
   const linha = (
     id: Campo,
@@ -156,7 +164,12 @@ export function QuadroControle({
       : linha('reajustes', q('reajustes'), {}, { sinal: 'sempre' }),
     linha('consumoTotal', q('consumoTotal'), { enfase: 'total' }),
     linha('saldo', q('saldo'), { enfase: 'total' }, { cor: 'saldo' }),
-    linha('repasse', q('repasse', { n: ref?.resultado?.percentualRepasse ?? 0 })),
+    linha(
+      'repasse',
+      q('repasse', { n: ref?.resultado?.percentualRepasse ?? 0 }),
+      {},
+      { cor: 'saldo' }
+    ),
   ];
   const entreBancos = algum('consumidoDeOutros') || algum('cedidoAOutros');
   if (algum('consumidoDeOutros'))

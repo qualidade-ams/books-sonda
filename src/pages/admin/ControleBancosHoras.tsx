@@ -94,7 +94,8 @@ export default function ControleBancosHoras() {
   const hoje = useMemo(() => mesAtual(), []);
 
   const { empresas, isLoading: carregandoEmpresas, error: erroEmpresas } = useControleEmpresas();
-  const empresaId = parametros.get('empresa') ?? empresas[0]?.id;
+  // Abre sem empresa: o usuário escolhe o cliente (nada é carregado antes disso)
+  const empresaId = parametros.get('empresa') ?? undefined;
   const empresa = empresas.find((e) => e.id === empresaId);
   const {
     bancos: todos,
@@ -215,6 +216,12 @@ export default function ControleBancosHoras() {
               className="h-[116px] animate-pulse rounded-xl border border-ds-border bg-ds-bg-surface"
             />
           ))}
+        </div>
+      );
+    if (empresas.length && !empresaId)
+      return (
+        <div className="ds-surgir relative !-mt-16 rounded-xl border border-ds-border bg-ds-bg-surface shadow-[0_8px_24px_-12px_rgba(0,0,0,0.2)] md:!-mt-20">
+          <EmptyState icone={<Clock />} titulo={c('escolhaEmpresa')} />
         </div>
       );
     if (!banco)
@@ -453,6 +460,9 @@ export default function ControleBancosHoras() {
                     onChange={(e) => escolher({ empresa: e.target.value, banco: null })}
                     className="w-full sm:w-64"
                   >
+                    <option value="" disabled>
+                      {t('fase3Comum.selecione')}
+                    </option>
                     {empresas.map((e) => (
                       <option key={e.id} value={e.id}>
                         {e.nome}
