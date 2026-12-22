@@ -119,6 +119,35 @@ describe('QuadroControle', () => {
     expect(linhaTickets.getByText('120')).toHaveClass('text-ds-success-fg');
   });
 
+  it('repasse anterior com a mesma cor: negativo em vermelho, positivo em verde', () => {
+    const comAnterior = (m: number, repasseAnterior: number) =>
+      resultado(m, {
+        horas: unidade({ repasseAnterior }),
+        tickets: unidade({ repasseAnterior }),
+      });
+    const meses = [
+      mes(7, 'fechado', comAnterior(7, -90)),
+      mes(8, 'aberto', comAnterior(8, 120)),
+      mes(9, 'futuro', comAnterior(9, 0)),
+    ];
+    const { unmount } = render(<QuadroControle {...props} meses={meses} />);
+    const anterior = linha(/controleBancoHoras.quadro.repasseAnterior/);
+    expect(anterior.getByText('−01:30')).toHaveClass('text-ds-danger-fg');
+    expect(anterior.getByText('02:00')).toHaveClass('text-ds-success-fg');
+    expect(anterior.getByText('00:00')).not.toHaveClass('text-ds-success-fg', 'text-ds-danger-fg');
+    unmount();
+
+    const tickets = { ...BANCO, tipoContrato: 'tickets' } as BancoCadastro;
+    render(<QuadroControle {...props} banco={tickets} meses={meses} />);
+    const linhaTickets = within(
+      within(screen.getByRole('table')).getByRole('row', {
+        name: /controleBancoHoras.quadro.repasseAnterior/,
+      })
+    );
+    expect(linhaTickets.getByText('-90')).toHaveClass('text-ds-danger-fg');
+    expect(linhaTickets.getByText('120')).toHaveClass('text-ds-success-fg');
+  });
+
   it('só o mês corrente fica em destaque, não o mês antigo ainda sem fechar', () => {
     const meses = [
       mes(9, 'aberto', resultado(9)),
