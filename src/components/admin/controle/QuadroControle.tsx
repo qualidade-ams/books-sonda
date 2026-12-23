@@ -95,7 +95,10 @@ export function QuadroControle({
   const { t, i18n } = useTranslation();
   const q = (chave: string, valores?: Record<string, unknown>) =>
     t(`controleBancoHoras.quadro.${chave}`, valores);
-  const [cobrancaLocal, setCobrancaLocal] = useState<Unidade>(unidadePrincipal(banco.tipoContrato));
+  // No banco de horas e tickets, abre em Tickets, a primeira aba
+  const [cobrancaLocal, setCobrancaLocal] = useState<Unidade>(
+    banco.tipoContrato === 'ambos' ? 'tickets' : unidadePrincipal(banco.tipoContrato)
+  );
   const cobranca = cobrancaEscolhida ?? cobrancaLocal;
   const setCobranca = onCobranca ?? setCobrancaLocal;
   const [copiado, setCopiado] = useState(false);
@@ -229,8 +232,8 @@ export function QuadroControle({
           <Escolha<Unidade>
             rotulo={q('cobranca')}
             opcoes={[
-              { valor: 'horas', rotulo: q('horas') },
               { valor: 'tickets', rotulo: q('tickets') },
+              { valor: 'horas', rotulo: q('horas') },
             ]}
             valor={cobranca}
             onChange={setCobranca}

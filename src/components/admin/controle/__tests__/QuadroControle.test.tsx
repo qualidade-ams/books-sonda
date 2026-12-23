@@ -183,6 +183,21 @@ describe('QuadroControle', () => {
     expect(linha(/controleBancoHoras.quadro.reajustes/).getByText('+00:30')).toBeInTheDocument();
   });
 
+  it('banco de horas e tickets: a aba Tickets vem antes de Horas e já abre nela', () => {
+    const ambos = { ...BANCO, tipoContrato: 'ambos' } as BancoCadastro;
+    render(<QuadroControle {...props} banco={ambos} />);
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      'controleBancoHoras.quadro.tickets',
+      'controleBancoHoras.quadro.horas',
+    ]);
+    expect(screen.getByRole('radio', { name: 'controleBancoHoras.quadro.tickets' })).toBeChecked();
+    expect(
+      screen.getByRole('table', {
+        name: 'controleBancoHoras.quadro.rotuloTickets {"banco":"BANCO COMEX"}',
+      })
+    ).toBeInTheDocument();
+  });
+
   it('banco de horas e tickets troca a cobrança mostrada', () => {
     const ambos = { ...BANCO, tipoContrato: 'ambos' } as BancoCadastro;
     const comTickets = MESES.map((m) => ({
