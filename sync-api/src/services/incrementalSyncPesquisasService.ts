@@ -657,11 +657,40 @@ export async function sincronizarPesquisasIncremental(
   }
 }
 
+const PAGINA_PENDENTES = 1000;
+
+/**
+ * Pendentes sem data de resposta (origem sql_server), em páginas: o Supabase
+ * devolve no máximo 1.000 linhas por consulta, e sem paginar as demais nunca
+ * eram conferidas.
+ */
+async function buscarPendentesSemResposta(): Promise<Array<{ id: string; nro_caso: string; cliente: string; empresa: string }>> {
+  const pendentes: Array<{ id: string; nro_caso: string; cliente: string; empresa: string }> = [];
+  for (let de = 0; ; de += PAGINA_PENDENTES) {
+    const { data, error } = await supabase
+      .from('pesquisas_satisfacao')
+      .select('id, nro_caso, cliente, empresa')
+      .eq('origem', 'sql_server')
+      .eq('status', 'pendente')
+      .is('data_resposta', null)
+      .not('nro_caso', 'is', null)
+      .order('id')
+      .range(de, de + PAGINA_PENDENTES - 1);
+
+    if (error) {
+      console.error('❌ [SYNC] Erro ao buscar pendentes:', error.message);
+      throw error;
+    }
+    pendentes.push(...(data ?? []));
+    if (!data || data.length < PAGINA_PENDENTES) return pendentes;
+  }
+}
+
 /**
  * Etapa 2: Buscar registros pendentes no Supabase sem resposta e verificar se o SQL Server já tem resposta
  * Se sim, atualizar apenas os campos de resposta
  */
-async function atualizarRespostasPendentes(pool: sql.ConnectionPool): Promise<{
+export async function atualizarRespostasPendentes(pool: sql.ConnectionPool): Promise<{
   total_verificados: number;
   atualizados: number;
   erros: number;
@@ -671,21 +700,10 @@ async function atualizarRespostasPendentes(pool: sql.ConnectionPool): Promise<{
   try {
     // 1. Buscar no Supabase registros pendentes sem resposta (origem sql_server)
     console.log('📝 [SYNC] Buscando registros pendentes sem resposta no Supabase...');
-    
-    const { data: pendentes, error } = await supabase
-      .from('pesquisas_satisfacao')
-      .select('id, nro_caso, cliente, empresa')
-      .eq('origem', 'sql_server')
-      .eq('status', 'pendente')
-      .is('data_resposta', null)
-      .not('nro_caso', 'is', null);
 
-    if (error) {
-      console.error('❌ [SYNC] Erro ao buscar pendentes:', error);
-      throw error;
-    }
+    const pendentes = await buscarPendentesSemResposta();
 
-    if (!pendentes || pendentes.length === 0) {
+    if (pendentes.length === 0) {
       console.log('✅ [SYNC] Nenhum registro pendente sem resposta encontrado');
       return resultado;
     }
@@ -695,6 +713,7 @@ async function atualizarRespostasPendentes(pool: sql.ConnectionPool): Promise<{
 
     // 2. Buscar no SQL Server se esses nro_caso já têm resposta
     const nroCasos = pendentes.map(p => p.nro_caso).filter(Boolean);
+    const pendentePorCaso = new Map(pendentes.map(p => [p.nro_caso, p]));
     
     if (nroCasos.length === 0) {
       console.log('⚠️ [SYNC] Nenhum nro_caso válido para verificar');
@@ -731,7 +750,7 @@ async function atualizarRespostasPendentes(pool: sql.ConnectionPool): Promise<{
       // 3. Atualizar no Supabase
       for (const registro of resultSql.recordset) {
         try {
-          const pendente = pendentes.find(p => p.nro_caso === registro.Nro_Caso);
+          const pendente = pendentePorCaso.get(registro.Nro_Caso);
           if (!pendente) continue;
 
           const dadosUpdate = {
