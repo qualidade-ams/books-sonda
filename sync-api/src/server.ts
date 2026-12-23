@@ -35,6 +35,7 @@ import { criarEnviadorWebhook } from './services/webhookEmailService';
 import { criarEnvioIcInativos } from './services/envioIcInativosService';
 import { criarVerificadorReplica } from './services/verificacaoReplicaService';
 import { validarEspecialistas } from './services/validacaoEspecialistas';
+import { validarPesquisas } from './services/validacaoPesquisas';
 import { hostDeEscuta } from './utils/rede';
 import { criarSqlConfig } from './config/sqlConfig';
 
@@ -521,56 +522,18 @@ export async function executarValidacaoSync(pool: sql.ConnectionPool) {
   // ==========================================
   try {
     console.log('📊 [VALIDATE] Validando pesquisas...');
-    
-    // Contar no SQL Server (com os mesmos filtros do sync)
-    const querySqlPesquisas = `
-      SELECT COUNT(*) as total
-      FROM ${process.env.SQL_TABLE || 'AMSpesquisa'}
-      WHERE (Grupo NOT LIKE 'AMS SAP%' OR Grupo IS NULL)
-        AND [Data_Fechamento (Date-Hour-Minute-Second)] >= '2026-01-01 00:00:00'
-        AND LOWER(LTRIM(RTRIM(Cliente))) != 'user - ams - teste'
-    `;
-    const resultSqlPesquisas = await pool.request().query(querySqlPesquisas);
-    const totalSqlPesquisas = resultSqlPesquisas.recordset[0].total;
 
-    // Contar registros sem Data_Ultima_Modificacao (possíveis perdidos)
-    const querySemModificacao = `
-      SELECT COUNT(*) as total
-      FROM ${process.env.SQL_TABLE || 'AMSpesquisa'}
-      WHERE [Data_Ultima_Modificacao (Year)] IS NULL
-        AND (Grupo NOT LIKE 'AMS SAP%' OR Grupo IS NULL)
-        AND [Data_Fechamento (Date-Hour-Minute-Second)] >= '2026-01-01 00:00:00'
-        AND LOWER(LTRIM(RTRIM(Cliente))) != 'user - ams - teste'
-    `;
-    const resultSemModificacao = await pool.request().query(querySemModificacao);
-    const totalSemModificacao = resultSemModificacao.recordset[0].total;
+    // Chamados distintos: o Aranda repete linhas do mesmo chamado, o sync guarda uma
+    const validacaoPesq = await validarPesquisas(pool, supabase);
+    const diferenca = validacaoPesq.diferenca;
 
-    // Contar no Supabase
-    const { count: totalSupabasePesquisas, error: errPesquisas } = await supabase
-      .from('pesquisas_satisfacao')
-      .select('*', { count: 'exact', head: true })
-      .eq('origem', 'sql_server');
-    
-    if (errPesquisas) throw errPesquisas;
-
-    const diferenca = totalSqlPesquisas - (totalSupabasePesquisas || 0);
-    
-    resultado.tabelas['pesquisas'] = {
-      sql_server: totalSqlPesquisas,
-      supabase: totalSupabasePesquisas || 0,
-      diferenca: diferenca,
-      sem_data_modificacao: totalSemModificacao,
-      status: diferenca === 0 ? '✅ OK' : diferenca > 0 ? `⚠️ Faltam ${diferenca} registros` : `🔄 Supabase tem ${Math.abs(diferenca)} a mais`,
-      nota: totalSemModificacao > 0 
-        ? `⚠️ ${totalSemModificacao} registros no SQL Server sem Data_Ultima_Modificacao (não são capturados pelo sync incremental)` 
-        : null
-    };
+    resultado.tabelas['pesquisas'] = validacaoPesq;
 
     // Log detalhado da validação de pesquisas
     const statusPesquisas = diferenca === 0 ? '✅' : '⚠️';
-    console.log(`   ${statusPesquisas} pesquisas: SQL Server=${totalSqlPesquisas} | Supabase=${totalSupabasePesquisas || 0} | Diferença=${diferenca}`);
-    if (totalSemModificacao > 0) {
-      console.log(`   ⚠️  └─ ${totalSemModificacao} registros sem Data_Ultima_Modificacao (não capturados pelo sync incremental)`);
+    console.log(`   ${statusPesquisas} pesquisas: SQL Server=${validacaoPesq.sql_server} chamados (linhas: ${validacaoPesq.sql_server_linhas}) | Supabase=${validacaoPesq.supabase} | Diferença=${diferenca}`);
+    if (validacaoPesq.sem_data_modificacao > 0) {
+      console.log(`   ⚠️  └─ ${validacaoPesq.sem_data_modificacao} registros sem Data_Ultima_Modificacao (não capturados pelo sync incremental)`);
     }
     
     resultado.resumo.total_tabelas++;
