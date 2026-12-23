@@ -34,6 +34,7 @@ import { criarRenderizadorImagem } from './services/renderImagemService';
 import { criarEnviadorWebhook } from './services/webhookEmailService';
 import { criarEnvioIcInativos } from './services/envioIcInativosService';
 import { criarVerificadorReplica } from './services/verificacaoReplicaService';
+import { validarEspecialistas } from './services/validacaoEspecialistas';
 import { hostDeEscuta } from './utils/rede';
 import { criarSqlConfig } from './config/sqlConfig';
 
@@ -590,37 +591,18 @@ export async function executarValidacaoSync(pool: sql.ConnectionPool) {
   // 2. VALIDAR ESPECIALISTAS (AMSespecialistas)
   // ==========================================
   try {
-    console.log('📊 [VALIDATE] Validando especialistas...');
-    
-    const resultSqlEsp = await pool.request().query('SELECT COUNT(*) as total FROM AMSespecialistas');
-    const totalSqlEsp = resultSqlEsp.recordset[0].total;
+    console.log('📊 [VALIDATE] Validando especialistas (só ativos)...');
 
-    // Contar ativos no SQL
-    const resultSqlEspAtivos = await pool.request().query("SELECT COUNT(*) as total FROM AMSespecialistas WHERE user_active = 1");
-    const totalSqlEspAtivos = resultSqlEspAtivos.recordset[0].total;
+    // Só ativos: o sync inativa quem sai do Aranda em vez de apagar
+    const validacaoEsp = await validarEspecialistas(pool, supabase);
+    const diferenca = validacaoEsp.diferenca;
 
-    const { count: totalSupabaseEsp, error: errEsp } = await supabase
-      .from('especialistas')
-      .select('*', { count: 'exact', head: true })
-      .eq('origem', 'sql_server');
-    
-    if (errEsp) throw errEsp;
-
-    // Especialistas sincroniza TODOS (ativos + inativos) mas marca inativos
-    const diferenca = totalSqlEsp - (totalSupabaseEsp || 0);
-    
-    resultado.tabelas['especialistas'] = {
-      sql_server_total: totalSqlEsp,
-      sql_server_ativos: totalSqlEspAtivos,
-      supabase: totalSupabaseEsp || 0,
-      diferenca: diferenca,
-      status: diferenca === 0 ? '✅ OK' : diferenca > 0 ? `⚠️ Faltam ${diferenca} registros` : `🔄 Supabase tem ${Math.abs(diferenca)} a mais`
-    };
+    resultado.tabelas['especialistas'] = validacaoEsp;
 
     // Log detalhado da validação de especialistas
     const statusEsp = diferenca === 0 ? '✅' : '⚠️';
-    console.log(`   ${statusEsp} especialistas: SQL Server=${totalSqlEsp} (ativos: ${totalSqlEspAtivos}) | Supabase=${totalSupabaseEsp || 0} | Diferença=${diferenca}`);
-    
+    console.log(`   ${statusEsp} especialistas ativos: SQL Server=${validacaoEsp.sql_server} (linhas na tabela: ${validacaoEsp.sql_server_total}) | Supabase=${validacaoEsp.supabase} | Diferença=${diferenca}`);
+
     resultado.resumo.total_tabelas++;
     if (diferenca === 0) resultado.resumo.tabelas_ok++;
     else resultado.resumo.tabelas_com_diferenca++;
