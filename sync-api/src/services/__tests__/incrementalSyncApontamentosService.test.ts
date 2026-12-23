@@ -139,3 +139,63 @@ describe('sincronizarApontamentosIncremental — reconciliação por chave', () 
     expect(queries.some((q) => q.includes('@chamado0'))).toBe(false);
   });
 });
+
+describe('sincronizarApontamentosIncremental — tarefas de chamados cancelados', () => {
+  // Chamado cancelado em 23/12/2026: as tarefas saíram do AMSapontamento sem
+  // passar por AMSTarefas_Eliminadas e ficavam para sempre no Supabase
+  const TAREFA = { id: 'id-a', id_externo: 'AMSapontamento|9876913|TK-9883870', nro_chamado: '9876913', nro_tarefa: 'TK-9883870' };
+  let consultas: Consulta[];
+
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fake = criarSupabaseFake((tabela, chamadas) => {
+      if (tabela !== 'apontamentos_aranda') return null;
+      if (chamadas.some(([m]) => m === 'maybeSingle')) {
+        return { data: { data_ult_modificacao_geral: '2026-12-23T10:00:00.000Z' }, error: null };
+      }
+      if (chamadas.some(([m]) => m === 'delete')) return { data: null, error: null };
+      if (chamadas.some(([m, a]) => m === 'in' && a[0] === 'nro_chamado')) return { data: [TAREFA], error: null };
+      return null;
+    });
+    estado.cliente = fake.cliente;
+    consultas = fake.consultas;
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const apagados = () =>
+    consultas
+      .filter((c) => c.tabela === 'apontamentos_aranda' && c.chamadas.some(([m]) => m === 'delete'))
+      .flatMap((c) => c.chamadas.filter(([m, a]) => m === 'in' && a[0] === 'id').map(([, a]) => a[1]));
+
+  it('apaga a tarefa do chamado cancelado mesmo sem registro novo no período', async () => {
+    const { pool } = criarPoolFake((q) => (q.includes("Status = 'Cancelled'") ? [{ Nro_Chamado: '9876913' }] : []));
+
+    const resultado = await sincronizarApontamentosIncremental(pool);
+
+    expect(apagados()).toEqual([['id-a']]);
+    expect(resultado.deletados).toBe(1);
+    expect(resultado.mensagens.some((m) => m.includes('1 tarefa(s) de chamado(s) cancelado(s) removida(s)'))).toBe(true);
+  });
+
+  it('apaga a tarefa do chamado cancelado também quando há registros novos', async () => {
+    const outra = {
+      Nro_Chamado: '9999999',
+      Nro_Tarefa: 'TK-9999999',
+      Caso_Grupo: 'AMS APL - IMPORTACAO - N2',
+      Data_Ult_Modificacao_Geral: new Date('2026-12-23T11:00:00.000Z'),
+      Data_Atividade: new Date('2026-12-23T11:00:00.000Z'),
+    };
+    const { pool } = criarPoolFake((q) => {
+      if (q.includes("Status = 'Cancelled'")) return [{ Nro_Chamado: '9876913' }];
+      if (q.includes('@dataInicio')) return [outra];
+      return [];
+    });
+
+    const resultado = await sincronizarApontamentosIncremental(pool);
+
+    expect(apagados()).toEqual([['id-a']]);
+    expect(resultado.deletados).toBe(1);
+  });
+});
