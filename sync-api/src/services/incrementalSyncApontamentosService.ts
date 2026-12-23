@@ -22,6 +22,7 @@
 import sql from 'mssql';
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
+import { removerApontamentosDeChamadosCancelados } from './apontamentosChamadosCanceladosService';
 
 // Carregar variáveis de ambiente
 dotenv.config();
@@ -1198,6 +1199,34 @@ async function verificarConsistenciaAjustesRetroativos(): Promise<{
 }
 
 /**
+ * Tarefas de chamados cancelados que saíram do AMSapontamento (não passam por
+ * AMSTarefas_Eliminadas). Soma em `deletados`, registra nas mensagens e devolve
+ * os id_externo apagados, para a atualização dos ajustes retroativos.
+ */
+async function removerTarefasDeChamadosCancelados(
+  pool: sql.ConnectionPool,
+  resultado: { deletados: number; mensagens: string[] }
+): Promise<string[]> {
+  try {
+    const r = await removerApontamentosDeChamadosCancelados(pool, supabase);
+    resultado.deletados += r.total_deletados;
+    if (r.total_deletados > 0) {
+      resultado.mensagens.push(`🗑️ ${r.total_deletados} tarefa(s) de chamado(s) cancelado(s) removida(s) do Supabase`);
+    }
+    if (r.erros > 0) {
+      resultado.mensagens.push(`⚠️ Chamados cancelados: ${r.erros} erro(s) ao apagar tarefas`);
+    }
+    resultado.mensagens.push(...r.detalhes);
+    return r.ids_externos_deletados;
+  } catch (erro) {
+    const motivo = erro instanceof Error ? erro.message : 'Erro desconhecido';
+    console.error('❌ [SYNC] Erro ao remover tarefas de chamados cancelados:', motivo);
+    resultado.mensagens.push(`⚠️ Remoção de tarefas de chamados cancelados falhou: ${motivo}`);
+    return [];
+  }
+}
+
+/**
  * Função principal de sincronização incremental
  * Busca TODOS os registros modificados (sem limite)
  */
@@ -1285,10 +1314,15 @@ export async function sincronizarApontamentosIncremental(
       if (resultadoEliminadas.erros > 0) {
         resultado.mensagens.push(`⚠️ Tarefas eliminadas: ${resultadoEliminadas.erros} erros durante verificação`);
       }
-      
+
+      const idsDeletados = [
+        ...resultadoEliminadas.ids_externos_deletados,
+        ...(await removerTarefasDeChamadosCancelados(pool, resultado)),
+      ];
+
       // Atualizar ajustes retroativos se houve deleções
-      if (resultadoEliminadas.ids_externos_deletados.length > 0) {
-        const resultadoAjustes = await atualizarAjustesRetroativosAposDeleção(resultadoEliminadas.ids_externos_deletados);
+      if (idsDeletados.length > 0) {
+        const resultadoAjustes = await atualizarAjustesRetroativosAposDeleção(idsDeletados);
         if (resultadoAjustes.ajustes_atualizados > 0) {
           resultado.mensagens.push(`🔄 Ajustes retroativos: ${resultadoAjustes.ajustes_atualizados} recalculados`);
         }
@@ -1361,10 +1395,16 @@ export async function sincronizarApontamentosIncremental(
       resultado.mensagens.push(...resultadoEliminadas.detalhes.slice(0, 10));
     }
 
+    // 5.1. Tarefas de chamados cancelados (não aparecem em AMSTarefas_Eliminadas)
+    const idsDeletados = [
+      ...resultadoEliminadas.ids_externos_deletados,
+      ...(await removerTarefasDeChamadosCancelados(pool, resultado)),
+    ];
+
     // 6. Atualizar ajustes retroativos afetados pelas deleções
-    if (resultadoEliminadas.ids_externos_deletados.length > 0) {
-      console.log(`🔄 [SYNC] Atualizando ajustes retroativos afetados por ${resultadoEliminadas.ids_externos_deletados.length} apontamentos deletados...`);
-      const resultadoAjustes = await atualizarAjustesRetroativosAposDeleção(resultadoEliminadas.ids_externos_deletados);
+    if (idsDeletados.length > 0) {
+      console.log(`🔄 [SYNC] Atualizando ajustes retroativos afetados por ${idsDeletados.length} apontamentos deletados...`);
+      const resultadoAjustes = await atualizarAjustesRetroativosAposDeleção(idsDeletados);
       
       if (resultadoAjustes.ajustes_atualizados > 0) {
         resultado.mensagens.push(`🔄 Ajustes retroativos: ${resultadoAjustes.ajustes_atualizados} recalculados`);
